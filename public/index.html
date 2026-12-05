@@ -430,7 +430,7 @@ html.glass-panels .phead button:hover { background: rgba(255,255,255,.08); }
 .pbody dt:first-child { margin-top: 0; }
 .pbody dd { margin: 0; color: #9aa3b8; }
 
-/* forms, settings, wake screen */
+/* forms and settings */
 .f label { display: block; font-size: .85rem; color: var(--steel); margin: .95rem 0 .3rem; }
 .f label:first-child { margin-top: 0; }
 .f input[type=text], .f select { width: 100%; background: var(--void); border: 1px solid var(--edge); color: var(--ink);
@@ -449,14 +449,6 @@ html.glass-panels .phead button:hover { background: rgba(255,255,255,.08); }
 .primary:hover { background: var(--blue-hi); }
 .pbody h3.older { margin-top: 1.5rem; }
 .pbody h3.made { font-size: 1.2rem; }
-.wake { z-index: 6; background: rgba(2,3,8,.9); }
-.wakebox { text-align: center; max-width: 24rem; }
-.wakebox h2 { font-weight: 500; font-size: 1.15rem; margin: 1rem 0 .4rem; }
-.wakebox p { color: var(--steel); }
-.spin { width: 2rem; height: 2rem; margin: 0 auto; border: 2px solid var(--edge); border-top-color: var(--blue);
-  border-radius: 50%; animation: spin .9s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
 /* ---------- browsing ---------- */
 #browse { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--void); }
 #browse[hidden] { display: none; }
@@ -6122,15 +6114,6 @@ html[data-theme="light"] .bar .addr {
   </div>
 </div>
 
-<div class="overlay wake" id="wake" hidden role="alertdialog" aria-labelledby="wake-t">
-  <div class="wakebox">
-    <div class="spin" aria-hidden="true"></div>
-    <h2 id="wake-t">Waking the server up</h2>
-    <p id="wake-p">This can take up to a minute. The page reloads by itself when it is ready.</p>
-    <button type="button" class="plain" id="wake-x" hidden>Dismiss</button>
-  </div>
-</div>
-
 <div class="overlay" id="log" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="log-title">
     <div class="phead"><h2 id="log-title">Change Log</h2><button id="log-close" aria-label="Close">&times;</button></div>
@@ -11729,14 +11712,14 @@ store.remove = store.del;
   setTimeout(hide, 7000);
 })();
 
-/* ===================== server status + wake screen ===================== */
+/* ===================== server status ===================== */
 /* Set STATUS_NOTICE to a short message to show the yellow "maintenance" state, e.g.
    var STATUS_NOTICE = 'Maintenance tonight. Sites may fail.';
    Set it back to '' to return to green. Red and green are detected automatically. */
 var STATUS_NOTICE = '';
 (function () {
-  var box = $('status'), text = $('status-text'), wake = $('wake'), wakeText = $('wake-p'), wakeX = $('wake-x');
-  var engineOk = null, pingOk = true, lastActive = Date.now(), lastPing = 0, waking = false, wakeId = 0;
+  var box = $('status'), text = $('status-text');
+  var engineOk = null, pingOk = true, lastActive = Date.now(), lastPing = 0;
   function paint() {
     var st, msg;
     // Keep the site-wide issue notice visible regardless of individual health checks.
@@ -11817,40 +11800,20 @@ var STATUS_NOTICE = '';
   }
   window.TSWRenderHistory = renderHist;
   window.TSWClearHistory = function () { store.del(HKEY); lastOk = null; renderHist(); };
-  function startWake() {
-    if (waking) return;
-    waking = true; var id = ++wakeId;
-    wake.hidden = false; wakeX.hidden = true;
-    wakeText.textContent = 'This can take up to a minute. The page reloads by itself when it is ready.';
-    setTimeout(function () {
-      if (waking && id === wakeId) {
-        wakeText.textContent = 'Still trying. If this keeps going, the server may be down or you may be offline.';
-        wakeX.hidden = false;
-      }
-    }, 90000);
-    (function retry() {
-      if (!waking || id !== wakeId) return;
-      check().then(function (ok) {
-        if (!waking || id !== wakeId) return;
-        if (ok) location.reload(); else setTimeout(retry, 4000);
-      });
-    })();
-  }
-  wakeX.addEventListener('click', function () { waking = false; wakeId++; wake.hidden = true; });
   function ping() {
     lastPing = Date.now();
-    check().then(function (ok) { pingOk = ok; paint(); record(ok, lastMs); if (!ok) startWake(); });
+    check().then(function (ok) { pingOk = ok; paint(); record(ok, lastMs); });
   }
   /* Only ping while the tab is open, visible and recently used, so an old forgotten tab
      does not keep the free server awake and use up its monthly hours. */
   function activity() {
     lastActive = Date.now();
-    if (!waking && Date.now() - lastPing > 60000 && document.visibilityState === 'visible') ping();
+    if (Date.now() - lastPing > 300000 && document.visibilityState === 'visible') ping();
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { addEventListener(ev, activity, { passive: true }); });
   setInterval(function () {
-    if (document.visibilityState === 'visible' && Date.now() - lastActive < 600000 && Date.now() - lastPing >= 60000) ping();
-  }, 30000);
+    if (document.visibilityState === 'visible' && Date.now() - lastActive < 600000 && Date.now() - lastPing >= 300000) ping();
+  }, 60000);
   ping(); paint();
 })();
 
