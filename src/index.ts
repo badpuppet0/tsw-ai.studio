@@ -1547,11 +1547,7 @@ fastify.post("/api/chat/command", async (req, reply) => {
 	try {
 		const userId = await getAuthUserId(req, reply);
 		const user = await getUserById(userId);
-		const isOwner = user && (
-			user.role === 'owner' ||
-			(user.username && user.username.toLowerCase() === 'alex dalbey') ||
-			(user.email && user.email.toLowerCase() === 'alexc.second@gmail.com')
-		);
+		const isOwner = isUserAdmin(user);
 
 		if (!isOwner) {
 			reply.code(403);
@@ -1629,11 +1625,7 @@ fastify.get("/api/owner/users", async (req, reply) => {
 	try {
 		const userId = await getAuthUserId(req, reply);
 		const user = await getUserById(userId);
-		const isOwner = user && (
-			user.role === 'owner' ||
-			(user.username && user.username.toLowerCase() === 'alex dalbey') ||
-			(user.email && user.email.toLowerCase() === 'alexc.second@gmail.com')
-		);
+		const isOwner = isUserAdmin(user);
 
 		if (!isOwner) {
 			reply.code(403);
@@ -1701,11 +1693,7 @@ fastify.post("/api/owner/give-role", async (req, reply) => {
 	try {
 		const userId = await getAuthUserId(req, reply);
 		const user = await getUserById(userId);
-		const isOwner = user && (
-			user.role === 'owner' ||
-			(user.username && user.username.toLowerCase() === 'alex dalbey') ||
-			(user.email && user.email.toLowerCase() === 'alexc.second@gmail.com')
-		);
+		const isOwner = isUserAdmin(user);
 
 		if (!isOwner) {
 			reply.code(403);
@@ -1849,7 +1837,7 @@ fastify.get("/api/admin/metrics", async (req, reply) => {
 		return {
 			success: true,
 			isAdmin: isOwner,
-			ownerEmail: "alexc.second@gmail.com",
+			ownerEmail: currentUser?.email || null,
 			activeUser: currentUser ? {
 				id: currentUser.id,
 				username: currentUser.username,

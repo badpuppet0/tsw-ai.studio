@@ -800,7 +800,7 @@ export async function searchUsers(searchTerm: string, currentUserId: number) {
   const results = await db.select({
     id: users.id,
     username: users.username,
-  }).from(users).where(sql`lower(${users.username}) LIKE ${'%' + term + '%'} AND ${users.id} != ${currentUserId} AND (password_hash IS NOT NULL OR email = 'alexc.second@gmail.com') AND email NOT LIKE '%@scramjet.local' AND email NOT LIKE '%@guest.tswv2.local' AND uid NOT LIKE 'guest_%' AND uid NOT LIKE 'system_%'`).limit(10);
+  }).from(users).where(sql`lower(${users.username}) LIKE ${'%' + term + '%'} AND ${users.id} != ${currentUserId} AND (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner') AND email NOT LIKE '%@scramjet.local' AND email NOT LIKE '%@guest.tswv2.local' AND uid NOT LIKE 'guest_%' AND uid NOT LIKE 'system_%'`).limit(10);
 
   const friendRows = await db.select().from(friends).where(eq(friends.userId, currentUserId));
   const friendIds = new Set(friendRows.map(f => f.friendId));
@@ -1312,7 +1312,7 @@ export async function getAdminMetrics() {
     const userCountRes = await db.execute(sql`
       SELECT count(*)::int as count 
       FROM users 
-      WHERE (password_hash IS NOT NULL OR email = 'alexc.second@gmail.com') 
+      WHERE (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner') 
         AND email NOT LIKE '%@scramjet.local' 
         AND email NOT LIKE '%@guest.tswv2.local' 
         AND uid NOT LIKE 'guest_%' 
@@ -1328,7 +1328,7 @@ export async function getAdminMetrics() {
       SELECT count(*)::int as count 
       FROM profiles p
       JOIN users u ON p.user_id = u.id
-      WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com') 
+      WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner') 
         AND u.email NOT LIKE '%@scramjet.local' 
         AND u.email NOT LIKE '%@guest.tswv2.local' 
         AND u.uid NOT LIKE 'guest_%' 
@@ -1409,7 +1409,7 @@ export async function getAdminMetrics() {
     const roleRes = await db.execute(sql`
       SELECT COALESCE(role, 'TSW User') as role, count(*)::int as count 
       FROM users 
-      WHERE (password_hash IS NOT NULL OR email = 'alexc.second@gmail.com')
+      WHERE (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner')
         AND email NOT LIKE '%@scramjet.local'
         AND email NOT LIKE '%@guest.tswv2.local'
         AND uid NOT LIKE 'guest_%'
@@ -1431,7 +1431,7 @@ export async function getAdminMetrics() {
         u.created_at as "createdAt",
         (SELECT count(*)::int FROM public_messages WHERE user_id = u.id) as "messageCount"
       FROM users u
-      WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com' OR COALESCE(u.role, 'TSW User') != 'TSW User')
+      WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner' OR COALESCE(u.role, 'TSW User') != 'TSW User')
         AND u.email NOT LIKE '%@scramjet.local'
         AND u.email NOT LIKE '%@guest.tswv2.local'
         AND u.uid NOT LIKE 'guest_%'
@@ -1742,7 +1742,7 @@ export async function getAllMentionsList() {
            COALESCE(p.theme_color, '#5aa2ff') as "themeColor"
     FROM users u
     LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
-    WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com')
+    WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner')
       AND u.email NOT LIKE '%@scramjet.local'
       AND u.email NOT LIKE '%@guest.tswv2.local'
       AND u.uid NOT LIKE 'guest_%'
@@ -1770,7 +1770,7 @@ export async function getAllUsersForOwner() {
            COALESCE(p.avatar, 'astronaut') as avatar
     FROM users u
     LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
-    WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com')
+    WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner')
       AND u.email NOT LIKE '%@scramjet.local'
       AND u.email NOT LIKE '%@guest.tswv2.local'
       AND u.uid NOT LIKE 'guest_%'
@@ -1922,7 +1922,7 @@ export async function getActiveUsersForOwner() {
     FROM users u
     LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
     LEFT JOIN chat_presence cp ON cp.user_id = u.id
-    WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com')
+    WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner')
       AND u.email NOT LIKE '%@scramjet.local'
       AND u.email NOT LIKE '%@guest.tswv2.local'
       AND u.uid NOT LIKE 'guest_%'
