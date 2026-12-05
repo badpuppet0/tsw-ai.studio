@@ -1152,7 +1152,7 @@ fastify.post("/api/friends/accept/:requesterId", async (req, reply) => {
 		const result = await acceptFriendRequest(userId, requesterId);
 		return { success: true, friend: result.friend };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1169,7 +1169,7 @@ fastify.post("/api/friends/decline/:requesterId", async (req, reply) => {
 		await declineFriendRequest(userId, requesterId);
 		return { success: true };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1198,7 +1198,8 @@ fastify.post("/api/friends", async (req, reply) => {
 		const friend = await addFriend(userId, username);
 		return { success: true, friend };
 	} catch (err) {
-		reply.code(err.message.includes("not found") ? 404 : 400);
+		const code = reply.statusCode >= 400 ? reply.statusCode : (err.message.includes("not found") ? 404 : 400);
+		reply.code(code);
 		return { success: false, error: err.message };
 	}
 });
@@ -1214,7 +1215,7 @@ fastify.delete("/api/friends/:friendId", async (req, reply) => {
 		await removeFriend(userId, friendId);
 		return { success: true };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1231,7 +1232,7 @@ fastify.get("/api/messages/:friendId", async (req, reply) => {
 		const messages = await getDirectMessages(userId, friendId);
 		return { success: true, messages };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1253,7 +1254,7 @@ fastify.post("/api/messages/:friendId", async (req, reply) => {
 		const message = await sendDirectMessage(userId, friendId, content);
 		return { success: true, message };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1623,7 +1624,7 @@ fastify.delete("/api/messages/:id", async (req, reply) => {
 		const result = await deleteDirectMessage(userId, messageId, isAdmin);
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1641,7 +1642,7 @@ fastify.put("/api/messages/:id", async (req, reply) => {
 		const result = await editDirectMessage(userId, messageId, content);
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1660,7 +1661,7 @@ fastify.delete("/api/public-messages/:id", async (req, reply) => {
 		const result = await deletePublicMessage(userId, messageId, isAdmin);
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -1678,7 +1679,7 @@ fastify.put("/api/public-messages/:id", async (req, reply) => {
 		const result = await editPublicMessage(userId, messageId, content);
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(400);
+		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
 		return { success: false, error: err.message };
 	}
 });
@@ -2238,8 +2239,27 @@ fastify.get("/api/games/gh/:owner/:repo/:ref/*", async (req: any, reply: any) =>
 	return reply.type("text/plain; charset=utf-8").send("Game asset not found.");
 });
 
-fastify.setNotFoundHandler((res, reply) => {
-	return reply.code(404).type("text/html").sendFile("404.html");
+fastify.setNotFoundHandler((req, reply) => {
+	let pathname = "/";
+	try {
+		pathname = new URL(req.url || "/", "http://localhost").pathname;
+	} catch {}
+	if (pathname.startsWith("/api/")) {
+		return reply.code(404).type("application/json; charset=utf-8").send({ success: false, error: "Endpoint not found" });
+	}
+	if (pathname.startsWith("/scramjet/")) {
+		return reply.code(404).type("text/html; charset=utf-8").sendFile("404.html");
+	}
+	if (/\.(js|mjs|cjs)$/i.test(pathname)) {
+		return reply.code(404).type("application/javascript; charset=utf-8").send("// Resource not found\n");
+	}
+	if (/\.(json|map)$/i.test(pathname)) {
+		return reply.code(404).type("application/json; charset=utf-8").send('{"error":"Not found"}');
+	}
+	if (/\.(css|wasm|txt|xml|webmanifest)$/i.test(pathname)) {
+		return reply.code(404).type("text/plain; charset=utf-8").send("Not found");
+	}
+	return reply.code(404).type("text/html; charset=utf-8").sendFile("404.html");
 });
 
 fastify.server.on("listening", () => {
