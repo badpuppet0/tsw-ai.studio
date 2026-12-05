@@ -508,8 +508,8 @@ export async function signUpUser(username: string, password: string, email?: str
   const userEmail = cleanEmailInput || `${cleanUsername.toLowerCase()}@tswv2.local`;
   const uid = 'usr_' + crypto.randomBytes(8).toString('hex');
   const passwordHash = hashPassword(password);
-  const isOwner = cleanUsername.toLowerCase() === 'alex dalbey' || userEmail.toLowerCase() === 'alexc.second@gmail.com';
-  const role = isOwner ? 'owner' : 'TSW User';
+  // Never grant privileged roles based on user-controlled signup fields.
+  const role = 'TSW User';
 
   const inserted = await db.insert(users).values({
     uid,
@@ -591,13 +591,6 @@ export async function loginUser(username: string, password: string, sessionCtx?:
     throw new Error('Invalid username or password');
   }
 
-  // Ensure role is accurate if logging in as Alex Dalbey
-  if ((user.username?.toLowerCase() === 'alex dalbey' || user.email?.toLowerCase() === 'alexc.second@gmail.com') && !parseRoles(user.role).includes('owner')) {
-    const newRoleStr = user.role && user.role !== 'TSW User' ? `owner, ${user.role}` : 'owner';
-    await db.update(users).set({ role: newRoleStr }).where(eq(users.id, user.id));
-    user.role = newRoleStr;
-  }
-
   const userProfiles = await getUserProfiles(user.id);
   let activeProfile = userProfiles.find(p => p.isDefault) || userProfiles[0];
   if (!activeProfile) {
@@ -648,8 +641,8 @@ export async function getOrCreateUser(uid: string, email: string) {
       return existing[0];
     }
 
-    const isOwner = email.toLowerCase() === 'alexc.second@gmail.com';
-    const role = isOwner ? 'owner' : 'TSW User';
+    // Firebase-linked accounts receive the standard role; owner access is assigned separately.
+    const role = 'TSW User';
 
     const inserted = await db.insert(users)
       .values({ uid, email, username: email.split('@')[0], role })
@@ -804,7 +797,7 @@ export async function searchUsers(searchTerm: string, currentUserId: number) {
   const results = await db.select({
     id: users.id,
     username: users.username,
-  }).from(users).where(sql`lower(${users.username}) LIKE ${'%' + term + '%'} AND ${users.id} != ${currentUserId} AND (password_hash IS NOT NULL OR email = 'alexc.second@gmail.com') AND email NOT LIKE '%@scramjet.local' AND email NOT LIKE '%@guest.tswv2.local' AND uid NOT LIKE 'guest_%' AND uid NOT LIKE 'system_%'`).limit(10);
+  }).from(users).where(sql`lower(${users.username}) LIKE ${'%' + term + '%'} AND ${users.id} != ${currentUserId} AND (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner') AND email NOT LIKE '%@scramjet.local' AND email NOT LIKE '%@guest.tswv2.local' AND uid NOT LIKE 'guest_%' AND uid NOT LIKE 'system_%'`).limit(10);
 
   const friendRows = await db.select().from(friends).where(eq(friends.userId, currentUserId));
   const friendIds = new Set(friendRows.map(f => f.friendId));
@@ -1288,14 +1281,8 @@ export async function editPublicMessage(userId: number, messageId: number, conte
 
 export function isUserAdmin(user: { id?: number; username?: string | null; email?: string | null; role?: string | null } | null | undefined): boolean {
   if (!user) return false;
-  const email = (user.email || '').toLowerCase().trim();
-  const username = (user.username || '').toLowerCase().trim();
-  if (email === 'alexc.second@gmail.com') return true;
-  if (username === 'alex dalbey') return true;
-  if (user.role && user.role.toLowerCase().includes('owner')) return true;
-  const roles = parseRoles(user.role);
-  if (roles.some(r => r.toLowerCase() === 'owner')) return true;
-  return false;
+  // Privileges come only from a role stored on the account, never a display name or email string.
+  return parseRoles(user.role).some(r => r.toLowerCase() === 'owner');
 }
 
 export async function getAdminMetrics() {
@@ -1322,7 +1309,7 @@ export async function getAdminMetrics() {
     const userCountRes = await db.execute(sql`
       SELECT count(*)::int as count 
       FROM users 
-      WHERE (password_hash IS NOT NULL OR email = 'alexc.second@gmail.com') 
+      WHERE (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner') 
         AND email NOT LIKE '%@scramjet.local' 
         AND email NOT LIKE '%@guest.tswv2.local' 
         AND uid NOT LIKE 'guest_%' 
@@ -1338,7 +1325,7 @@ export async function getAdminMetrics() {
       SELECT count(*)::int as count 
       FROM profiles p
       JOIN users u ON p.user_id = u.id
-      WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com') 
+      WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner') 
         AND u.email NOT LIKE '%@scramjet.local' 
         AND u.email NOT LIKE '%@guest.tswv2.local' 
         AND u.uid NOT LIKE 'guest_%' 
@@ -1419,7 +1406,7 @@ export async function getAdminMetrics() {
     const roleRes = await db.execute(sql`
       SELECT COALESCE(role, 'TSW User') as role, count(*)::int as count 
       FROM users 
-      WHERE (password_hash IS NOT NULL OR email = 'alexc.second@gmail.com')
+      WHERE (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner')
         AND email NOT LIKE '%@scramjet.local'
         AND email NOT LIKE '%@guest.tswv2.local'
         AND uid NOT LIKE 'guest_%'
@@ -1441,7 +1428,7 @@ export async function getAdminMetrics() {
         u.created_at as "createdAt",
         (SELECT count(*)::int FROM public_messages WHERE user_id = u.id) as "messageCount"
       FROM users u
-      WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com' OR COALESCE(u.role, 'TSW User') != 'TSW User')
+      WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner' OR COALESCE(u.role, 'TSW User') != 'TSW User')
         AND u.email NOT LIKE '%@scramjet.local'
         AND u.email NOT LIKE '%@guest.tswv2.local'
         AND u.uid NOT LIKE 'guest_%'
@@ -1752,7 +1739,7 @@ export async function getAllMentionsList() {
            COALESCE(p.theme_color, '#5aa2ff') as "themeColor"
     FROM users u
     LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
-    WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com')
+    WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner')
       AND u.email NOT LIKE '%@scramjet.local'
       AND u.email NOT LIKE '%@guest.tswv2.local'
       AND u.uid NOT LIKE 'guest_%'
@@ -1780,7 +1767,7 @@ export async function getAllUsersForOwner() {
            COALESCE(p.avatar, 'astronaut') as avatar
     FROM users u
     LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
-    WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com')
+    WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner')
       AND u.email NOT LIKE '%@scramjet.local'
       AND u.email NOT LIKE '%@guest.tswv2.local'
       AND u.uid NOT LIKE 'guest_%'
@@ -1932,7 +1919,7 @@ export async function getActiveUsersForOwner() {
     FROM users u
     LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
     LEFT JOIN chat_presence cp ON cp.user_id = u.id
-    WHERE (u.password_hash IS NOT NULL OR u.email = 'alexc.second@gmail.com')
+    WHERE (u.password_hash IS NOT NULL OR COALESCE(u.role, '') = 'owner')
       AND u.email NOT LIKE '%@scramjet.local'
       AND u.email NOT LIKE '%@guest.tswv2.local'
       AND u.uid NOT LIKE 'guest_%'
