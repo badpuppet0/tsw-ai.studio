@@ -1,8 +1,10 @@
 "use strict";
 /*
-  TSW v2 server response connection.
-  Initializes the server response controller + transport bridge over /server-response/stream/.
-  Defines window.TSWEngine, which index.html uses to switch the search bar on.
+  TSW v2 engine connection (Scramjet).
+  Mirrors how the stock Scramjet-App public/index.js starts the engine:
+    ScramjetController + BareMux with the libcurl transport over the /wisp/ WebSocket.
+  It defines window.TSWEngine, which index.html uses to switch the search bar on.
+  If the engine scripts did not load, TSWEngine stays undefined and the search bar stays greyed out.
 */
 (function () {
 	if (
@@ -11,43 +13,41 @@
 		typeof registerSW !== "function"
 	) {
 		console.error(
-			"TSW v2: server response modules missing. Need /server-response/runtime.js, /server-response/bridge.js and register-sw.js before engine.js."
+			"TSW v2: engine scripts missing. Need /scram/scramjet.all.js, /baremux/index.js and register-sw.js before engine.js."
 		);
 		return;
 	}
 
-	var ResponseController = $scramjetLoadController().ScramjetController;
-	var serverResponse = new ResponseController({
-		prefix: "/response/",
+	var ScramjetController = $scramjetLoadController().ScramjetController;
+	var scramjet = new ScramjetController({
 		files: {
-			wasm: "/server-response/runtime.wasm",
-			all: "/server-response/runtime.js",
-			sync: "/server-response/sync.js",
+			wasm: "/scram/scramjet.wasm.wasm",
+			all: "/scram/scramjet.all.js",
+			sync: "/scram/scramjet.sync.js",
 		},
 	});
-	var initDone = Promise.resolve(serverResponse.init());
-	var responseBridge = new BareMux.BareMuxConnection("/server-response/bridge-worker.js");
+	var initDone = Promise.resolve(scramjet.init());
+	var connection = new BareMux.BareMuxConnection("/baremux/worker.js");
 
 	async function setup() {
 		await registerSW();
 		await navigator.serviceWorker.ready;
 		await initDone;
-		await serverResponse.init();
-		var responseStreamUrl =
+		var wispUrl =
 			(location.protocol === "https:" ? "wss" : "ws") +
 			"://" +
 			location.host +
-			"/server-response/stream/";
-		if ((await responseBridge.getTransport()) !== "/server-response/transport.mjs") {
-			await responseBridge.setTransport("/server-response/transport.mjs", [
-				{ websocket: responseStreamUrl },
+			"/wisp/";
+		if ((await connection.getTransport()) !== "/libcurl/index.mjs") {
+			await connection.setTransport("/libcurl/index.mjs", [
+				{ websocket: wispUrl },
 			]);
 		}
 	}
 
 	var ready = setup();
 	ready.catch(function (err) {
-		console.error("TSW v2 server response setup failed:", err);
+		console.error("TSW v2 setup failed:", err);
 	});
 
 	var frame = null;
@@ -64,7 +64,7 @@
 	function currentUrl() {
 		try {
 			var href = frame.frame.contentWindow.location.href;
-			var u = typeof serverResponse.decodeUrl === "function" ? serverResponse.decodeUrl(href) : "";
+			var u = typeof scramjet.decodeUrl === "function" ? scramjet.decodeUrl(href) : "";
 			if (typeof u === "string" && /^https?:/i.test(u) && u.indexOf(location.origin) !== 0) return u;
 		} catch (e) {}
 		return undefined;
@@ -75,8 +75,8 @@
 		open: function (url, container) {
 			if (!frame || frame.frame.parentNode !== container) {
 				container.innerHTML = "";
-				frame = serverResponse.createFrame();
-				frame.frame.id = "server-response-frame";
+				frame = scramjet.createFrame();
+				frame.frame.id = "sj-frame";
 				frame.frame.addEventListener("load", function () {
 					if (loadCb) loadCb(currentUrl());
 				});
