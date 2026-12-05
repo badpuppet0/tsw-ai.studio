@@ -10261,7 +10261,7 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
   </div>
   <div id="game-view">
     <div class="game-embed-wrap" style="position:relative;width:100%;max-width:900px;aspect-ratio:16/9;">
-      <iframe id="nite-game-frame" src="https://nite.games/embed/minecraft" title="Minecraft" style="position:absolute;inset:0;width:100%;height:100%;border:none;border-radius:8px;" allow="fullscreen; autoplay; gamepad; pointer-lock"></iframe>
+      <iframe id="nite-game-frame" src="https://nite.games/embed/minecraft" title="Minecraft" style="position:absolute;inset:0;width:100%;height:100%;border:none;border-radius:8px;" allow="fullscreen; autoplay; gamepad"></iframe>
     </div>
     <p class="game-embed-more" style="font-size:12px;margin-top:8px;"><a href="https://nite.games/game/minecraft" target="_blank" rel="noopener noreferrer">Play more free games on Nite.Games</a></p>
     <div class="game-open-fallback"><a href="https://nite.games/game/minecraft" target="_blank" rel="noopener noreferrer">Open Minecraft in a new tab ↗</a></div>
@@ -10275,20 +10275,6 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
 <script src="engine.js"></script>
 
 <script>
-
-/* Basic casual-inspection deterrents only; browser tools cannot be securely disabled. */
-(function(){
-  document.addEventListener('contextmenu',function(e){
-    if (!e.target.closest('input,textarea,[contenteditable="true"]')) e.preventDefault();
-  });
-  document.addEventListener('keydown',function(e){
-    var key=(e.key||'').toLowerCase();
-    if (key==='f12' || (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(key)) ||
-        (e.ctrlKey && key==='u')) {
-      e.preventDefault(); e.stopPropagation();
-    }
-  },true);
-})();
 
 function $(id) { return document.getElementById(id); }
 function escapeHtml(str) {
@@ -11658,20 +11644,26 @@ var STATUS_NOTICE = '';
     }
   }
 
+  var rainAudioUnlocked = false;
+  function unlockRainAudio() {
+    if (rainAudioUnlocked) return;
+    rainAudioUnlocked = true;
+    if (cfg.rain) {
+      initRainAudio();
+      if (rainAudioCtx && rainAudioCtx.state === 'suspended') rainAudioCtx.resume().catch(function () {});
+      if (rainGain && rainAudioCtx) rainGain.gain.setTargetAtTime((cfg.rainVol / 100) * 0.4, rainAudioCtx.currentTime, 0.15);
+    }
+  }
+  window.addEventListener('pointerdown', unlockRainAudio, { once: true, passive: true });
+  window.addEventListener('keydown', unlockRainAudio, { once: true });
   function setRainSound(enabled, volume) {
     if (enabled) {
+      if (!rainAudioUnlocked) return;
       initRainAudio();
-      if (rainAudioCtx && rainAudioCtx.state === 'suspended') {
-        rainAudioCtx.resume().catch(function () {});
-      }
-      if (rainGain && rainAudioCtx) {
-        var targetVal = (volume / 100) * 0.4;
-        rainGain.gain.setTargetAtTime(targetVal, rainAudioCtx.currentTime, 0.15);
-      }
-    } else {
-      if (rainGain && rainAudioCtx) {
-        rainGain.gain.setTargetAtTime(0, rainAudioCtx.currentTime, 0.15);
-      }
+      if (rainAudioCtx && rainAudioCtx.state === 'suspended') rainAudioCtx.resume().catch(function () {});
+      if (rainGain && rainAudioCtx) rainGain.gain.setTargetAtTime((volume / 100) * 0.4, rainAudioCtx.currentTime, 0.15);
+    } else if (rainGain && rainAudioCtx) {
+      rainGain.gain.setTargetAtTime(0, rainAudioCtx.currentTime, 0.15);
     }
   }
 
