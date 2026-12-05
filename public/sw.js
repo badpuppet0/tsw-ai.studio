@@ -1,13 +1,13 @@
-importScripts("/server-response/runtime.js");
+importScripts("/scram/scramjet.all.js");
 
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
-const serverResponseWorker = new ScramjetServiceWorker();
+const scramjet = new ScramjetServiceWorker();
 
-async function handleServerResponse(event) {
+async function handleRequest(event) {
 	try {
-		await serverResponseWorker.loadConfig();
-		if (serverResponseWorker.config && serverResponseWorker.route(event)) {
-			return await serverResponseWorker.fetch(event);
+		await scramjet.loadConfig();
+		if (scramjet.config && scramjet.route(event)) {
+			return await scramjet.fetch(event);
 		}
 		return await fetch(event.request);
 	} catch (error) {
