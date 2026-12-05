@@ -551,6 +551,56 @@ async function getAuthUserId(req, reply) {
 	return session.userId;
 }
 
+// Daily AI quota is enforced in PostgreSQL so it applies across server instances.
+const AI_DAILY_LIMIT = 20;
+let aiUsageTableReady = false;
+
+async function ensureAiUsageTable() {
+  if (aiUsageTableReady) return;
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS tsw_ai_daily_usage (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    usage_day DATE NOT NULL,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, usage_day)
+  )`);
+  aiUsageTableReady = true;
+}
+
+function getUtcUsageDay() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function getAiUsage(userId) {
+  await ensureAiUsageTable();
+  const day = getUtcUsageDay();
+  const result = await db.execute(sql`SELECT request_count FROM tsw_ai_daily_usage WHERE user_id = ${userId} AND usage_day = ${day}::date LIMIT 1`);
+  const used = Math.max(0, Number(result.rows?.[0]?.request_count || 0));
+  return { used, remaining: Math.max(0, AI_DAILY_LIMIT - used), limit: AI_DAILY_LIMIT, usageDay: day };
+}
+
+async function reserveAiUsage(userId) {
+  await ensureAiUsageTable();
+  const day = getUtcUsageDay();
+  const result = await db.execute(sql`INSERT INTO tsw_ai_daily_usage (user_id, usage_day, request_count)
+    VALUES (${userId}, ${day}::date, 1)
+    ON CONFLICT (user_id, usage_day) DO UPDATE
+      SET request_count = tsw_ai_daily_usage.request_count + 1
+      WHERE tsw_ai_daily_usage.request_count < ${AI_DAILY_LIMIT}
+    RETURNING request_count`);
+  if (!result.rows?.length) {
+    return { allowed: false, remaining: 0, resetAt: new Date(Date.now() + (24 * 60 * 60 * 1000)).toISOString() };
+  }
+  const used = Number(result.rows[0].request_count || 0);
+  return { allowed: true, remaining: Math.max(0, AI_DAILY_LIMIT - used), usageDay: day };
+}
+
+async function releaseAiUsage(userId, day) {
+  await ensureAiUsageTable();
+  await db.execute(sql`UPDATE tsw_ai_daily_usage
+    SET request_count = GREATEST(0, request_count - 1)
+    WHERE user_id = ${userId} AND usage_day = ${day}::date`);
+}
+
 // TSW AI API. Server-side multi-provider & multi-version router (free-tier Gemini + optional free-tier provider keys).
 const aiDailyUsage = new Map();
 
