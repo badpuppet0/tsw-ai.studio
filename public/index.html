@@ -10269,8 +10269,8 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
 </section>
 
 <!-- Server response runtime scripts: order matters. -->
-<script src="/server-response/bridge.js"></script>
-<script src="/server-response/runtime.js"></script>
+<script src="/baremux/index.js"></script>
+<script src="/scram/scramjet.all.js"></script>
 <script src="register-sw.js"></script>
 <script src="engine.js"></script>
 
@@ -11391,7 +11391,7 @@ var STATUS_NOTICE = '';
           }, 5000);
           try {
             var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(protocol + '//' + location.host + '/server-response/stream/');
+            ws = new WebSocket(protocol + '//' + location.host + '/wisp/');
             ws.onopen = function () {
               if (settled) return; settled = true; clearTimeout(timeout);
               try { ws.close(); } catch (e) {}
@@ -11484,7 +11484,7 @@ var STATUS_NOTICE = '';
   function streamPing() {
     return new Promise(function (resolve) {
       var t0 = performance.now(), done = false, ws;
-      var url = (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/server-response/stream/';
+      var url = (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/wisp/';
       try { ws = new WebSocket(url); } catch (e) { return resolve(null); }
       var to = setTimeout(function () { if (!done) { done = true; try { ws.close(); } catch (e) {} resolve(null); } }, 8000);
       ws.onopen = function () { if (done) return; done = true; clearTimeout(to); var ms = performance.now() - t0; try { ws.close(); } catch (e) {} resolve(ms); };
