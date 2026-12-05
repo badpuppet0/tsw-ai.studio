@@ -4,7 +4,10 @@ import { users, profiles, friends, messages, publicMessages, userSessions } from
 import { eq, and, desc, sql } from 'drizzle-orm';
 
 
-const AUTH_SECRET = process.env.AUTH_SECRET || 'tsw-v2-cosmic-auth-secret-key-2026';
+const AUTH_SECRET = process.env.AUTH_SECRET || process.env.SESSION_SECRET || '';
+if (AUTH_SECRET.length < 32) {
+  throw new Error('AUTH_SECRET (or SESSION_SECRET) must be configured with at least 32 random characters. Refusing to start with an insecure signing secret.');
+}
 
 export interface ProfileInput {
   name: string;

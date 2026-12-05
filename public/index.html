@@ -7748,6 +7748,10 @@ html[data-theme="light"] .studio-unit-controls select{background:#f8fafc;border-
         <div id="tsw-ai-versions" role="group" aria-label="Model Version"></div>
       </div>
     </header>
+    <div id="tsw-ai-usage" class="tsw-ai-usage" role="status" aria-live="polite">
+      <span id="tsw-ai-usage-label">Checking daily allowance…</span>
+      <span class="tsw-ai-usage-track" aria-hidden="true"><span id="tsw-ai-usage-fill"></span></span>
+    </div>
     <div id="tsw-ai-welcome">
       <h2 id="tsw-ai-greeting">What’s on your mind?</h2>
       <p>Ask a question, get help with homework, or work through an idea.</p>
@@ -13847,6 +13851,7 @@ document.addEventListener('keydown', function (ev) {
       tswAiToast(errMsg, 'error');
     } finally {
       aiBusy = false; aiPrompt.disabled = false; $('tsw-ai-send').disabled = false; aiPrompt.focus();
+      if (window.TSWRefreshAiUsage) window.TSWRefreshAiUsage();
     }
   });
 
@@ -20203,7 +20208,77 @@ document.addEventListener('keydown', function (ev) {
         URL.revokeObjectURL(blobUrl);
         if (codelabRunStatus) codelabRunStatus.textContent = 'Finished in ' + (d.ms || 0) + ' ms';
         if (codelabIframe) {
-          codelabIframe.srcdoc = '<body style="margin:0;padding:18px;font:13.5px/1.6 system-ui;background:#0a1611;color:#b8cabd">Executed ' + label + ' in sandboxed worker (' + (d.ms || 0) + ' ms). Check Console Output below.</body>';
+          codelabIframe.srcdoc = '<body style="margin:0;padding:18px;font:13.5px/1.6 system-ui;background:#0a1611;color:#b8cabd">Executed ' + label + ' in sandboxed worker (' + (d.ms || 0) + ' ms). Check Console Output below.
+<style>
+.tsw-ai-usage{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:2px 22px 12px auto;padding:7px 11px;width:max-content;max-width:calc(100% - 32px);border:1px solid rgba(190,151,91,.22);border-radius:999px;background:rgba(16,26,22,.78);color:#c8d4ca;font:500 11px/1.2 system-ui;letter-spacing:.02em;backdrop-filter:blur(12px)}
+.tsw-ai-usage-track{display:block;width:54px;height:4px;overflow:hidden;border-radius:99px;background:rgba(220,230,220,.14)}
+#tsw-ai-usage-fill{display:block;width:100%;height:100%;border-radius:99px;background:#8bb99a;transition:width .2s ease,background .2s ease}
+.tsw-ai-usage.is-empty{border-color:rgba(212,119,120,.35);color:#e7b6b6}
+.tsw-ai-usage.is-empty #tsw-ai-usage-fill{background:#c66b70}
+#tsw-ai-form button:disabled,#tsw-ai-models button:disabled,#tsw-ai-versions button:disabled{opacity:.4!important;cursor:not-allowed!important}
+@media(max-width:700px){.tsw-ai-usage{margin-right:12px;margin-bottom:8px}}
+</style>
+<script>
+(function(){
+  var usage=document.getElementById('tsw-ai-usage');
+  var label=document.getElementById('tsw-ai-usage-label');
+  var fill=document.getElementById('tsw-ai-usage-fill');
+  var panel=document.getElementById('ai-coming-soon-panel');
+  var prompt=document.getElementById('tsw-ai-prompt');
+  var send=document.getElementById('tsw-ai-send');
+  var status=document.getElementById('tsw-ai-status');
+  function setLocked(locked){
+    if(prompt){prompt.disabled=locked;prompt.placeholder=locked?'Daily limit reached — come back tomorrow':'Message TSW AI…';}
+    if(send)send.disabled=locked;
+    document.querySelectorAll('#tsw-ai-models button,#tsw-ai-versions button').forEach(function(button){button.disabled=locked;});
+    if(panel)panel.classList.toggle('ai-limit-reached',locked);
+  }
+  async function refresh(){
+    if(!usage)return;
+    var token=window.TSWProfiles&&window.TSWProfiles.getToken?window.TSWProfiles.getToken():'';
+    if(!token){
+      label.textContent='Sign in to use AI';
+      fill.style.width='0%';
+      usage.classList.add('is-empty');
+      setLocked(true);
+      return;
+    }
+    try{
+      var response=await fetch('/api/ai/usage',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+      var data=await response.json();
+      if(!response.ok||!data.success){
+        if(response.status===401){
+          label.textContent='Sign in to use AI';
+          fill.style.width='0%';
+          usage.classList.add('is-empty');
+          setLocked(true);
+        }
+        return;
+      }
+      var remaining=Math.max(0,Number(data.remaining)||0);
+      var limit=Math.max(1,Number(data.limit)||20);
+      label.textContent=remaining+' of '+limit+' messages left today';
+      fill.style.width=(remaining/limit*100)+'%';
+      usage.classList.toggle('is-empty',remaining===0);
+      if(remaining===0){
+        setLocked(true);
+        if(status)status.textContent='Daily limit reached. Your AI messages reset at midnight UTC.';
+      }else{
+        setLocked(false);
+      }
+    }catch(error){
+      label.textContent='Usage unavailable';
+    }
+  }
+  window.TSWRefreshAiUsage=refresh;
+  var openButton=document.getElementById('ai-coming-soon-btn');
+  if(openButton)openButton.addEventListener('click',function(){setTimeout(refresh,120);});
+  var back=document.getElementById('ai-coming-soon-back');
+  if(back)back.addEventListener('click',function(){setLocked(false);});
+})();
+</script>
+
+</body>';
         }
       } else if (d.text !== undefined) {
         appendConsole(d.level || 'log', d.text);
