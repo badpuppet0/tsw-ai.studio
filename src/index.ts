@@ -551,56 +551,6 @@ async function getAuthUserId(req, reply) {
 	return session.userId;
 }
 
-// Daily AI quota is enforced in PostgreSQL so it applies across server instances.
-const AI_DAILY_LIMIT = 20;
-let aiUsageTableReady = false;
-
-async function ensureAiUsageTable() {
-  if (aiUsageTableReady) return;
-  await db.execute(sql`CREATE TABLE IF NOT EXISTS tsw_ai_daily_usage (
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    usage_day DATE NOT NULL,
-    request_count INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (user_id, usage_day)
-  )`);
-  aiUsageTableReady = true;
-}
-
-function getUtcUsageDay() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-async function getAiUsage(userId) {
-  await ensureAiUsageTable();
-  const day = getUtcUsageDay();
-  const result = await db.execute(sql`SELECT request_count FROM tsw_ai_daily_usage WHERE user_id = ${userId} AND usage_day = ${day}::date LIMIT 1`);
-  const used = Math.max(0, Number(result.rows?.[0]?.request_count || 0));
-  return { used, remaining: Math.max(0, AI_DAILY_LIMIT - used), limit: AI_DAILY_LIMIT, usageDay: day };
-}
-
-async function reserveAiUsage(userId) {
-  await ensureAiUsageTable();
-  const day = getUtcUsageDay();
-  const result = await db.execute(sql`INSERT INTO tsw_ai_daily_usage (user_id, usage_day, request_count)
-    VALUES (${userId}, ${day}::date, 1)
-    ON CONFLICT (user_id, usage_day) DO UPDATE
-      SET request_count = tsw_ai_daily_usage.request_count + 1
-      WHERE tsw_ai_daily_usage.request_count < ${AI_DAILY_LIMIT}
-    RETURNING request_count`);
-  if (!result.rows?.length) {
-    return { allowed: false, remaining: 0, resetAt: new Date(Date.now() + (24 * 60 * 60 * 1000)).toISOString() };
-  }
-  const used = Number(result.rows[0].request_count || 0);
-  return { allowed: true, remaining: Math.max(0, AI_DAILY_LIMIT - used), usageDay: day };
-}
-
-async function releaseAiUsage(userId, day) {
-  await ensureAiUsageTable();
-  await db.execute(sql`UPDATE tsw_ai_daily_usage
-    SET request_count = GREATEST(0, request_count - 1)
-    WHERE user_id = ${userId} AND usage_day = ${day}::date`);
-}
-
 // TSW AI API. Server-side multi-provider & multi-version router (free-tier Gemini + optional free-tier provider keys).
 const aiDailyUsage = new Map();
 
@@ -744,7 +694,7 @@ async function callOpenAICompatibleChat(endpoint, apiKey, modelName, systemInstr
     { role: "system", content: systemInstruction },
     ...messages.map((m) => ({
       role: m.role === "assistant" ? "assistant" : "user",
-      content: m.content,
+      content: m.imageDataUrl ? [{ type: "text", text: m.content }, { type: "image_url", image_url: { url: m.imageDataUrl } }] : m.content,
     })),
   ];
   const res = await fetch(endpoint, {
@@ -771,18 +721,6 @@ async function callOpenAICompatibleChat(endpoint, apiKey, modelName, systemInstr
   return data?.choices?.[0]?.message?.content || "";
 }
 
-fastify.get("/api/ai/usage", async (req, reply) => {
-  reply.header("Cache-Control", "no-store");
-  try {
-    const userId = await getAuthUserId(req, reply);
-    return { success: true, ...(await getAiUsage(userId)) };
-  } catch (err) {
-    req.log.error(err, "TSW AI usage lookup failed");
-    if (!reply.statusCode || reply.statusCode < 400) reply.code(500);
-    return { success: false, error: err.message || "Could not load AI usage." };
-  }
-});
-
 fastify.get("/api/ai/models", async (_req, reply) => {
   reply.header("Cache-Control", "no-store");
   return {
@@ -793,14 +731,14 @@ fastify.get("/api/ai/models", async (_req, reply) => {
 
 fastify.post("/api/ai/chat", async (req, reply) => {
   reply.header("Cache-Control", "no-store");
-  let reservedAiUsage = null;
   try {
     // AI is account-only so users cannot reset limits by changing browser IDs or storage.
     const userId = await getAuthUserId(req, reply);
 
     const body = req.body || {};
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-    if (!prompt) {
+    const imageDataUrl = typeof body.imageDataUrl === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(body.imageDataUrl) && body.imageDataUrl.length <= 4_000_000 ? body.imageDataUrl : "";
+    if (!prompt && !imageDataUrl) {
       reply.code(400);
       return { success: false, error: "Enter a message first." };
     }
@@ -850,21 +788,6 @@ fastify.post("/api/ai/chat", async (req, reply) => {
       return { success: false, error: "Unfiltered AI isn't configured yet. Add VENICE_API_KEY in Settings > Secrets." };
     }
 
-    // Reserve a request in PostgreSQL before contacting a provider. The conditional
-    // upsert is atomic, so parallel requests cannot exceed the daily allowance.
-    const usage = await reserveAiUsage(userId);
-    if (!usage.allowed) {
-      reply.code(429);
-      return {
-        success: false,
-        error: "You've used all 20 TSW AI messages for today. Your allowance resets at midnight UTC.",
-        remainingRequests: 0,
-        limit: AI_DAILY_LIMIT,
-        resetAt: usage.resetAt
-      };
-    }
-    reservedAiUsage = { userId, day: usage.usageDay };
-
     // Sanitize multi-turn conversation history (optional)
     const rawHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
     const safeHistory = rawHistory
@@ -873,7 +796,7 @@ fastify.post("/api/ai/chat", async (req, reply) => {
         role: h.role === "user" ? "user" : "assistant",
         content: h.content.trim().slice(0, 4000),
       }));
-    const turnMessages = [...safeHistory, { role: "user", content: prompt }];
+    const turnMessages = [...safeHistory, { role: "user", content: prompt || "Please inspect my shared screen.", ...(imageDataUrl ? { imageDataUrl } : {}) }];
 
     const systemInstruction = "You are TSW AI, a modern, reliable, and helpful assistant built into TSW v2. Answer clearly, concisely, and accurately. Help with schoolwork, coding, gaming questions, writing, or everyday questions. Give working code examples when asked and explain concepts patiently.";
 
@@ -884,7 +807,7 @@ fastify.post("/api/ai/chat", async (req, reply) => {
     if (provider.id === "gemini") {
       const geminiContents = turnMessages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }],
+        parts: m.imageDataUrl ? [{ text: m.content || "Please inspect this shared screen." }, { inlineData: { mimeType: "image/jpeg", data: m.imageDataUrl.split(",")[1] } }] : [{ text: m.content }],
       }));
       const primaryConfig = {
         systemInstruction,
@@ -1003,13 +926,10 @@ fastify.post("/api/ai/chat", async (req, reply) => {
     }
 
     if (!replyText || !replyText.trim()) {
-      await releaseAiUsage(reservedAiUsage.userId, reservedAiUsage.day);
-      reservedAiUsage = null;
       reply.code(502);
       return { success: false, error: `${provider.label} returned an empty answer. Please try rephrasing your message.` };
     }
 
-    reservedAiUsage = null;
     return {
       success: true,
       reply: replyText.trim(),
@@ -1017,17 +937,8 @@ fastify.post("/api/ai/chat", async (req, reply) => {
       version: versionEntry.id,
       model: usedModel,
       modelLabel: usedLabel,
-      remainingRequests: usage.remaining,
-      limit: AI_DAILY_LIMIT,
     };
   } catch (err) {
-    if (reservedAiUsage) {
-      try {
-        await releaseAiUsage(reservedAiUsage.userId, reservedAiUsage.day);
-      } catch (releaseErr) {
-        req.log.error(releaseErr, "Could not release failed TSW AI usage reservation");
-      }
-    }
     req.log.error(err, "TSW AI chat error");
     if (!reply.statusCode || reply.statusCode < 400) reply.code(500);
     return { success: false, error: err.message || "AI is temporarily unavailable. Please try again later." };
