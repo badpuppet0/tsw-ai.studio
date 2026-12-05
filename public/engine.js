@@ -43,10 +43,25 @@
 		}
 	}
 
-	var ready = setup();
-	ready.catch(function (err) {
+	var readyFailed = false;
+	var ready = setup().catch(function (err) {
+		readyFailed = true;
 		console.error("TSW v2 setup failed:", err);
+		throw err;
 	});
+
+	function ensureReady() {
+		if (readyFailed) {
+			readyFailed = false;
+			ready = setup().catch(function (err) {
+				readyFailed = true;
+				console.error("TSW v2 retry setup failed:", err);
+				throw err;
+			});
+			window.TSWEngine.ready = ready;
+		}
+		return ready;
+	}
 
 	var frame = null;
 	var loadCb = null;
@@ -70,6 +85,7 @@
 
 	window.TSWEngine = {
 		ready: ready,
+		ensureReady: ensureReady,
 		open: function (url, container) {
 			if (!frame || frame.frame.parentNode !== container) {
 				container.innerHTML = "";

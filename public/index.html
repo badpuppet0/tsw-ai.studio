@@ -11836,25 +11836,61 @@ store.remove = store.del;
 var STATUS_NOTICE = '';
 (function () {
   var box = $('status'), text = $('status-text');
-  var engineOk = null, pingOk = true, lastActive = Date.now(), lastPing = 0;
+  var engineOk = null, pingOk = null, lastActive = Date.now(), lastPing = 0, retryTimer = null, retryCount = 0;
   function paint() {
     var st, msg;
     // Keep the site-wide issue notice visible regardless of individual health checks.
     if (STATUS_NOTICE) { st = 'warn'; msg = STATUS_NOTICE; }
-    else if (engineOk === false || !pingOk) { st = 'down'; msg = 'Proxy servers down'; }
-    else if (engineOk === null) { st = 'check'; msg = 'Checking server…'; }
+    else if (engineOk === false || pingOk === false) { st = 'down'; msg = 'Proxy servers down'; }
+    else if (engineOk === null || pingOk === null) { st = 'check'; msg = 'Checking server…'; }
     else { st = 'up'; msg = 'Active'; }
     box.setAttribute('data-s', st);
     text.textContent = msg;
     box.setAttribute('title', STATUS_NOTICE ? 'Known issues are affecting all servers. Open for server details.' : 'Server info');
     box.setAttribute('aria-label', STATUS_NOTICE ? 'Alert: known issues for all servers. Open server info.' : 'Server status. Open server info');
   }
-  if (window.TSWEngine && window.TSWEngine.ready) {
-    Promise.resolve(window.TSWEngine.ready).then(function () { engineOk = true; paint(); },
-                                                 function () { engineOk = false; paint(); });
-  } else { engineOk = false; }
+  function bindEngineReady() {
+    if (window.TSWEngine && window.TSWEngine.ready) {
+      Promise.resolve(window.TSWEngine.ready).then(function () {
+        engineOk = true;
+        paint();
+      }, function () {
+        engineOk = false;
+        paint();
+      });
+    } else {
+      engineOk = false;
+    }
+  }
+  bindEngineReady();
 
-  /* Asks the server for one of its own files, so Render's loading page does not count as "up". */
+  function probeStreamWs(msTimeout) {
+    return new Promise(function (resolve) {
+      var ws, settled = false;
+      function done(ok) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        if (ok && ws) { try { ws.close(); } catch (e) {} }
+        resolve(ok);
+      }
+      var timeout = setTimeout(function () {
+        try { if (ws) ws.close(); } catch (e) {}
+        done(false);
+      }, msTimeout || 8000);
+      try {
+        var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(protocol + '//' + location.host + '/server-response/stream/');
+        ws.onopen = function () { done(true); };
+        ws.onerror = function () { done(false); };
+        ws.onclose = function () { done(false); };
+      } catch (e) {
+        done(false);
+      }
+    });
+  }
+
+  /* Asks the server for one of its own files, so cold/loading pages do not count as "up". */
   function check() {
     var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 10000), t0 = performance.now();
     return fetch('/register-sw.js', { cache: 'no-store', signal: ctl.signal })
@@ -11863,28 +11899,14 @@ var STATUS_NOTICE = '';
         clearTimeout(t);
         lastMs = Math.round(performance.now() - t0);
         if (txt.indexOf('registerSW') === -1) return false;
-        /* Verify the WebSocket stream endpoint used for server responses, not just the static page. */
-        return new Promise(function (resolve) {
-          var ws, settled = false;
-          var timeout = setTimeout(function () {
-            if (settled) return; settled = true;
-            try { if (ws) ws.close(); } catch (e) {}
-            resolve(false);
-          }, 5000);
-          try {
-            var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(protocol + '//' + location.host + '/server-response/stream/');
-            ws.onopen = function () {
-              if (settled) return; settled = true; clearTimeout(timeout);
-              try { ws.close(); } catch (e) {}
-              resolve(true);
-            };
-            ws.onerror = function () {
-              if (settled) return; settled = true; clearTimeout(timeout); resolve(false);
-            };
-          } catch (e) {
-            if (!settled) { settled = true; clearTimeout(timeout); resolve(false); }
-          }
+        /* Verify the WebSocket stream endpoint used for server responses, retrying once on transient startup hiccups. */
+        return probeStreamWs(8000).then(function (ok) {
+          if (ok) return true;
+          return new Promise(function (resolve) {
+            setTimeout(function () {
+              probeStreamWs(8000).then(resolve);
+            }, 1200);
+          });
         });
       })
       .catch(function () { clearTimeout(t); return false; });
@@ -11917,17 +11939,69 @@ var STATUS_NOTICE = '';
   }
   window.TSWRenderHistory = renderHist;
   window.TSWClearHistory = function () { store.del(HKEY); lastOk = null; renderHist(); };
+  window.TSWReportProxySuccess = function (ms) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    retryCount = 0;
+    engineOk = true;
+    pingOk = true;
+    if (typeof ms === 'number' && ms >= 0) lastMs = Math.round(ms);
+    lastPing = Date.now();
+    paint();
+    record(true, lastMs);
+  };
+  window.TSWRefreshStatus = function (ok) {
+    if (ok) {
+      window.TSWReportProxySuccess();
+      return;
+    }
+    pingOk = false;
+    paint();
+    record(false, lastMs);
+    scheduleRetry();
+  };
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    if (pingOk === true && engineOk === true) return;
+    var delay = Math.min(30000, 8000 + retryCount * 7000);
+    retryTimer = setTimeout(function () {
+      if (document.visibilityState === 'visible') ping();
+    }, delay);
+  }
   function ping() {
     lastPing = Date.now();
-    check().then(function (ok) { pingOk = ok; paint(); record(ok, lastMs); });
+    check().then(function (ok) {
+      if (!ok && retryCount < 1 && engineOk !== false) {
+        retryCount++;
+        pingOk = ok;
+        paint();
+        record(ok, lastMs);
+        scheduleRetry();
+        return;
+      }
+      if (ok) {
+        retryCount = 0;
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      } else {
+        retryCount++;
+        scheduleRetry();
+      }
+      pingOk = ok;
+      paint();
+      record(ok, lastMs);
+    });
   }
   /* Only ping while the tab is open, visible and recently used, so an old forgotten tab
      does not keep the free server awake and use up its monthly hours. */
   function activity() {
     lastActive = Date.now();
-    if (Date.now() - lastPing > 300000 && document.visibilityState === 'visible') ping();
+    if (document.visibilityState === 'visible' && ((pingOk === false && Date.now() - lastPing > 10000) || Date.now() - lastPing > 300000)) ping();
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { addEventListener(ev, activity, { passive: true }); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && (pingOk === false || Date.now() - lastPing >= 300000)) ping();
+  });
   setInterval(function () {
     if (document.visibilityState === 'visible' && Date.now() - lastActive < 600000 && Date.now() - lastPing >= 300000) ping();
   }, 60000);
@@ -11951,6 +12025,7 @@ var STATUS_NOTICE = '';
       var to = setTimeout(function () { if (!done) { done = true; try { ws.close(); } catch (e) {} resolve(null); } }, 8000);
       ws.onopen = function () { if (done) return; done = true; clearTimeout(to); var ms = performance.now() - t0; try { ws.close(); } catch (e) {} resolve(ms); };
       ws.onerror = function () { if (done) return; done = true; clearTimeout(to); resolve(null); };
+      ws.onclose = function () { if (!done) { done = true; clearTimeout(to); resolve(null); } };
     });
   }
   function measure() {
@@ -11975,7 +12050,16 @@ var STATUS_NOTICE = '';
       $('i-ip').textContent = info ? (info.ip || 'Could not look it up') : 'Not available yet';
       $('i-up').textContent = info && typeof info.uptime === 'number' ? dur(info.uptime) : 'Not available yet';
       return streamPing();
-    }).then(function (ms) { $('i-ping').textContent = fmt(ms); busy = false; });
+    }).then(function (ms) {
+      $('i-ping').textContent = fmt(ms);
+      if (best !== null && ms !== null && window.TSWReportProxySuccess) {
+        window.TSWReportProxySuccess(best);
+      } else if (best === null && ms === null && window.TSWRefreshStatus) {
+        window.TSWRefreshStatus(false);
+      }
+      $('i-status').textContent = $('status-text').textContent;
+      busy = false;
+    });
   }
   function show() { ov.hidden = false; measure(); if (window.TSWRenderHistory) window.TSWRenderHistory(); }
   pill.addEventListener('click', show);
@@ -15123,7 +15207,7 @@ document.addEventListener('keydown', function (ev) {
     }
   }
 
-  var spinTimer, slowTimer, diag = document.getElementById('diag');
+  var spinTimer, slowTimer, diagTimer, diag = document.getElementById('diag');
   var loadStartedAt = 0;
   function loading(on) {
     load.classList.remove('on'); void load.offsetWidth;
@@ -15160,17 +15244,47 @@ document.addEventListener('keydown', function (ev) {
   }
 
   function diagnose() {
-    if (document.getElementById('status').getAttribute('data-s') === 'down') return 'server';
     var curTab = getActiveTab();
-    if (!curTab || !curTab.viewEl) return null;
-    var fr = curTab.viewEl.querySelector('iframe'), txt = '', title = '';
-    try { var d = fr.contentDocument; txt = ((d.body && d.body.innerText) || '').slice(0, 3000); title = d.title || ''; } catch (e) { return null; }
-    if (txt.length > 2500) return null;
-    var low = (title + ' ' + txt).toLowerCase();
-    if (/captcha|verify you are human|are you a robot|just a moment|access denied|forbidden|too many requests|unusual traffic|\b403\b|\b429\b/.test(low)) return 'blocked';
-    if (/err_name_not_resolved|name not resolved|enotfound|could not resolve|connection refused|econnrefused|timed out|etimedout|unreachable|failed to fetch|network error/.test(low)) return 'unreachable';
-    if (/certificate|\bssl\b|\btls\b|handshake/.test(low)) return 'secure';
-    if (txt.length < 800 && /error|failed|went wrong|couldn.t|cannot|can.t/.test(low)) return 'error';
+    if (!curTab || !curTab.viewEl || curTab.isHome || curTab.isGame || curTab.isApp) return null;
+    var fr = curTab.viewEl.querySelector('iframe'), txt = '', trimmed = '', title = '', elemCount = 0, href = '';
+    if (!fr) return null;
+    try {
+      var d = fr.contentDocument;
+      if (!d) return null;
+      href = (fr.contentWindow && fr.contentWindow.location && fr.contentWindow.location.href) || '';
+      if (!href || href === 'about:blank') return null;
+      txt = ((d.body && d.body.innerText) || '').slice(0, 3500);
+      trimmed = txt.trim();
+      title = (d.title || '').trim();
+      elemCount = d.body ? d.body.querySelectorAll('a,button,input,textarea,select,form,img,video,canvas,svg,main,article,nav').length : 0;
+    } catch (e) {
+      return null;
+    }
+    var isDown = document.getElementById('status').getAttribute('data-s') === 'down';
+    var low = (title + '\n' + trimmed).toLowerCase();
+    var looksLikeWorkingPage = (trimmed.length > 150 && elemCount >= 4) || elemCount >= 12;
+
+    if (/page not found\/error 404 \| tsw v2/i.test(title) || /that page does not exist on tsw v2/i.test(low)) {
+      return 'error';
+    }
+    if (trimmed.length < 1500 && /\b(verify you are human|are you a robot|just a moment\.\.\.|checking your browser|unusual traffic from your computer|attention required!\s*\|\s*cloudflare)\b/.test(low)) {
+      return 'blocked';
+    }
+    if (!looksLikeWorkingPage && trimmed.length < 700 && /\b(403 forbidden|access denied|too many requests|http error 403|http error 429)\b/.test(low)) {
+      return 'blocked';
+    }
+    if (!looksLikeWorkingPage && trimmed.length < 1200 && /\b(err_name_not_resolved|name not resolved|enotfound|could not resolve|connection refused|econnrefused|err_connection_timed_out|etimedout|site cannot be reached|this site can.?t be reached)\b/.test(low)) {
+      return 'unreachable';
+    }
+    if (!looksLikeWorkingPage && trimmed.length < 900 && /\b(ssl|tls|certificate)\s+(error|invalid|expired|mismatch|failed|handshake failed)\b/.test(low)) {
+      return 'secure';
+    }
+    if (!looksLikeWorkingPage && trimmed.length < 900 && /\b(502 bad gateway|503 service unavailable|504 gateway time-?out|internal server error|http error 5\d\d|proxy error|error loading page)\b/.test(low)) {
+      return isDown ? 'server' : 'error';
+    }
+    if (isDown && !looksLikeWorkingPage && trimmed.length < 60 && elemCount <= 2) {
+      return 'server';
+    }
     return null;
   }
 
@@ -15290,6 +15404,7 @@ document.addEventListener('keydown', function (ev) {
       loading(false);
       hideDiag();
       clearTimeout(slowTimer);
+      clearTimeout(diagTimer);
     } else if (tab.isHome) {
       $('game-tab').hidden = true;
       browse.hidden = true;
@@ -15299,6 +15414,7 @@ document.addEventListener('keydown', function (ev) {
       loading(false);
       hideDiag();
       clearTimeout(slowTimer);
+      clearTimeout(diagTimer);
       if (online()) homeInput.focus();
     } else {
       $('game-tab').hidden = true;
@@ -15318,6 +15434,7 @@ document.addEventListener('keydown', function (ev) {
         document.getElementById('btn-newtab').disabled = false;
       }
       hideDiag();
+      clearTimeout(diagTimer);
     }
   }
 
@@ -15502,7 +15619,10 @@ document.addEventListener('keydown', function (ev) {
     loading(true);
     hideDiag();
     clearTimeout(slowTimer);
-    slowTimer = setTimeout(function () { showDiag('slow', true); }, 30000);
+    clearTimeout(diagTimer);
+    slowTimer = setTimeout(function () {
+      if (getActiveTab() === curTab && !curTab.isHome && !curTab.isGame && !curTab.isApp) showDiag('slow', true);
+    }, 30000);
 
     var e = window.TSWEngine;
     if (!e) {
@@ -15510,12 +15630,13 @@ document.addEventListener('keydown', function (ev) {
       return;
     }
 
-    Promise.resolve(e.ready).then(function () {
-      e.open(url, curTab.viewEl);
+    var readyPromise = e.ensureReady ? e.ensureReady() : e.ready;
+    Promise.resolve(readyPromise).then(function () {
       if (e.onload) {
         e.onload(function (u) {
           loading(false);
           clearTimeout(slowTimer);
+          clearTimeout(diagTimer);
           if (u) {
             current = u;
             addr.value = u;
@@ -15523,11 +15644,21 @@ document.addEventListener('keydown', function (ev) {
             curTab.title = getCleanTitle(u);
             renderTabsList();
           }
-          setTimeout(function () { var k = diagnose(); if (k) showDiag(k); else hideDiag(); }, 500);
+          diagTimer = setTimeout(function () {
+            if (getActiveTab() !== curTab || curTab.isHome || curTab.isGame || curTab.isApp) return;
+            var k = diagnose();
+            if (k) {
+              showDiag(k);
+            } else {
+              hideDiag();
+              if (u && window.TSWReportProxySuccess) window.TSWReportProxySuccess();
+            }
+          }, 900);
         });
       } else {
         setTimeout(function () { loading(false); }, 1500);
       }
+      e.open(url, curTab.viewEl);
     }).catch(function (err) {
       fail('Couldn\u2019t start the proxy', (err && err.message ? err.message + ' ' : '') +
         'If the server was asleep, wait a minute and try again. Your browser also needs service workers enabled.');
