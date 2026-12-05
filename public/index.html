@@ -11,9 +11,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-<meta name="google-adsense-account" content="ca-pub-2213947555561870">
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2213947555561870"
-     crossorigin="anonymous"></script>
 <style>
 :root {
   --void: #020308;
@@ -20926,23 +20923,6 @@ document.addEventListener('keydown', function (ev) {
   var appsSlot = document.getElementById('apps-ad-slot');
   var appsModal = document.getElementById('apps-modal');
   var currentAdsConfig = null;
-  var adsenseScriptLoaded = false;
-
-  function ensureAdsenseScript(client) {
-    if (!client || !/^ca-pub-\d{10,20}$/.test(client)) return;
-    if (adsenseScriptLoaded || document.querySelector('script[data-tsw-adsense], script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')) {
-      adsenseScriptLoaded = true;
-      return;
-    }
-    adsenseScriptLoaded = true;
-    var s = document.createElement('script');
-    s.async = true;
-    s.crossOrigin = 'anonymous';
-    s.setAttribute('data-tsw-adsense', client);
-    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(client);
-    document.head.appendChild(s);
-  }
-
   function isCurrentUserStaff() {
     try {
       var u = window.TSWProfiles && window.TSWProfiles.getUser ? window.TSWProfiles.getUser() : null;
@@ -21023,28 +21003,9 @@ document.addEventListener('keydown', function (ev) {
     var hasRenderable = false;
 
     if (cfg.provider === 'adsense') {
-      var slotId = placement === 'apps' ? (cfg.adsenseAppsSlot || cfg.adsenseHomeSlot) : cfg.adsenseHomeSlot;
-      if (cfg.adsenseClient && slotId) {
-        ensureAdsenseScript(cfg.adsenseClient);
-        var ins = document.createElement('ins');
-        ins.className = 'adsbygoogle';
-        ins.style.display = 'block';
-        ins.style.width = '100%';
-        ins.style.minHeight = '60px';
-        ins.setAttribute('data-ad-client', cfg.adsenseClient);
-        ins.setAttribute('data-ad-slot', slotId);
-        ins.setAttribute('data-ad-format', 'horizontal');
-        ins.setAttribute('data-full-width-responsive', 'true');
-        body.appendChild(ins);
-        hasRenderable = true;
-        setTimeout(function () {
-          try {
-            (window.adsbygoogle = window.adsbygoogle || []).push({});
-          } catch (e) {}
-        }, 40);
-      } else if (cfg.adsenseClient && cfg.adsenseAutoAds) {
-        ensureAdsenseScript(cfg.adsenseClient);
-      }
+      // Google AdSense has been removed from the public site.
+      slotEl.hidden = true;
+      return;
     } else if (cfg.provider === 'adsterra' || cfg.provider === 'custom_script') {
       if (placement === 'apps' && cfg.nativeScriptUrl) {
         body.appendChild(buildIsolatedScriptIframe(cfg.nativeScriptUrl, '', 680, 110, cfg.nativeContainerId));
