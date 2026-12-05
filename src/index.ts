@@ -2036,6 +2036,208 @@ fastify.post("/api/owner/ads-config", async (req, reply) => {
   }
 });
 
+// ===================== Game Library (gn-math.github.io-main@1.0.5) =====================
+const GNMATH_PKG_BASE = "https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5";
+const GAMES_CATALOG_TTL_MS = 60 * 60 * 1000;
+const GAMES_HTML_TTL_MS = 60 * 60 * 1000;
+const MAX_GAMES_HTML_CACHE = 120;
+
+let gamesCatalogCache: { expiresAt: number; payload: any } | null = null;
+const gamesHtmlCache = new Map<string, { expiresAt: number; html: string }>();
+
+const GAME_MIME_TYPES: Record<string, string> = {
+	".html": "text/html; charset=utf-8",
+	".htm": "text/html; charset=utf-8",
+	".js": "application/javascript; charset=utf-8",
+	".mjs": "application/javascript; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".json": "application/json; charset=utf-8",
+	".wasm": "application/wasm",
+	".svg": "image/svg+xml",
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif": "image/gif",
+	".webp": "image/webp",
+	".ico": "image/x-icon",
+	".mp3": "audio/mpeg",
+	".ogg": "audio/ogg",
+	".wav": "audio/wav",
+	".m4a": "audio/mp4",
+	".mp4": "video/mp4",
+	".webm": "video/webm",
+	".woff": "font/woff",
+	".woff2": "font/woff2",
+	".ttf": "font/ttf",
+	".otf": "font/otf",
+	".xml": "application/xml; charset=utf-8",
+	".txt": "text/plain; charset=utf-8",
+};
+
+function getGameAssetMime(filePath: string): string {
+	const clean = String(filePath || "").split("?")[0].split("#")[0].toLowerCase();
+	const dot = clean.lastIndexOf(".");
+	if (dot !== -1) {
+		const ext = clean.slice(dot);
+		if (GAME_MIME_TYPES[ext]) return GAME_MIME_TYPES[ext];
+	}
+	return "application/octet-stream";
+}
+
+function rewriteGameHtmlAssets(rawHtml: string): string {
+	// Route jsDelivr GitHub repo URLs (which may be 403/rate-limited on /gh/) through our MIME-safe proxy
+	return String(rawHtml || "").replace(
+		/https:\/\/cdn\.jsdelivr\.net\/gh\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(?:@([A-Za-z0-9._-]+))?\//g,
+		(_match, owner, repo, ref) => `/api/games/gh/${owner}/${repo}/${ref || "HEAD"}/`
+	);
+}
+
+fastify.get("/api/games/catalog", async (_req, reply) => {
+	reply.header("Cache-Control", "public, max-age=3600");
+	const now = Date.now();
+	if (gamesCatalogCache && gamesCatalogCache.expiresAt > now) {
+		return gamesCatalogCache.payload;
+	}
+	try {
+		const res = await fetch(`${GNMATH_PKG_BASE}/zones.json`, {
+			signal: AbortSignal.timeout(10000),
+		});
+		if (!res.ok) {
+			throw new Error(`Catalog upstream HTTP ${res.status}`);
+		}
+		const rawList = await res.json();
+		const games = Array.isArray(rawList)
+			? rawList
+					.filter((item) => item && typeof item.id === "number" && item.id >= 0 && typeof item.url === "string" && !item.url.startsWith("http"))
+					.map((item) => {
+						const file = String(item.url || "").replace("{HTML_URL}/", "").replace(/^\/+/, "");
+						const coverFile = String(item.cover || "").replace("{COVER_URL}/", "").replace(/^\/+/, "");
+						return {
+							id: item.id,
+							name: String(item.name || `Game ${item.id}`).trim(),
+							file,
+							coverFile,
+							author: String(item.author || "").trim(),
+							authorLink: typeof item.authorLink === "string" ? item.authorLink : "",
+							featured: Boolean(item.featured),
+							special: Array.isArray(item.special) ? item.special.filter((s) => typeof s === "string") : [],
+						};
+					})
+			: [];
+
+		const payload = {
+			success: true,
+			version: "1.0.5",
+			count: games.length,
+			games,
+		};
+		gamesCatalogCache = {
+			expiresAt: now + GAMES_CATALOG_TTL_MS,
+			payload,
+		};
+		return payload;
+	} catch (err: any) {
+		if (gamesCatalogCache?.payload) {
+			return gamesCatalogCache.payload;
+		}
+		reply.code(502);
+		return { success: false, error: err?.message || "Failed to load game catalog", games: [] };
+	}
+});
+
+async function handleServeGameHtml(req: any, reply: any) {
+	const file = String(req.params?.file || "").trim();
+	if (!/^[a-zA-Z0-9._-]{1,64}\.html$/.test(file)) {
+		reply.code(400);
+		return reply.type("text/plain; charset=utf-8").send("Invalid game identifier.");
+	}
+	reply.header("Cache-Control", "public, max-age=3600");
+	const now = Date.now();
+	const cached = gamesHtmlCache.get(file);
+	if (cached && cached.expiresAt > now) {
+		return reply.type("text/html; charset=utf-8").send(cached.html);
+	}
+	try {
+		const res = await fetch(`${GNMATH_PKG_BASE}/html-main/${encodeURIComponent(file)}`, {
+			signal: AbortSignal.timeout(12000),
+		});
+		if (!res.ok) {
+			reply.code(res.status === 404 ? 404 : 502);
+			return reply.type("text/plain; charset=utf-8").send("Game file unavailable.");
+		}
+		const rawHtml = await res.text();
+		const rewritten = rewriteGameHtmlAssets(rawHtml);
+		if (gamesHtmlCache.size >= MAX_GAMES_HTML_CACHE) {
+			const oldestKey = gamesHtmlCache.keys().next().value;
+			if (oldestKey) gamesHtmlCache.delete(oldestKey);
+		}
+		gamesHtmlCache.set(file, {
+			expiresAt: now + GAMES_HTML_TTL_MS,
+			html: rewritten,
+		});
+		return reply.type("text/html; charset=utf-8").send(rewritten);
+	} catch {
+		reply.code(502);
+		return reply.type("text/plain; charset=utf-8").send("Could not load game file.");
+	}
+}
+
+fastify.get("/api/games/play/:file", handleServeGameHtml);
+fastify.get("/api/games/html/:file", handleServeGameHtml);
+
+fastify.get("/api/games/gh/:owner/:repo/:ref/*", async (req: any, reply: any) => {
+	const owner = String(req.params?.owner || "").trim();
+	const repo = String(req.params?.repo || "").trim();
+	const ref = String(req.params?.ref || "HEAD").trim();
+	const restRaw = String(req.params?.["*"] || "").replace(/^\/+/, "");
+
+	if (
+		!/^[A-Za-z0-9._-]{1,64}$/.test(owner) ||
+		!/^[A-Za-z0-9._-]{1,100}$/.test(repo) ||
+		!/^[A-Za-z0-9._-]{1,64}$/.test(ref) ||
+		!restRaw
+	) {
+		reply.code(400);
+		return reply.type("text/plain; charset=utf-8").send("Invalid game asset path.");
+	}
+
+	let decodedCheck = restRaw;
+	try { decodedCheck = decodeURIComponent(restRaw); } catch {}
+	if (decodedCheck.includes("..") || decodedCheck.includes("\\")) {
+		reply.code(400);
+		return reply.type("text/plain; charset=utf-8").send("Invalid path.");
+	}
+
+	const mappedRef = ref.toLowerCase() === "latest" ? "HEAD" : ref;
+	const candidates = [
+		`https://raw.githubusercontent.com/${owner}/${repo}/${mappedRef}/${restRaw}`,
+	];
+	if (mappedRef !== "HEAD") {
+		candidates.push(`https://raw.githubusercontent.com/${owner}/${repo}/HEAD/${restRaw}`);
+	}
+	candidates.push(`https://cdn.jsdelivr.net/gh/${owner}/${repo}@${ref}/${restRaw}`);
+
+	for (const targetUrl of candidates) {
+		try {
+			const res = await fetch(targetUrl, {
+				signal: AbortSignal.timeout(15000),
+			});
+			if (!res.ok) continue;
+			const buf = Buffer.from(await res.arrayBuffer());
+			const mime = getGameAssetMime(restRaw);
+			reply.header("Cache-Control", "public, max-age=86400");
+			reply.header("Cross-Origin-Resource-Policy", "cross-origin");
+			reply.header("Access-Control-Allow-Origin", "*");
+			return reply.type(mime).send(buf);
+		} catch {
+			// try next mirror
+		}
+	}
+
+	reply.code(404);
+	return reply.type("text/plain; charset=utf-8").send("Game asset not found.");
+});
+
 fastify.setNotFoundHandler((res, reply) => {
 	return reply.code(404).type("text/html").sendFile("404.html");
 });

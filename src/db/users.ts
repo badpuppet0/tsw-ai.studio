@@ -541,9 +541,9 @@ export async function signUpUser(username: string, password: string, email?: str
   const initialProfile = await db.insert(profiles).values({
     userId: user.id,
     name: cleanUsername,
-    avatar: isOwner ? 'crown' : 'astronaut',
+    avatar: 'astronaut',
     themeColor: '#5aa2ff',
-    bio: isOwner ? 'TSW Creator & Owner' : 'Explorer of the cosmos',
+    bio: 'Explorer of the cosmos',
     shortcuts: JSON.stringify(starterShortcuts),
     preferences: JSON.stringify({
       searchEngine: 'https://www.google.com/search?q=',

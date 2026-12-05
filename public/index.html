@@ -3819,6 +3819,43 @@ body.sidebar-collapsed #sidebar .sb-menu-item{width:2.55rem!important;height:2.5
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(1.3); }
 }
+.sb-new-tag {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  flex: none;
+  pointer-events: none;
+}
+html[data-theme="light"] .sb-new-tag {
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.28);
+  color: #15803d;
+}
+body.sidebar-collapsed .sb-menu-item .sb-new-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin-left: 0;
+  padding: 0;
+  width: 7px;
+  height: 7px;
+  font-size: 0;
+  border-radius: 50%;
+  background: #34d399;
+  border: 1.5px solid #0b1a14;
+}
+html[data-theme="light"] body.sidebar-collapsed .sb-menu-item .sb-new-tag {
+  background: #16a34a;
+  border-color: #ffffff;
+}
 
 /* Chat attention animation and DM notification badge */
 @keyframes chatAttentionWiggle {
@@ -4135,31 +4172,93 @@ button { transition: background-color .15s ease, border-color .15s ease, color .
   letter-spacing:.02em; pointer-events:none;
 }
 
-/* Full-screen Games workspace, matching the Settings page layout. */
-#game-tab { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; padding:0; background:var(--void); }
+/* Full-screen Games Library & Player Workspace */
+#game-tab { position:fixed; inset:0; left:var(--sb-width); width:calc(100% - var(--sb-width)); z-index:20; display:flex; flex-direction:column; padding:0; background:var(--void); color:var(--ink); -webkit-backdrop-filter:none; backdrop-filter:none; }
 #game-tab[hidden] { display:none; }
-#game-tab .game-workspace-head { position:relative; z-index:2; flex:none; min-height:4.5rem; display:flex; align-items:center; justify-content:space-between; padding:1rem clamp(1.25rem,4vw,3rem); background:var(--panel); border-bottom:1px solid var(--edge); }
-#game-tab .game-workspace-head h2 { font-size:1.2rem; font-weight:600; }
-#game-tab .game-workspace-head button { width:2.25rem; height:2.25rem; display:grid; place-items:center; border:0; border-radius:8px; background:transparent; color:var(--steel); font-size:1.7rem; line-height:1; cursor:pointer; }
-#game-tab .game-workspace-head button:hover { background:#151a28; color:var(--ink); }
-#game-tab #game-view { flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.65rem; overflow:auto; padding:clamp(1rem,3vw,2.5rem); }
-#game-tab .game-embed-wrap { position:relative; width:min(100%,900px); aspect-ratio:16/9; flex:none; overflow:hidden; }
-#game-tab .gnmath-library-view { padding:0; align-items:stretch; justify-content:stretch; gap:0; overflow:hidden; }
-#game-tab .gnmath-library-wrap { width:100%; max-width:none; height:100%; min-height:0; aspect-ratio:auto; flex:1; }
-#game-tab .gnmath-library-wrap iframe { border-radius:0; }
-#game-tab .gnmath-library-view .game-open-fallback { flex:none; width:100%; padding:.55rem 1rem; justify-content:flex-end; background:var(--panel); border-top:1px solid var(--edge); }
-@media(max-width:640px) { #game-tab .gnmath-library-view { padding:0; } }
-#game-tab .game-embed-wrap iframe { position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:8px; background:#000; }
-#game-tab .game-embed-more { width:min(100%,900px); font-size:12px; color:var(--steel); }
-#game-tab .game-embed-more a { color:var(--steel); text-decoration:none; }
-#game-tab .game-embed-more a:hover { color:var(--blue-hi); text-decoration:underline; }
-#game-tab .game-open-fallback { width:min(100%,900px); display:flex; justify-content:flex-end; }
-#game-tab .game-open-fallback a { display:inline-flex; align-items:center; gap:.4rem; padding:.55rem .9rem; border:1px solid var(--edge); border-radius:9px; color:var(--ink); text-decoration:none; font-size:.85rem; background:var(--panel); }
-#game-tab .game-open-fallback a:hover { border-color:var(--blue-dim); color:var(--blue-hi); }
+#game-tab .game-workspace-head { position:relative; z-index:4; flex:none; min-height:3.75rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.65rem clamp(1rem,3vw,2rem); background:var(--panel); border-bottom:1px solid var(--edge); }
+#game-tab .game-head-left { display:flex; align-items:center; gap:.75rem; min-width:0; }
+#game-tab .game-head-title-group { display:flex; align-items:baseline; gap:.65rem; min-width:0; }
+#game-tab .game-workspace-head h2 { margin:0; font-size:1.05rem; font-weight:650; letter-spacing:-.01em; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#game-tab .game-head-sub { font-size:.78rem; color:var(--steel); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#game-tab .game-head-actions { display:flex; align-items:center; gap:.4rem; flex:none; }
+#game-tab .game-tool-btn { height:2.1rem; padding:0 .72rem; display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--edge); border-radius:8px; background:transparent; color:var(--ink); font-size:.78rem; font-weight:550; cursor:pointer; transition:background .15s,border-color .15s,color .15s; white-space:nowrap; }
+#game-tab .game-tool-btn:hover { background:rgba(148,163,184,.1); border-color:var(--blue-dim); color:var(--blue-hi); }
+#game-tab .game-tool-btn svg { width:14px; height:14px; flex:none; }
+#game-tab .game-tool-btn[hidden] { display:none; }
+#game-tab #game-exit { width:2.1rem; height:2.1rem; display:grid; place-items:center; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--steel); font-size:1.45rem; line-height:1; cursor:pointer; transition:background .15s,color .15s; }
+#game-tab #game-exit:hover { background:rgba(148,163,184,.12); color:var(--ink); }
+
+#game-tab #game-view.gnmath-library-view { position:relative; flex:1; min-height:0; width:100%; max-width:none; padding:0; display:flex; flex-direction:column; align-items:stretch; justify-content:stretch; gap:0; overflow:hidden; border:0; border-radius:0; box-shadow:none; background:var(--void); }
+
+/* Library Browser */
+#gnmath-library-browser { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:1.25rem clamp(1rem,3vw,2.25rem) 2.5rem; scrollbar-width:thin; scrollbar-color:#44566e transparent; }
+#gnmath-library-browser[hidden] { display:none; }
+.gnm-controls { max-width:1380px; margin:0 auto 1.15rem; display:flex; flex-direction:column; gap:.85rem; }
+.gnm-top-row { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; }
+.gnm-search-wrap { position:relative; flex:1; min-width:220px; }
+.gnm-search-wrap svg { position:absolute; left:.85rem; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--steel); pointer-events:none; }
+.gnm-search-wrap input { width:100%; height:2.5rem; padding:0 2.2rem 0 2.35rem; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--ink); font-size:.86rem; outline:none; transition:border-color .16s,box-shadow .16s; }
+.gnm-search-wrap input:focus { border-color:var(--blue-dim); box-shadow:0 0 0 3px rgba(59,130,246,.14); }
+.gnm-search-wrap input::placeholder { color:var(--steel); }
+.gnm-search-clear { position:absolute; right:.5rem; top:50%; transform:translateY(-50%); width:1.65rem; height:1.65rem; border:0; border-radius:6px; background:transparent; color:var(--steel); font-size:1.1rem; line-height:1; cursor:pointer; display:grid; place-items:center; }
+.gnm-search-clear:hover { color:var(--ink); background:rgba(148,163,184,.12); }
+.gnm-search-clear[hidden] { display:none; }
+.gnm-random-btn { height:2.5rem; padding:0 .95rem; display:inline-flex; align-items:center; gap:.45rem; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--ink); font-size:.82rem; font-weight:580; cursor:pointer; transition:border-color .15s,background .15s,color .15s; white-space:nowrap; }
+.gnm-random-btn:hover { border-color:var(--blue-dim); color:var(--blue-hi); background:rgba(59,130,246,.08); }
+.gnm-random-btn svg { width:15px; height:15px; }
+
+.gnm-filter-row { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
+.gnm-tabs { display:flex; align-items:center; gap:.25rem; flex-wrap:wrap; padding:3px; border:1px solid var(--edge); border-radius:10px; background:var(--panel); }
+.gnm-tab { height:1.95rem; padding:0 .78rem; border:0; border-radius:7px; background:transparent; color:var(--steel); font-size:.79rem; font-weight:580; cursor:pointer; transition:background .15s,color .15s; white-space:nowrap; }
+.gnm-tab:hover { color:var(--ink); background:rgba(148,163,184,.08); }
+.gnm-tab.active { background:rgba(59,130,246,.16); color:var(--blue-hi); }
+.gnm-result-meta { font-size:.78rem; color:var(--steel); font-variant-numeric:tabular-nums; }
+
+.gnm-grid { max-width:1380px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:.9rem; }
+.gnm-card { appearance:none; display:flex; flex-direction:column; text-align:left; padding:0; border:1px solid var(--edge); border-radius:12px; background:var(--panel); color:var(--ink); overflow:hidden; cursor:pointer; transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease; }
+.gnm-card:hover { transform:translateY(-2px); border-color:var(--blue-dim); box-shadow:0 10px 24px rgba(0,0,0,.24); }
+.gnm-card:focus-visible { outline:2px solid var(--blue-hi); outline-offset:2px; }
+.gnm-thumb { position:relative; width:100%; aspect-ratio:16/10; background:#0d1320; overflow:hidden; flex:none; border-bottom:1px solid var(--edge); }
+.gnm-thumb img { position:relative; z-index:1; width:100%; height:100%; object-fit:cover; display:block; transition:transform .25s ease; }
+.gnm-card:hover .gnm-thumb img { transform:scale(1.03); }
+.gnm-thumb-fallback { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:.75rem; font-size:1.35rem; font-weight:700; letter-spacing:.04em; color:rgba(226,232,240,.86); background:linear-gradient(135deg,#121a2d 0%,#0b101d 100%); user-select:none; }
+.gnm-card-body { padding:.68rem .78rem .75rem; display:flex; flex-direction:column; gap:.2rem; min-width:0; }
+.gnm-card-title { font-size:.86rem; font-weight:620; line-height:1.28; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gnm-card-author { font-size:.73rem; color:var(--steel); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.gnm-state-box { max-width:1380px; margin:2.5rem auto; padding:2rem 1.25rem; border:1px dashed var(--edge); border-radius:12px; text-align:center; color:var(--steel); font-size:.88rem; }
+.gnm-state-box button { margin-top:.8rem; height:2.2rem; padding:0 .95rem; border:1px solid var(--edge); border-radius:8px; background:var(--panel); color:var(--ink); font-size:.82rem; cursor:pointer; }
+.gnm-state-box button:hover { border-color:var(--blue-dim); color:var(--blue-hi); }
+
+.gnm-load-more-wrap { max-width:1380px; margin:1.35rem auto 0; display:flex; justify-content:center; }
+.gnm-load-more-wrap[hidden] { display:none; }
+.gnm-load-more-btn { height:2.4rem; padding:0 1.25rem; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--ink); font-size:.83rem; font-weight:580; cursor:pointer; transition:border-color .15s,color .15s,background .15s; }
+.gnm-load-more-btn:hover { border-color:var(--blue-dim); color:var(--blue-hi); background:rgba(59,130,246,.08); }
+
+/* Player Stage */
+#gnmath-player-stage { position:relative; flex:1; min-height:0; width:100%; height:100%; background:#000; display:flex; flex-direction:column; }
+#gnmath-player-stage[hidden] { display:none; }
+#gnmath-player-stage .game-embed-wrap { position:relative; flex:1; width:100%; height:100%; min-height:0; aspect-ratio:auto; overflow:hidden; background:#000; }
+#gnmath-player-stage iframe { position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:0; background:#000; }
+.gnm-player-loader { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.75rem; background:#070b14; color:#e2e8f0; font-size:.9rem; transition:opacity .2s ease; }
+.gnm-player-loader[hidden] { display:none; }
+.gnm-spinner { width:26px; height:26px; border:2.5px solid rgba(148,163,184,.25); border-top-color:#60a5fa; border-radius:50%; animation:gnmSpin .75s linear infinite; }
+@keyframes gnmSpin { to { transform:rotate(360deg); } }
+
+html[data-theme="light"] #game-tab .gnm-card:hover { box-shadow:0 10px 24px rgba(15,23,42,.08); }
+html[data-theme="light"] #game-tab .gnm-thumb { background:#e2e8f0; }
+html[data-theme="light"] #game-tab .gnm-thumb-fallback { background:linear-gradient(135deg,#e2e8f0 0%,#cbd5e1 100%); color:#334155; }
+html[data-theme="light"] #game-tab .gnm-tab.active { background:rgba(37,99,235,.1); color:#1d4ed8; }
+html[data-theme="light"] #game-tab .game-tool-btn:hover { background:rgba(15,23,42,.05); color:#1d4ed8; }
+
 @media(max-width:640px) {
-  #game-tab .game-workspace-head { min-height:3.8rem; padding:.75rem 1rem; }
-  #game-tab #game-view { padding:1rem .75rem; }
-  #game-tab .game-embed-wrap { width:100%; }
+  #game-tab { left:0; width:100%; padding:0; }
+  #game-tab .game-workspace-head { min-height:3.4rem; padding:.55rem .8rem; }
+  #game-tab .game-tool-btn .gnm-btn-label { display:none; }
+  #game-tab .game-tool-btn { padding:0 .55rem; }
+  #game-tab #game-view { width:100%; height:auto; }
+  #gnmath-library-browser { padding:.9rem .8rem 2rem; }
+  .gnm-grid { grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:.68rem; }
 }
 
 
@@ -5300,6 +5399,7 @@ html[data-theme="light"] .bar .addr {
         </svg>
       </span>
       <span class="sb-label">Games</span>
+      <span class="sb-new-tag">New</span>
     </button>
 
     <!-- Update Log -->
@@ -6039,15 +6139,12 @@ html[data-theme="light"] .bar .addr {
       <button data-tab="credits">Credits</button>
     </div>
     <div class="pbody" id="tab-updates">
-      <h3>TSW v2 1.6.14<span>Apps Hub, Multi-Model AI &amp; Speed Refresh</span></h3>
+      <h3>TSW v2 1.6.15<span>Fixed Games, Apps &amp; Speed Update</span></h3>
       <p class="date">December 2026</p>
       <ul>
-        <li><b>Apps Launcher &amp; Sidebar Pinning</b>: Added the Apps button above Profile so you can launch built-in tools or hover any card to pin it directly onto default sidebar slots.</li>
-        <li><b>Code Lab</b>: Built-in multi-language coding sandbox with live preview and console supporting HTML/CSS/JS, JavaScript, TypeScript, Python, Markdown, SVG, and JSON.</li>
-        <li><b>Productivity &amp; VM Preview</b>: Added Scratchpad Notes, Focus Timer, Color &amp; Unit Studio, plus an upcoming Virtual Machine workspace preview.</li>
-        <li><b>Multi-Model Free AI &amp; Liquid Glass UI</b>: Switched to free-tier models with version controls and a smoother mouse-reactive fluid liquid-glass canvas.</li>
-        <li><b>Cleaner Interface &amp; Lighter Sidebar Tabs</b>: Removed excess pill clutter across Home and Apps, upgraded typography, and lightened sidebar tabs so the close (&times;) button is clear in both dark and light modes.</li>
-        <li><b>Rate-Limit &amp; Performance Upgrade</b>: Slashed idle background polling by over 90%, paused hidden animations, added server-side response caching, and added automatic 429 cooldowns so many more users can stay online smoothly together.</li>
+        <li><b>Fixed Games Library</b>: Rebuilt Games with 600+ playable titles, instant search, categories, Recent history, and a full-bleed player.</li>
+        <li><b>Apps Hub &amp; Pinning</b>: Added Code Lab (multi-language editor with live preview), Notes, Focus Timer, and sidebar app pinning.</li>
+        <li><b>AI &amp; Speed Polish</b>: Added free AI model switching with a fluid glass backdrop, clearer sidebar tabs, and faster loading with less traffic.</li>
       </ul>
 
       <h3 class="older">TSW v2 1.6.13<span>Music &amp; Navigation Refresh</span></h3>
@@ -10481,14 +10578,75 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
 
 <section id="game-tab" hidden aria-label="Games">
   <div class="game-workspace-head">
-    <h2>Games</h2>
-    <button id="game-exit" type="button" aria-label="Close Games" title="Close">&times;</button>
+    <div class="game-head-left">
+      <button id="game-back-btn" class="game-tool-btn" type="button" hidden title="Back to Game Library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span class="gnm-btn-label">Library</span>
+      </button>
+      <div class="game-head-title-group">
+        <h2 id="game-head-title">Games</h2>
+        <span id="game-head-sub" class="game-head-sub"></span>
+      </div>
+    </div>
+    <div class="game-head-actions">
+      <button id="game-reload-btn" class="game-tool-btn" type="button" hidden title="Reload game">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        <span class="gnm-btn-label">Reload</span>
+      </button>
+      <button id="game-popout-btn" class="game-tool-btn" type="button" hidden title="Open game in new tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+        <span class="gnm-btn-label">New Tab</span>
+      </button>
+      <button id="game-fullscreen-btn" class="game-tool-btn" type="button" title="Toggle fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <span class="gnm-btn-label">Fullscreen</span>
+      </button>
+      <button id="game-exit" type="button" aria-label="Close Games" title="Close">&times;</button>
+    </div>
   </div>
   <div id="game-view" class="gnmath-library-view">
-    <div class="game-embed-wrap gnmath-library-wrap">
-      <iframe id="nite-game-frame" src="about:blank" title="GN-Math game library" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; picture-in-picture" allowfullscreen></iframe>
+    <div id="gnmath-library-browser">
+      <div class="gnm-controls">
+        <div class="gnm-top-row">
+          <div class="gnm-search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="gnmath-search-input" type="search" placeholder="Search games or creators…" autocomplete="off" spellcheck="false" />
+            <button id="gnmath-search-clear" class="gnm-search-clear" type="button" hidden aria-label="Clear search">&times;</button>
+          </div>
+          <button id="gnmath-random-btn" class="gnm-random-btn" type="button" title="Launch a random game">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            <span>Random Game</span>
+          </button>
+        </div>
+        <div class="gnm-filter-row">
+          <div class="gnm-tabs" id="gnmath-tabs" role="tablist" aria-label="Game categories">
+            <button type="button" class="gnm-tab active" data-cat="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="gnm-tab" data-cat="featured" role="tab" aria-selected="false">Popular</button>
+            <button type="button" class="gnm-tab" data-cat="port" role="tab" aria-selected="false">Ports</button>
+            <button type="button" class="gnm-tab" data-cat="flash" role="tab" aria-selected="false">Flash</button>
+            <button type="button" class="gnm-tab" data-cat="emulator" role="tab" aria-selected="false">Emulators</button>
+            <button type="button" class="gnm-tab" data-cat="fnf" role="tab" aria-selected="false">FNF</button>
+            <button type="button" class="gnm-tab" data-cat="recent" role="tab" aria-selected="false">Recent</button>
+          </div>
+          <span id="gnmath-result-meta" class="gnm-result-meta">Loading catalog…</span>
+        </div>
+      </div>
+      <div id="gnmath-grid" class="gnm-grid"></div>
+      <div id="gnmath-state-box" class="gnm-state-box" hidden></div>
+      <div id="gnmath-load-more-wrap" class="gnm-load-more-wrap" hidden>
+        <button id="gnmath-load-more-btn" class="gnm-load-more-btn" type="button">Load more games</button>
+      </div>
     </div>
-    <div class="game-open-fallback"><a href="https://gn-math.dev/" target="_blank" rel="noopener noreferrer">Open game library in a new tab ↗</a></div>
+
+    <div id="gnmath-player-stage" hidden>
+      <div class="game-embed-wrap gnmath-library-wrap" id="gnmath-frame-host">
+        <div id="gnmath-player-loader" class="gnm-player-loader" hidden>
+          <div class="gnm-spinner"></div>
+          <span id="gnmath-player-loader-text">Loading game…</span>
+        </div>
+        <iframe id="nite-game-frame" src="about:blank" title="Game Player" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; pointer-lock; picture-in-picture" allowfullscreen></iframe>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -12161,47 +12319,464 @@ var STATUS_NOTICE = '';
   };
 })();
 
-/* ===================== Full-screen Games Workspace ===================== */
-var tswCurrentGame = { title: 'GN-Math Games', url: 'https://gn-math.dev/', domain: 'jsDelivr' };
+/* ===================== Full-screen Games Library & Player Workspace ===================== */
+var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
 
-function openEmbeddedGame(title, url, domain) {
-  ['settings', 'addlink', 'info', 'log', 'gta-modal', 'admin-modal'].forEach(function (id) {
-    var el = $(id); if (el) el.hidden = true;
+(function () {
+  var PKG_BASE = 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5';
+  var COVER_BASE = 'https://raw.githubusercontent.com/gn-math/covers/main';
+  var RECENT_KEY = 'tsw.recent_games';
+  var BATCH_SIZE = 48;
+
+  var FEATURED_BOOST = {
+    '0': 100, '1': 98, '2': 95, '3': 94, '35': 97, '38': 99, '39': 96,
+    '205': 97, '262': 96, '263': 95, '456': 95
+  };
+
+  var allGames = [];
+  var filteredGames = [];
+  var renderedCount = 0;
+  var activeCat = 'all';
+  var searchQuery = '';
+  var catalogLoaded = false;
+  var catalogLoading = false;
+  var isPlayingGame = false;
+  var activePlayUrl = '';
+  var loaderHideTimer = null;
+
+  function loadRecentIds() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      return Array.isArray(arr) ? arr.map(String) : [];
+    } catch (e) { return []; }
+  }
+
+  function recordRecentId(id) {
+    var s = String(id);
+    var list = loadRecentIds().filter(function (x) { return x !== s; });
+    list.unshift(s);
+    if (list.length > 20) list.length = 20;
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function getMonogram(name) {
+    var words = String(name || 'G').trim().split(/\s+/).filter(Boolean);
+    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+    return String(words[0] || 'GM').slice(0, 2).toUpperCase();
+  }
+
+  function syncHeaderState() {
+    var backBtn = $('game-back-btn');
+    var reloadBtn = $('game-reload-btn');
+    var popoutBtn = $('game-popout-btn');
+    var titleEl = $('game-head-title');
+    var subEl = $('game-head-sub');
+
+    if (backBtn) backBtn.hidden = !isPlayingGame;
+    if (reloadBtn) reloadBtn.hidden = !isPlayingGame;
+    if (popoutBtn) popoutBtn.hidden = !(isPlayingGame && activePlayUrl);
+
+    if (isPlayingGame) {
+      if (titleEl) titleEl.textContent = tswCurrentGame.title || 'Game';
+      if (subEl) subEl.textContent = tswCurrentGame.domain ? ('by ' + tswCurrentGame.domain) : '';
+    } else {
+      if (titleEl) titleEl.textContent = 'Games';
+      if (subEl) subEl.textContent = allGames.length ? (allGames.length + ' games') : '';
+    }
+  }
+
+  function showLibraryView() {
+    isPlayingGame = false;
+    activePlayUrl = '';
+    tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
+    if (loaderHideTimer) { clearTimeout(loaderHideTimer); loaderHideTimer = null; }
+    var browserEl = $('gnmath-library-browser');
+    var stageEl = $('gnmath-player-stage');
+    var loaderEl = $('gnmath-player-loader');
+    var frame = $('nite-game-frame');
+    if (frame) {
+      try { frame.src = 'about:blank'; } catch (e) {}
+    }
+    if (loaderEl) loaderEl.hidden = true;
+    if (stageEl) stageEl.hidden = true;
+    if (browserEl) browserEl.hidden = false;
+    syncHeaderState();
+    if (activeCat === 'recent') applyFilter();
+  }
+
+  function launchGameEntry(game) {
+    if (!game) return;
+    var playUrl = game.file ? ('/api/games/play/' + encodeURIComponent(game.file)) : game.url;
+    if (!playUrl) return;
+    if (game.id !== undefined && game.id !== null) recordRecentId(game.id);
+    openEmbeddedGame(game.name || 'Game', playUrl, game.author || 'gn-math', game.file || '');
+  }
+
+  function createCardNode(game) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'gnm-card';
+    btn.setAttribute('aria-label', 'Play ' + game.name);
+
+    var thumb = document.createElement('div');
+    thumb.className = 'gnm-thumb';
+
+    var fallback = document.createElement('div');
+    fallback.className = 'gnm-thumb-fallback';
+    fallback.textContent = getMonogram(game.name);
+    thumb.appendChild(fallback);
+
+    if (game.coverFile) {
+      var img = document.createElement('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.alt = game.name;
+      img.src = COVER_BASE + '/' + encodeURIComponent(game.coverFile).replace(/%2F/gi, '/');
+      img.addEventListener('error', function () { img.style.display = 'none'; });
+      thumb.appendChild(img);
+    }
+
+    var body = document.createElement('div');
+    body.className = 'gnm-card-body';
+
+    var title = document.createElement('div');
+    title.className = 'gnm-card-title';
+    title.textContent = game.name;
+
+    var author = document.createElement('div');
+    author.className = 'gnm-card-author';
+    author.textContent = game.author || (game.special && game.special.length ? game.special[0] : 'Play in browser');
+
+    body.appendChild(title);
+    body.appendChild(author);
+    btn.appendChild(thumb);
+    btn.appendChild(body);
+
+    btn.addEventListener('click', function () { launchGameEntry(game); });
+    return btn;
+  }
+
+  function renderBatch(reset) {
+    var grid = $('gnmath-grid');
+    var stateBox = $('gnmath-state-box');
+    var loadMoreWrap = $('gnmath-load-more-wrap');
+    var metaEl = $('gnmath-result-meta');
+    if (!grid) return;
+
+    if (reset) {
+      grid.innerHTML = '';
+      renderedCount = 0;
+    }
+
+    if (!filteredGames.length) {
+      if (loadMoreWrap) loadMoreWrap.hidden = true;
+      if (metaEl) metaEl.textContent = '0 games';
+      if (stateBox) {
+        stateBox.hidden = false;
+        stateBox.innerHTML = activeCat === 'recent'
+          ? 'You haven\'t launched any games yet. Pick any title from All or Popular to start.'
+          : 'No games match that search.';
+      }
+      return;
+    }
+
+    if (stateBox) stateBox.hidden = true;
+    var nextEnd = Math.min(filteredGames.length, renderedCount + BATCH_SIZE);
+    var frag = document.createDocumentFragment();
+    for (var i = renderedCount; i < nextEnd; i++) {
+      frag.appendChild(createCardNode(filteredGames[i]));
+    }
+    grid.appendChild(frag);
+    renderedCount = nextEnd;
+
+    if (metaEl) {
+      metaEl.textContent = filteredGames.length === allGames.length
+        ? (allGames.length + ' games')
+        : (filteredGames.length + ' of ' + allGames.length + ' games');
+    }
+
+    if (loadMoreWrap) {
+      var remaining = filteredGames.length - renderedCount;
+      loadMoreWrap.hidden = remaining <= 0;
+      var moreBtn = $('gnmath-load-more-btn');
+      if (moreBtn && remaining > 0) {
+        moreBtn.textContent = 'Show ' + Math.min(BATCH_SIZE, remaining) + ' more (' + remaining + ' remaining)';
+      }
+    }
+  }
+
+  function applyFilter() {
+    var q = searchQuery.trim().toLowerCase();
+    var recentIds = activeCat === 'recent' ? loadRecentIds() : [];
+    var recentOrder = {};
+    recentIds.forEach(function (id, idx) { recentOrder[id] = idx; });
+
+    filteredGames = allGames.filter(function (g) {
+      if (activeCat === 'featured') {
+        if (!g.featured && !FEATURED_BOOST[String(g.id)]) return false;
+      } else if (activeCat === 'recent') {
+        if (recentOrder[String(g.id)] === undefined) return false;
+      } else if (activeCat !== 'all') {
+        if (!Array.isArray(g.special) || g.special.indexOf(activeCat) === -1) return false;
+      }
+
+      if (q) {
+        var hay = (g.name + ' ' + (g.author || '') + ' ' + (g.special || []).join(' ')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (activeCat === 'recent') {
+      filteredGames.sort(function (a, b) {
+        return (recentOrder[String(a.id)] || 0) - (recentOrder[String(b.id)] || 0);
+      });
+    } else if (activeCat === 'featured') {
+      filteredGames.sort(function (a, b) {
+        var bs = (FEATURED_BOOST[String(b.id)] || 0) - (FEATURED_BOOST[String(a.id)] || 0);
+        return bs || (a.id - b.id);
+      });
+    }
+
+    renderBatch(true);
+  }
+
+  function setActiveCategory(cat) {
+    activeCat = cat || 'all';
+    var tabs = $('gnmath-tabs');
+    if (tabs) {
+      tabs.querySelectorAll('.gnm-tab').forEach(function (t) {
+        var match = t.getAttribute('data-cat') === activeCat;
+        t.classList.toggle('active', match);
+        t.setAttribute('aria-selected', match ? 'true' : 'false');
+      });
+    }
+    applyFilter();
+  }
+
+  function loadCatalog(force) {
+    if (catalogLoading) return;
+    if (catalogLoaded && !force) return;
+    catalogLoading = true;
+    var metaEl = $('gnmath-result-meta');
+    var stateBox = $('gnmath-state-box');
+    if (metaEl) metaEl.textContent = 'Loading catalog…';
+    if (stateBox && !allGames.length) {
+      stateBox.hidden = false;
+      stateBox.textContent = 'Loading 600+ games from gn-math…';
+    }
+
+    fetch('/api/games/catalog')
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (data && Array.isArray(data.games) && data.games.length) {
+          return data.games;
+        }
+        throw new Error('Empty catalog');
+      })
+      .catch(function () {
+        return fetch(PKG_BASE + '/zones.json').then(function (r) { return r.json(); }).then(function (raw) {
+          return (Array.isArray(raw) ? raw : [])
+            .filter(function (x) { return x && typeof x.id === 'number' && x.id >= 0 && typeof x.url === 'string' && !x.url.startsWith('http'); })
+            .map(function (x) {
+              return {
+                id: x.id,
+                name: String(x.name || ('Game ' + x.id)).trim(),
+                file: String(x.url || '').replace('{HTML_URL}/', '').replace(/^\/+/, ''),
+                coverFile: String(x.cover || '').replace('{COVER_URL}/', '').replace(/^\/+/, ''),
+                author: String(x.author || '').trim(),
+                featured: Boolean(x.featured),
+                special: Array.isArray(x.special) ? x.special : []
+              };
+            });
+        });
+      })
+      .then(function (games) {
+        catalogLoading = false;
+        catalogLoaded = true;
+        allGames = games;
+        syncHeaderState();
+        applyFilter();
+      })
+      .catch(function () {
+        catalogLoading = false;
+        if (metaEl) metaEl.textContent = 'Catalog unavailable';
+        if (stateBox) {
+          stateBox.hidden = false;
+          stateBox.innerHTML = 'Could not load the game catalog right now.<br><button type="button" id="gnmath-retry-btn">Try again</button>';
+          var retryBtn = $('gnmath-retry-btn');
+          if (retryBtn) retryBtn.addEventListener('click', function () { loadCatalog(true); });
+        }
+      });
+  }
+
+  window.openEmbeddedGame = function (title, url, domain, file) {
+    ['settings', 'addlink', 'info', 'log', 'gta-modal', 'admin-modal'].forEach(function (id) {
+      var el = $(id); if (el) el.hidden = true;
+    });
+    if (window.TSWCreateAppTab) {
+      window.TSWCreateAppTab('Games', 'game-tab', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r=".7"/><circle cx="18.5" cy="13.5" r=".7"/></svg>', 'games');
+    }
+
+    isPlayingGame = true;
+    activePlayUrl = url || '';
+    tswCurrentGame = {
+      title: title || 'Game',
+      url: activePlayUrl,
+      domain: domain || 'gn-math',
+      file: file || ''
+    };
+
+    var browserEl = $('gnmath-library-browser');
+    var stageEl = $('gnmath-player-stage');
+    var loaderEl = $('gnmath-player-loader');
+    var loaderText = $('gnmath-player-loader-text');
+    var host = $('gnmath-frame-host');
+    if (browserEl) browserEl.hidden = true;
+    if (stageEl) stageEl.hidden = false;
+    if (loaderText) loaderText.textContent = 'Loading ' + (tswCurrentGame.title || 'game') + '…';
+    if (loaderEl) loaderEl.hidden = false;
+
+    if (loaderHideTimer) clearTimeout(loaderHideTimer);
+
+    if (host) {
+      var oldFrame = $('nite-game-frame');
+      if (oldFrame && oldFrame.parentNode) oldFrame.parentNode.removeChild(oldFrame);
+      var newFrame = document.createElement('iframe');
+      newFrame.id = 'nite-game-frame';
+      newFrame.title = tswCurrentGame.title;
+      newFrame.allow = 'fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; pointer-lock; picture-in-picture';
+      newFrame.allowFullscreen = true;
+      newFrame.addEventListener('load', function () {
+        if (loaderEl) loaderEl.hidden = true;
+        if (loaderHideTimer) { clearTimeout(loaderHideTimer); loaderHideTimer = null; }
+      });
+      host.appendChild(newFrame);
+      newFrame.src = activePlayUrl;
+      loaderHideTimer = setTimeout(function () {
+        if (loaderEl) loaderEl.hidden = true;
+      }, 2800);
+    }
+
+    syncHeaderState();
+    $('game-tab').hidden = false;
+  };
+
+  window.openCork7 = function () {
+    ['settings', 'addlink', 'info', 'log', 'gta-modal', 'admin-modal'].forEach(function (id) {
+      var el = $(id); if (el) el.hidden = true;
+    });
+    if (window.TSWCreateAppTab) {
+      window.TSWCreateAppTab('Games', 'game-tab', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r=".7"/><circle cx="18.5" cy="13.5" r=".7"/></svg>', 'games');
+    }
+    showLibraryView();
+    $('game-tab').hidden = false;
+    loadCatalog(false);
+    setTimeout(function () {
+      var inp = $('gnmath-search-input');
+      if (inp && window.innerWidth > 768) inp.focus({ preventScroll: true });
+    }, 60);
+  };
+
+  window.exitCork7 = function () {
+    if (typeof window.TSWCloseActiveAppTab === 'function') window.TSWCloseActiveAppTab('games');
+    showLibraryView();
+    $('game-tab').hidden = true;
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { document.exitFullscreen(); } catch (e) {}
+    }
+  };
+
+  window.reloadCork7 = function () {
+    if (!isPlayingGame) {
+      loadCatalog(true);
+      return;
+    }
+    var frame = $('nite-game-frame');
+    if (frame && activePlayUrl) {
+      var loaderEl = $('gnmath-player-loader');
+      if (loaderEl) loaderEl.hidden = false;
+      frame.src = activePlayUrl;
+    }
+  };
+
+  window.TSWOpenCork7 = window.openCork7;
+  window.TSWGameIsPlaying = function () { return isPlayingGame; };
+  window.TSWGameBackToLibrary = showLibraryView;
+
+  var backBtn = $('game-back-btn');
+  if (backBtn) backBtn.addEventListener('click', showLibraryView);
+
+  var reloadBtn = $('game-reload-btn');
+  if (reloadBtn) reloadBtn.addEventListener('click', window.reloadCork7);
+
+  var popoutBtn = $('game-popout-btn');
+  if (popoutBtn) popoutBtn.addEventListener('click', function () {
+    if (activePlayUrl) window.open(activePlayUrl, '_blank', 'noopener,noreferrer');
   });
-  tswCurrentGame = { title: title || 'GN-Math Games', url: url || 'https://gn-math.dev/', domain: domain || 'jsDelivr' };
-  if (window.TSWCreateAppTab) window.TSWCreateAppTab('Games','game-tab','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r=".7"/><circle cx="18.5" cy="13.5" r=".7"/></svg>','games');
-  var frame = $('nite-game-frame');
-  if (frame) {
-    frame.title = tswCurrentGame.title;
-    frame.src = tswCurrentGame.url;
+
+  var fsBtn = $('game-fullscreen-btn');
+  if (fsBtn) fsBtn.addEventListener('click', function () {
+    var target = isPlayingGame ? ($('gnmath-player-stage') || $('game-tab')) : $('game-tab');
+    if (!target) return;
+    if (document.fullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen();
+    } else if (target.requestFullscreen) {
+      target.requestFullscreen().catch(function () {});
+    }
+  });
+
+  var tabsEl = $('gnmath-tabs');
+  if (tabsEl) {
+    tabsEl.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.gnm-tab');
+      if (btn) setActiveCategory(btn.getAttribute('data-cat'));
+    });
   }
-  $('game-tab').hidden = false;
-}
 
-function openCork7() {
-  openEmbeddedGame('GN-Math Games', 'https://gn-math.dev/', 'jsDelivr');
-}
-
-function exitCork7() {
-  if (typeof window.TSWCloseActiveAppTab === 'function') window.TSWCloseActiveAppTab('games');
-  $('game-tab').hidden = true;
-  var frame = $('nite-game-frame');
-  if (frame) frame.src = 'about:blank';
-  if (document.fullscreenElement && document.exitFullscreen) {
-    try { document.exitFullscreen(); } catch (e) {}
+  var searchDebounce = null;
+  var searchInput = $('gnmath-search-input');
+  var clearBtn = $('gnmath-search-clear');
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      searchQuery = searchInput.value || '';
+      if (clearBtn) clearBtn.hidden = !searchQuery;
+      if (searchDebounce) clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(applyFilter, 90);
+    });
   }
-}
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      searchQuery = '';
+      if (searchInput) { searchInput.value = ''; searchInput.focus(); }
+      clearBtn.hidden = true;
+      applyFilter();
+    });
+  }
 
-function reloadCork7() {
-  var frame = $('nite-game-frame');
-  if (frame) frame.src = tswCurrentGame.url;
-}
+  var randBtn = $('gnmath-random-btn');
+  if (randBtn) {
+    randBtn.addEventListener('click', function () {
+      var pool = filteredGames.length ? filteredGames : allGames;
+      if (!pool.length) return;
+      var pick = pool[Math.floor(Math.random() * pool.length)];
+      launchGameEntry(pick);
+    });
+  }
 
-window.TSWOpenCork7 = openCork7;
+  var moreBtn = $('gnmath-load-more-btn');
+  if (moreBtn) {
+    moreBtn.addEventListener('click', function () { renderBatch(false); });
+  }
 
-var gamesBtnEl = $('gamesbtn');
-if (gamesBtnEl) gamesBtnEl.addEventListener('click', openCork7);
-$('game-exit').addEventListener('click', exitCork7);
+  var gamesBtnEl = $('gamesbtn');
+  if (gamesBtnEl) gamesBtnEl.addEventListener('click', window.openCork7);
+  $('game-exit').addEventListener('click', window.exitCork7);
+})();
 
 ['settings', 'addlink', 'games', 'info', 'profiles-modal', 'welcome-modal', 'chat-modal', 'log', 'gta-modal', 'admin-modal', 'owner-role-modal', 'owner-commands-modal', 'report-site-modal', 'member-profile-modal', 'privacy-policy'].forEach(function (id) {
   var el = $(id);
@@ -15093,12 +15668,12 @@ document.addEventListener('keydown', function (ev) {
   var logSeen = store.get('tsw_log_seen', '');
   var dot = $('log-whats-new-dot');
   if (dot) {
-    dot.style.display = (logSeen === '1.6.14') ? 'none' : 'block';
+    dot.style.display = (logSeen === '1.6.15') ? 'none' : 'block';
   }
   var logBtn = $('logbtn');
   if (logBtn) {
     logBtn.addEventListener('click', function () {
-      store.set('tsw_log_seen', '1.6.14');
+      store.set('tsw_log_seen', '1.6.15');
       if (dot) dot.style.display = 'none';
     });
   }
@@ -19650,7 +20225,7 @@ document.addEventListener('keydown', function (ev) {
   ];
 
   var DEFAULT_SB_SLOTS = [
-    { id: 'games', elId: 'gamesbtn', defaultLabel: 'Games', note: 'Currently broken' },
+    { id: 'games', elId: 'gamesbtn', defaultLabel: 'Games', note: '600+ playable games' },
     { id: 'log', elId: 'logbtn', defaultLabel: 'Update Log', note: 'Changelog popup' },
     { id: 'chat', elId: 'sb-chat-btn', defaultLabel: 'Chat & Friends', note: 'DMs & public rooms' },
     { id: 'ai', elId: 'ai-coming-soon-btn', defaultLabel: 'AI', note: 'TSW AI chat' },
