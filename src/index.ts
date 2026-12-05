@@ -1,15 +1,17 @@
 // @ts-nocheck
 import "dotenv/config";
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "url";
 import { hostname } from "node:os";
-import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
+import { server as responseRelay, logging as relayLogging } from "@mercuryworkshop/wisp-js/server";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 
-import { scramjetPath } from "@mercuryworkshop/scramjet/path";
-import { libcurlPath } from "@mercuryworkshop/libcurl-transport";
-import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
+import { scramjetPath as responseEnginePath } from "@mercuryworkshop/scramjet/path";
+import { libcurlPath as responseTransportPath } from "@mercuryworkshop/libcurl-transport";
+import { baremuxPath as responseBridgePath } from "@mercuryworkshop/bare-mux/node";
 import {
 	getOrCreateUser,
 	getUserProfiles,
@@ -19,6 +21,16 @@ import {
 	signUpUser,
 	loginUser,
 	verifySessionToken,
+	validateSessionToken,
+	revokeCurrentSession,
+	getActiveUserSessions,
+	revokeSessionById,
+	revokeOtherSessions,
+	updateUserEmail,
+	updateUserPassword,
+	computeUserBadges,
+	isRealEmailAddress,
+	ensureUserSessionsTable,
 	getUserById,
 	getUserModerationState,
 	updateUserModerationState,
@@ -67,18 +79,18 @@ import {
 	getDatabaseTableRecords
 } from "./db/users.ts";
 import { verifyAuth } from "./middleware/auth.ts";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { db } from "./db/index.ts";
 import { sql } from "drizzle-orm";
 
 const publicPath = fileURLToPath(new URL("../public/", import.meta.url));
 const SERVER_BOOT_TIME = Date.now();
-const APP_VERSION = "1.6.12";
+const APP_VERSION = "1.6.14";
 
-// Wisp Configuration: Refer to the documentation at https://www.npmjs.com/package/@mercuryworkshop/wisp-js
+// Server response relay configuration
 
-logging.set_level(logging.NONE);
-Object.assign(wisp.options, {
+relayLogging.set_level(relayLogging.NONE);
+Object.assign(responseRelay.options, {
 	allow_udp_streams: false,
 });
 
@@ -92,12 +104,11 @@ const fastify = Fastify({
 				handler(req, res);
 			})
 			.on("upgrade", (req, socket, head) => {
-				// Proxies/CDNs may append query parameters to the WebSocket URL.
-				// Match the pathname so valid /wisp/ upgrades are not rejected.
+				// Match pathname so query parameters from proxies/CDNs do not block valid stream upgrades.
 				let upgradePath = "";
 				try { upgradePath = new URL(req.url || "/", "http://localhost").pathname; } catch (e) {}
-				if (upgradePath === "/wisp/") {
-					wisp.routeRequest(req, socket, head);
+				if (upgradePath === "/server-response/stream/") {
+					responseRelay.routeRequest(req, socket, head);
 				} else {
 					socket.end();
 				}
@@ -108,24 +119,59 @@ const fastify = Fastify({
 fastify.register(fastifyStatic, {
 	root: publicPath,
 	decorateReply: true,
+	etag: true,
+	setHeaders: (res, filePath) => {
+		if (filePath.endsWith(".html")) {
+			res.setHeader("Cache-Control", "no-cache");
+		} else {
+			res.setHeader("Cache-Control", "public, max-age=3600");
+		}
+	},
 });
 
-fastify.register(fastifyStatic, {
-	root: scramjetPath,
-	prefix: "/scram/",
-	decorateReply: false,
-});
+const moduleJsCache = new Map();
+const moduleBinCache = new Map();
+function readCleanModuleJs(dirPath, fileName) {
+	const fullPath = path.join(dirPath, fileName);
+	if (!moduleJsCache.has(fullPath)) {
+		const raw = readFileSync(fullPath, "utf8");
+		const cleaned = raw.replace(/\r?\n?\/\/# sourceMappingURL=[^\r\n]*/g, "");
+		moduleJsCache.set(fullPath, cleaned);
+	}
+	return moduleJsCache.get(fullPath);
+}
+function readCachedBinary(dirPath, fileName) {
+	const fullPath = path.join(dirPath, fileName);
+	if (!moduleBinCache.has(fullPath)) {
+		moduleBinCache.set(fullPath, readFileSync(fullPath));
+	}
+	return moduleBinCache.get(fullPath);
+}
 
-fastify.register(fastifyStatic, {
-	root: libcurlPath,
-	prefix: "/libcurl/",
-	decorateReply: false,
+// Serve server-response runtime, transport, and bridge modules at neutral paths with long-lived caching
+fastify.get("/server-response/runtime.js", async (_req, reply) => {
+	reply.header("Cache-Control", "public, max-age=86400");
+	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseEnginePath, "scramjet.all.js"));
 });
-
-fastify.register(fastifyStatic, {
-	root: baremuxPath,
-	prefix: "/baremux/",
-	decorateReply: false,
+fastify.get("/server-response/runtime.wasm", async (_req, reply) => {
+	reply.header("Cache-Control", "public, max-age=86400");
+	return reply.type("application/wasm").send(readCachedBinary(responseEnginePath, "scramjet.wasm.wasm"));
+});
+fastify.get("/server-response/sync.js", async (_req, reply) => {
+	reply.header("Cache-Control", "public, max-age=86400");
+	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseEnginePath, "scramjet.sync.js"));
+});
+fastify.get("/server-response/transport.mjs", async (_req, reply) => {
+	reply.header("Cache-Control", "public, max-age=86400");
+	return reply.type("application/javascript; charset=utf-8").send(readCachedBinary(responseTransportPath, "index.mjs"));
+});
+fastify.get("/server-response/bridge.js", async (_req, reply) => {
+	reply.header("Cache-Control", "public, max-age=86400");
+	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseBridgePath, "index.js"));
+});
+fastify.get("/server-response/bridge-worker.js", async (_req, reply) => {
+	reply.header("Cache-Control", "public, max-age=86400");
+	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseBridgePath, "worker.js"));
 });
 
 let ipCache = { value: null, at: 0 };
@@ -153,15 +199,28 @@ fastify.get("/api/info", async (req, reply) => {
 	};
 });
 
+const geoCache = new Map();
+const GEO_CACHE_TTL_MS = 30 * 60 * 1000;
+
 fastify.get("/api/geo", async (req, reply) => {
-	reply.header("Cache-Control", "no-store");
 	const forwarded = req.headers["x-forwarded-for"];
 	const rawIp = forwarded ? forwarded.split(",")[0].trim() : req.ip;
 	// Clean IPv6-mapped IPv4 e.g. ::ffff:1.2.3.4
 	const clientIp = rawIp ? rawIp.replace(/^::ffff:/, "") : "";
+	const isLocal = !clientIp || clientIp.startsWith("127.") || clientIp.startsWith("10.") || clientIp.startsWith("192.168.");
+	const cacheKey = isLocal ? "__local__" : clientIp;
+
+	const now = Date.now();
+	const cachedGeo = geoCache.get(cacheKey);
+	if (cachedGeo && cachedGeo.expiresAt > now) {
+		reply.header("Cache-Control", "private, max-age=600");
+		return cachedGeo.payload;
+	}
+
+	reply.header("Cache-Control", "private, max-age=300");
 
 	// Try ipwho.is with client IP if public, otherwise default query
-	const queryUrl = (clientIp && !clientIp.startsWith("127.") && !clientIp.startsWith("10.") && !clientIp.startsWith("192.168."))
+	const queryUrl = !isLocal
 		? `https://ipwho.is/${clientIp}`
 		: "https://ipwho.is/";
 
@@ -169,7 +228,7 @@ fastify.get("/api/geo", async (req, reply) => {
 		const res = await fetch(queryUrl, { signal: AbortSignal.timeout(3500) });
 		const data = await res.json();
 		if (data && data.success !== false && typeof data.latitude === "number" && typeof data.longitude === "number") {
-			return {
+			const payload = {
 				success: true,
 				ip: data.ip || clientIp,
 				city: data.city || "",
@@ -179,6 +238,9 @@ fastify.get("/api/geo", async (req, reply) => {
 				longitude: data.longitude,
 				timezone: data.timezone?.id || Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York",
 			};
+			if (geoCache.size > 500) geoCache.clear();
+			geoCache.set(cacheKey, { payload, expiresAt: now + GEO_CACHE_TTL_MS });
+			return payload;
 		}
 	} catch (e) {}
 
@@ -187,7 +249,7 @@ fastify.get("/api/geo", async (req, reply) => {
 		const res2 = await fetch("https://ipapi.co/json/", { signal: AbortSignal.timeout(3500) });
 		const data2 = await res2.json();
 		if (data2 && typeof data2.latitude === "number" && typeof data2.longitude === "number") {
-			return {
+			const payload2 = {
 				success: true,
 				ip: data2.ip || clientIp,
 				city: data2.city || "",
@@ -197,6 +259,9 @@ fastify.get("/api/geo", async (req, reply) => {
 				longitude: data2.longitude,
 				timezone: data2.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York",
 			};
+			if (geoCache.size > 500) geoCache.clear();
+			geoCache.set(cacheKey, { payload: payload2, expiresAt: now + GEO_CACHE_TTL_MS });
+			return payload2;
 		}
 	} catch (e2) {}
 
@@ -209,22 +274,34 @@ fastify.get("/api/geo", async (req, reply) => {
 	};
 });
 
-async function resolveUserId(req) {
+function getSessionContext(req) {
+	const forwarded = req.headers["x-forwarded-for"];
+	const ip = forwarded ? String(forwarded).split(",")[0].trim() : req.ip;
+	const userAgent = (req.headers["user-agent"] || "").toString();
+	return { userAgent, ip };
+}
+
+function extractBearerToken(req) {
 	const authHeader = req.headers.authorization;
-	if (authHeader) {
-		const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-		const session = verifySessionToken(token);
+	if (!authHeader || typeof authHeader !== "string") return "";
+	return authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : authHeader.trim();
+}
+
+async function resolveUserId(req) {
+	const token = extractBearerToken(req);
+	if (token) {
+		const session = await validateSessionToken(token);
 		if (session && session.userId) return session.userId;
 
-		const verified = await verifyAuth(authHeader);
+		const verified = await verifyAuth(req.headers.authorization);
 		if (verified && verified.dbUserId) return verified.dbUserId;
 	}
 	const clientId = (req.headers["x-client-id"] || "default-voyager").toString().slice(0, 64);
-	const u = await getOrCreateUser(clientId, `${clientId}@scramjet.local`);
+	const u = await getOrCreateUser(clientId, `${clientId}@tswv2.local`);
 	return u.id;
 }
 
-// Authentication API (Sign Up, Login, Me)
+// Authentication API (Sign Up, Login, Logout, Me)
 fastify.post("/api/auth/signup", async (req, reply) => {
 	try {
 		const body = req.body || {};
@@ -237,7 +314,7 @@ fastify.post("/api/auth/signup", async (req, reply) => {
 			return { success: false, error: "Username and password are required" };
 		}
 
-		const result = await signUpUser(username, password, email);
+		const result = await signUpUser(username, password, email, getSessionContext(req));
 		const isOwner = isUserAdmin(result.user);
 		return {
 			success: true,
@@ -267,7 +344,7 @@ fastify.post("/api/auth/login", async (req, reply) => {
 			return { success: false, error: "Username and password are required" };
 		}
 
-		const result = await loginUser(username, password);
+		const result = await loginUser(username, password, getSessionContext(req));
 		const isOwner = isUserAdmin(result.user);
 		return {
 			success: true,
@@ -286,18 +363,32 @@ fastify.post("/api/auth/login", async (req, reply) => {
 	}
 });
 
+fastify.post("/api/auth/logout", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		if (token) {
+			await revokeCurrentSession(token);
+		}
+		return { success: true };
+	} catch (err) {
+		return { success: true };
+	}
+});
+
 fastify.get("/api/auth/me", async (req, reply) => {
 	reply.header("Cache-Control", "no-store");
 	try {
-		const authHeader = req.headers.authorization;
-		if (authHeader) {
-			const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-			const session = verifySessionToken(token);
+		const token = extractBearerToken(req);
+		if (token) {
+			const session = await validateSessionToken(token);
 			if (session) {
 				const user = await getUserById(session.userId);
 				if (user) {
 					const profiles = await getUserProfiles(user.id);
+					const activeProfile = profiles.find(p => p.isDefault) || profiles[0];
 					const isOwner = isUserAdmin(user);
+					const badgeInfo = await computeUserBadges(user.id, user, activeProfile);
 					return {
 						success: true,
 						authenticated: true,
@@ -305,13 +396,17 @@ fastify.get("/api/auth/me", async (req, reply) => {
 							id: user.id,
 							username: user.username,
 							email: user.email,
+							hasRealEmail: isRealEmailAddress(user.email),
 							role: user.role || (isOwner ? 'owner' : 'TSW User'),
 							roles: parseRoles(user.role || (isOwner ? 'owner' : 'TSW User')),
 							isOwner,
-							isAdmin: isOwner
+							isAdmin: isOwner,
+							badges: badgeInfo.badges,
+							stats: badgeInfo.stats,
+							createdAt: user.createdAt,
 						},
 						profiles,
-						activeProfile: profiles.find(p => p.isDefault) || profiles[0]
+						activeProfile
 					};
 				}
 			}
@@ -428,15 +523,14 @@ fastify.delete("/api/profiles/:id", async (req, reply) => {
 	}
 });
 
-// Helper for authenticated user in chat and friends
-async function getAuthUserId(req, reply) {
-	const authHeader = req.headers.authorization;
-	if (!authHeader) {
+// Helper for authenticated user in chat, security, and friends
+async function getAuthSession(req, reply) {
+	const token = extractBearerToken(req);
+	if (!token) {
 		reply.code(401);
 		throw new Error("Authentication required. Please sign in.");
 	}
-	const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-	const session = verifySessionToken(token);
+	const session = await validateSessionToken(token);
 	if (!session || !session.userId) {
 		reply.code(401);
 		throw new Error("Session expired or invalid. Please sign in again.");
@@ -446,32 +540,201 @@ async function getAuthUserId(req, reply) {
 		reply.code(403);
 		throw new Error("This account has been banned from TSW.");
 	}
+	return session;
+}
+
+async function getAuthUserId(req, reply) {
+	const session = await getAuthSession(req, reply);
 	return session.userId;
 }
 
-// TSW AI API. Powered by Google Gemini via @google/genai SDK.
+// TSW AI API. Server-side multi-provider & multi-version router (free-tier Gemini + optional free-tier provider keys).
 const aiDailyUsage = new Map();
-const aiClient = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
+
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
+    },
+  });
+}
+
+const AI_CATALOG = [
+  {
+    id: "gemini",
+    label: "Gemini",
+    envKeyName: "GEMINI_API_KEY",
+    noticeName: "Google Gemini",
+    isAvailable: () => Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+    versions: [
+      { id: "gemini-4-hydrogen", label: "4 Hydrogen", badge: "Balanced", modelName: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.MEDIUM, isDefault: true },
+      { id: "gemini-4-hydrogen:low", label: "4 Hydrogen · Fast", badge: "Low Latency", modelName: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
+      { id: "gemini-4-hydrogen:high", label: "4 Hydrogen · Deep", badge: "Reasoning", modelName: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.HIGH },
+      { id: "gemini-3.1-flash-lite", label: "3.1 Flash Lite", badge: "Instant", modelName: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL },
+    ],
+  },
+  {
+    id: "groq",
+    label: "Groq · Llama",
+    envKeyName: "GROQ_API_KEY",
+    noticeName: "Groq Cloud",
+    isAvailable: () => Boolean(process.env.GROQ_API_KEY),
+    versions: [
+      { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B", badge: "General", modelName: "llama-3.3-70b-versatile", isDefault: true },
+      { id: "llama-3.1-8b-instant", label: "Llama 3.1 8B", badge: "Instant", modelName: "llama-3.1-8b-instant" },
+      { id: "qwen-qwq-32b", label: "Qwen QwQ 32B", badge: "Reasoning", modelName: "qwen-qwq-32b" },
+    ],
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter · Free",
+    envKeyName: "OPENROUTER_API_KEY",
+    noticeName: "OpenRouter Free Models",
+    isAvailable: () => Boolean(process.env.OPENROUTER_API_KEY),
+    versions: [
+      { id: "deepseek/deepseek-chat-v3-0324:free", label: "DeepSeek V3", badge: "Free", modelName: "deepseek/deepseek-chat-v3-0324:free", isDefault: true },
+      { id: "deepseek/deepseek-r1:free", label: "DeepSeek R1", badge: "Free · Reason", modelName: "deepseek/deepseek-r1:free" },
+      { id: "meta-llama/llama-3.3-70b-instruct:free", label: "Llama 3.3 70B", badge: "Free", modelName: "meta-llama/llama-3.3-70b-instruct:free" },
+      { id: "openai/gpt-oss-20b:free", label: "GPT-OSS 20B", badge: "Free", modelName: "openai/gpt-oss-20b:free" },
+    ],
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    envKeyName: "DEEPSEEK_API_KEY",
+    noticeName: "DeepSeek",
+    isAvailable: () => Boolean(process.env.DEEPSEEK_API_KEY || process.env.OPENROUTER_API_KEY),
+    versions: [
+      { id: "deepseek-chat", label: "DeepSeek V3", badge: "General", modelName: "deepseek-chat", openRouterFallback: "deepseek/deepseek-chat-v3-0324:free", isDefault: true },
+      { id: "deepseek-reasoner", label: "DeepSeek R1", badge: "Reasoning", modelName: "deepseek-reasoner", openRouterFallback: "deepseek/deepseek-r1:free" },
+    ],
+  },
+  {
+    id: "chatgpt",
+    label: "ChatGPT",
+    envKeyName: "OPENAI_API_KEY",
+    noticeName: "OpenAI",
+    isAvailable: () => Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
+    versions: [
+      { id: "gpt-4.1-mini", label: "GPT-4.1 Mini", badge: "Fast", modelName: "gpt-4.1-mini", openRouterFallback: "openai/gpt-oss-20b:free", isDefault: true },
+      { id: "gpt-4o-mini", label: "GPT-4o Mini", badge: "Compact", modelName: "gpt-4o-mini", openRouterFallback: "openai/gpt-oss-20b:free" },
+    ],
+  },
+  {
+    id: "venice",
+    label: "Unfiltered AI",
+    envKeyName: "VENICE_API_KEY",
+    noticeName: "Venice AI",
+    isAvailable: () => Boolean(process.env.VENICE_API_KEY || process.env.VENICE_INFERENCE_KEY),
+    versions: [
+      { id: "zai-org-glm-5-2", label: "GLM 5.2", badge: "Default", modelName: "zai-org-glm-5-2", isDefault: true },
+      { id: "llama-3.3-70b", label: "Llama 3.3 70B", badge: "70B", modelName: "llama-3.3-70b" },
+      { id: "mistral-31-24b", label: "Mistral 3.1 24B", badge: "24B", modelName: "mistral-31-24b" },
+      { id: "deepseek-r1-671b", label: "DeepSeek R1 671B", badge: "Reasoning", modelName: "deepseek-r1-671b" },
+    ],
+  },
+];
+
+function getPublicAiCatalog() {
+  return AI_CATALOG.map((p) => ({
+    id: p.id,
+    label: p.label,
+    envKeyName: p.envKeyName,
+    noticeName: p.noticeName,
+    available: p.isAvailable(),
+    versions: p.versions.map((v) => ({
+      id: v.id,
+      label: v.label,
+      badge: v.badge,
+      isDefault: Boolean(v.isDefault),
+    })),
+  }));
+}
+
+function isTransientAiError(err) {
+  const msg = String(err?.message || err || "");
+  return /\b(503|429|UNAVAILABLE|overloaded|high demand|ECONNRESET|ETIMEDOUT|timeout)\b/i.test(msg);
+}
+
+function isKeyConfigError(err) {
+  const msg = String(err?.message || err || "");
+  return /\b(401|403|PERMISSION_DENIED|API_KEY_INVALID|invalid.*api.?key|Unauthorized|Authentication)\b/i.test(msg);
+}
+
+async function generateGeminiWithRetry(ai, modelName, contents, config) {
+  const delays = [0, 750, 1600];
+  let lastErr = null;
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) await new Promise((r) => setTimeout(r, delays[i]));
+    try {
+      const res = await ai.models.generateContent({
+        model: modelName,
+        contents,
+        config,
+      });
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (isKeyConfigError(err) || !isTransientAiError(err)) throw err;
     }
   }
+  throw lastErr;
+}
+
+async function callOpenAICompatibleChat(endpoint, apiKey, modelName, systemInstruction, messages, extraHeaders = {}) {
+  const payloadMessages = [
+    { role: "system", content: systemInstruction },
+    ...messages.map((m) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      content: m.content,
+    })),
+  ];
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      ...extraHeaders,
+    },
+    body: JSON.stringify({
+      model: modelName,
+      messages: payloadMessages,
+      temperature: 0.7,
+    }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errMsg = data?.error?.message || `HTTP ${res.status}`;
+    const err = new Error(errMsg);
+    err.httpStatus = res.status;
+    throw err;
+  }
+  return data?.choices?.[0]?.message?.content || "";
+}
+
+fastify.get("/api/ai/models", async (_req, reply) => {
+  reply.header("Cache-Control", "no-store");
+  return {
+    success: true,
+    providers: getPublicAiCatalog(),
+  };
 });
 
 fastify.post("/api/ai/chat", async (req, reply) => {
   reply.header("Cache-Control", "no-store");
   try {
     let userId = null;
-    let username = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader) {
-      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-      const session = verifySessionToken(token);
+    const token = extractBearerToken(req);
+    if (token) {
+      const session = await validateSessionToken(token);
       if (session && session.userId) {
         userId = session.userId;
-        username = session.username;
       }
     }
 
@@ -486,16 +749,45 @@ fastify.post("/api/ai/chat", async (req, reply) => {
       return { success: false, error: "That message is too long. Keep it under 5,000 characters." };
     }
 
-    const selectedModel = body.model === "venice" ? "venice" : "gemini";
-    const geminiApiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-    const veniceApiKey = process.env.VENICE_API_KEY || process.env.VENICE_INFERENCE_KEY;
-    if (selectedModel === "gemini" && !geminiApiKey) {
+    const rawProvider = typeof body.model === "string" ? body.model.trim().toLowerCase() : "gemini";
+    const provider = AI_CATALOG.find((p) => p.id === rawProvider) || AI_CATALOG[0];
+    const requestedVersionId = typeof body.version === "string" ? body.version.trim() : "";
+    const versionEntry =
+      provider.versions.find((v) => v.id === requestedVersionId) ||
+      provider.versions.find((v) => v.isDefault) ||
+      provider.versions[0];
+
+    // Validate provider credentials
+    const geminiClient = getGeminiClient();
+    const groqKey = process.env.GROQ_API_KEY || "";
+    const openRouterKey = process.env.OPENROUTER_API_KEY || "";
+    const deepseekKey = process.env.DEEPSEEK_API_KEY || "";
+    const openAiKey = process.env.OPENAI_API_KEY || "";
+    const veniceKey = process.env.VENICE_API_KEY || process.env.VENICE_INFERENCE_KEY || "";
+
+    if (provider.id === "gemini" && !geminiClient) {
       reply.code(503);
-      return { success: false, error: "Gemini isn't configured on the server yet. Ensure GEMINI_API_KEY is available in the environment settings." };
+      return { success: false, error: "Gemini isn't configured yet. Add GEMINI_API_KEY in Settings > Secrets." };
     }
-    if (selectedModel === "venice" && !veniceApiKey) {
+    if (provider.id === "groq" && !groqKey) {
       reply.code(503);
-      return { success: false, error: "Unfiltered AI isn't configured yet. Add VENICE_API_KEY to the server environment settings." };
+      return { success: false, error: "Groq isn't connected yet. Add a free GROQ_API_KEY in Settings > Secrets." };
+    }
+    if (provider.id === "openrouter" && !openRouterKey) {
+      reply.code(503);
+      return { success: false, error: "OpenRouter Free Models aren't connected yet. Add a free OPENROUTER_API_KEY in Settings > Secrets." };
+    }
+    if (provider.id === "deepseek" && !deepseekKey && !openRouterKey) {
+      reply.code(503);
+      return { success: false, error: "DeepSeek isn't connected yet. Add DEEPSEEK_API_KEY or a free OPENROUTER_API_KEY in Settings > Secrets." };
+    }
+    if (provider.id === "chatgpt" && !openAiKey && !openRouterKey) {
+      reply.code(503);
+      return { success: false, error: "ChatGPT isn't connected yet. Add OPENAI_API_KEY or a free OPENROUTER_API_KEY in Settings > Secrets." };
+    }
+    if (provider.id === "venice" && !veniceKey) {
+      reply.code(503);
+      return { success: false, error: "Unfiltered AI isn't configured yet. Add VENICE_API_KEY in Settings > Secrets." };
     }
 
     // Rate limiting: by userId if signed in, or by clientId/ip if guest
@@ -509,66 +801,146 @@ fastify.post("/api/ai/chat", async (req, reply) => {
       return { success: false, error: "You've reached the current daily TSW AI limit. Please try again tomorrow or sign in for higher limits." };
     }
 
-    const systemInstruction = "You are TSW AI, a modern, reliable, and helpful assistant built into TSW v2. Answer clearly, concisely, and accurately. Help with schoolwork, coding, gaming questions, writing, or everyday questions. Give working code examples when asked and explain concepts patiently. Do not claim to be ChatGPT or other providers.";
+    // Sanitize multi-turn conversation history (optional)
+    const rawHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    const safeHistory = rawHistory
+      .filter((h) => h && (h.role === "user" || h.role === "assistant" || h.role === "model") && typeof h.content === "string" && h.content.trim())
+      .map((h) => ({
+        role: h.role === "user" ? "user" : "assistant",
+        content: h.content.trim().slice(0, 4000),
+      }));
+    const turnMessages = [...safeHistory, { role: "user", content: prompt }];
+
+    const systemInstruction = "You are TSW AI, a modern, reliable, and helpful assistant built into TSW v2. Answer clearly, concisely, and accurately. Help with schoolwork, coding, gaming questions, writing, or everyday questions. Give working code examples when asked and explain concepts patiently.";
 
     let replyText = "";
-    let usedModel = "gemini-3.1-flash-lite";
+    let usedModel = versionEntry.modelName;
+    let usedLabel = `${provider.label} · ${versionEntry.label}`;
 
-    if (selectedModel === "venice") {
-      const veniceResponse = await fetch("https://api.venice.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${veniceApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "zai-org-glm-5-2",
-          messages: [{ role: "user", content: prompt }],
-          temperature: 0.7,
-        }),
-        signal: AbortSignal.timeout(60000),
-      });
-      const veniceData = await veniceResponse.json().catch(() => ({}));
-      if (!veniceResponse.ok) {
-        req.log.warn({ status: veniceResponse.status }, "Venice inference request failed");
-        throw new Error(veniceData?.error?.message || `Venice AI returned HTTP ${veniceResponse.status}`);
-      }
-      replyText = veniceData?.choices?.[0]?.message?.content || "";
-      usedModel = "zai-org-glm-5-2";
-    } else {
+    if (provider.id === "gemini") {
+      const geminiContents = turnMessages.map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }],
+      }));
+      const primaryConfig = {
+        systemInstruction,
+        thinkingConfig: { thinkingLevel: versionEntry.thinkingLevel || ThinkingLevel.MEDIUM },
+      };
       try {
-        const response = await aiClient.models.generateContent({
-          model: "gemini-3.1-flash-lite",
-          contents: prompt,
-          config: {
-            systemInstruction,
-            temperature: 0.7,
-          }
-        });
-        replyText = response.text || "";
+        const res = await generateGeminiWithRetry(geminiClient, versionEntry.modelName, geminiContents, primaryConfig);
+        replyText = res.text || "";
       } catch (primaryErr) {
-        req.log.warn({ err: primaryErr.message }, "Primary model gemini-3.1-flash-lite failed, trying gemini-3.8-flash fallback");
+        if (isKeyConfigError(primaryErr)) {
+          reply.code(403);
+          throw new Error("Gemini API key check failed. Please check GEMINI_API_KEY in Settings > Secrets.");
+        }
+        // Fallback between free-tier Gemini models on transient 503 overload
+        const fallbackAlt = versionEntry.modelName === "gemini-4-hydrogen"
+          ? { modelName: "gemini-3.1-flash-lite", label: "3.1 Flash Lite", thinkingLevel: ThinkingLevel.MINIMAL }
+          : { modelName: "gemini-4-hydrogen", label: "4 Hydrogen", thinkingLevel: ThinkingLevel.LOW };
+        req.log.warn({ err: primaryErr.message }, `Gemini ${versionEntry.modelName} unavailable, trying ${fallbackAlt.modelName}`);
         try {
-          const fallbackRes = await aiClient.models.generateContent({
-            model: "gemini-3.8-flash",
-            contents: prompt,
-            config: {
-              systemInstruction,
-              temperature: 0.7,
-            }
+          const fallbackRes = await generateGeminiWithRetry(geminiClient, fallbackAlt.modelName, geminiContents, {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: fallbackAlt.thinkingLevel },
           });
           replyText = fallbackRes.text || "";
-          usedModel = "gemini-3.8-flash";
+          usedModel = fallbackRes ? fallbackAlt.modelName : usedModel;
+          usedLabel = `Gemini · ${fallbackAlt.label} (Fallback)`;
         } catch (fallbackErr) {
-          req.log.error({ primary: primaryErr.message, fallback: fallbackErr.message }, "All Gemini models failed");
+          if (isKeyConfigError(fallbackErr)) {
+            reply.code(403);
+            throw new Error("Gemini API key check failed. Please check GEMINI_API_KEY in Settings > Secrets.");
+          }
+          if (isTransientAiError(fallbackErr)) {
+            reply.code(503);
+            throw new Error("Gemini free servers are temporarily busy. Please try again in a few seconds.");
+          }
           throw new Error(primaryErr.message || fallbackErr.message || "Gemini service temporarily unavailable");
         }
+      }
+    } else if (provider.id === "groq") {
+      replyText = await callOpenAICompatibleChat(
+        "https://api.groq.com/openai/v1/chat/completions",
+        groqKey,
+        versionEntry.modelName,
+        systemInstruction,
+        turnMessages
+      );
+    } else if (provider.id === "openrouter") {
+      replyText = await callOpenAICompatibleChat(
+        "https://openrouter.ai/api/v1/chat/completions",
+        openRouterKey,
+        versionEntry.modelName,
+        systemInstruction,
+        turnMessages,
+        { "X-Title": "TSW v2" }
+      );
+    } else if (provider.id === "deepseek") {
+      if (deepseekKey) {
+        replyText = await callOpenAICompatibleChat(
+          "https://api.deepseek.com/chat/completions",
+          deepseekKey,
+          versionEntry.modelName,
+          systemInstruction,
+          turnMessages
+        );
+      } else {
+        const freeSlug = versionEntry.openRouterFallback || "deepseek/deepseek-chat-v3-0324:free";
+        replyText = await callOpenAICompatibleChat(
+          "https://openrouter.ai/api/v1/chat/completions",
+          openRouterKey,
+          freeSlug,
+          systemInstruction,
+          turnMessages,
+          { "X-Title": "TSW v2" }
+        );
+        usedModel = freeSlug;
+        usedLabel = `DeepSeek · ${versionEntry.label} (Free)`;
+      }
+    } else if (provider.id === "chatgpt") {
+      if (openAiKey) {
+        replyText = await callOpenAICompatibleChat(
+          "https://api.openai.com/v1/chat/completions",
+          openAiKey,
+          versionEntry.modelName,
+          systemInstruction,
+          turnMessages
+        );
+      } else {
+        const freeSlug = versionEntry.openRouterFallback || "openai/gpt-oss-20b:free";
+        replyText = await callOpenAICompatibleChat(
+          "https://openrouter.ai/api/v1/chat/completions",
+          openRouterKey,
+          freeSlug,
+          systemInstruction,
+          turnMessages,
+          { "X-Title": "TSW v2" }
+        );
+        usedModel = freeSlug;
+        usedLabel = `ChatGPT · GPT-OSS 20B (Free)`;
+      }
+    } else if (provider.id === "venice") {
+      try {
+        replyText = await callOpenAICompatibleChat(
+          "https://api.venice.ai/api/v1/chat/completions",
+          veniceKey,
+          versionEntry.modelName,
+          systemInstruction,
+          turnMessages
+        );
+      } catch (vErr) {
+        if (vErr.httpStatus === 401 || vErr.httpStatus === 403) {
+          reply.code(503);
+          throw new Error("The Venice API key in Settings > Secrets was rejected (HTTP " + vErr.httpStatus + "). Please check VENICE_API_KEY in Settings > Secrets.");
+        }
+        throw vErr;
       }
     }
 
     if (!replyText || !replyText.trim()) {
       reply.code(502);
-      return { success: false, error: selectedModel === "venice" ? "Unfiltered AI returned an empty answer. Please try again." : "Gemini returned an empty answer. Please try rephrasing your message." };
+      return { success: false, error: `${provider.label} returned an empty answer. Please try rephrasing your message.` };
     }
 
     usage.requests += 1;
@@ -578,8 +950,11 @@ fastify.post("/api/ai/chat", async (req, reply) => {
     return {
       success: true,
       reply: replyText.trim(),
+      provider: provider.id,
+      version: versionEntry.id,
       model: usedModel,
-      remainingRequests: Math.max(0, maxRequests - usage.requests)
+      modelLabel: usedLabel,
+      remainingRequests: Math.max(0, maxRequests - usage.requests),
     };
   } catch (err) {
     req.log.error(err, "TSW AI chat error");
@@ -672,16 +1047,94 @@ fastify.put("/api/users/me/bio", async (req, reply) => {
 	}
 });
 
+// Account Security Routes (Email, Password, Active Sessions)
+fastify.put("/api/users/me/email", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		const body = req.body || {};
+		const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+		const email = typeof body.email === "string" ? body.email : "";
+		const res = await updateUserEmail(session.userId, currentPassword, email);
+		const badgeInfo = await computeUserBadges(session.userId);
+		return { success: true, email: res.email, hasRealEmail: res.hasRealEmail, badges: badgeInfo.badges, stats: badgeInfo.stats };
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to update email" };
+	}
+});
+
+fastify.put("/api/users/me/password", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		const body = req.body || {};
+		const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+		const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+		await updateUserPassword(session.userId, currentPassword, newPassword, session.jti);
+		return { success: true, message: "Password updated and other active sessions signed out." };
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to update password" };
+	}
+});
+
+fastify.get("/api/users/me/sessions", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		const sessions = await getActiveUserSessions(session.userId, session.jti);
+		return { success: true, sessions };
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to load active sessions" };
+	}
+});
+
+fastify.delete("/api/users/me/sessions/:sessionId", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		const sessionId = (req.params.sessionId || "").toString().trim();
+		const res = await revokeSessionById(session.userId, sessionId);
+		return { success: true, revokedId: res.revokedId, revokedCurrent: !!session.jti && session.jti === res.revokedId };
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to revoke session" };
+	}
+});
+
+fastify.post("/api/users/me/sessions/revoke-others", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		await revokeOtherSessions(session.userId, session.jti);
+		return { success: true };
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to revoke other sessions" };
+	}
+});
+
 // Check unread DM notifications for active user
 fastify.get("/api/chat/notifications", async (req, reply) => {
 	reply.header("Cache-Control", "no-store");
 	try {
-		const authHeader = req.headers.authorization;
-		if (!authHeader) {
+		const token = extractBearerToken(req);
+		if (!token) {
 			return { success: true, totalUnread: 0, bySender: {} };
 		}
-		const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-		const session = verifySessionToken(token);
+		const session = await validateSessionToken(token);
 		if (!session || !session.userId) {
 			return { success: true, totalUnread: 0, bySender: {} };
 		}
@@ -827,7 +1280,8 @@ fastify.post("/api/messages/:friendId", async (req, reply) => {
 fastify.get("/api/public-messages/:channel", async (req, reply) => {
 	reply.header("Cache-Control", "no-store");
 	try {
-		const channel = (req.params.channel || "chat-1").toString();
+		const rawChannel = (req.params.channel || "chat-1").toString().trim().toLowerCase();
+		const channel = ["chat-1", "chat-2", "announcements"].includes(rawChannel) ? rawChannel : "chat-1";
 		const messages = await getPublicMessages(channel);
 		return { success: true, channel, messages };
 	} catch (err) {
@@ -838,11 +1292,12 @@ fastify.get("/api/public-messages/:channel", async (req, reply) => {
 
 fastify.post("/api/public-messages/:channel", async (req, reply) => {
 	try {
+		const rawChannel = (req.params.channel || "chat-1").toString().trim().toLowerCase();
+		const channel = ["chat-1", "chat-2", "announcements"].includes(rawChannel) ? rawChannel : "chat-1";
 		let userId = null;
-		const authHeader = req.headers.authorization;
-		if (authHeader) {
-			const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-			const session = verifySessionToken(token);
+		const token = extractBearerToken(req);
+		if (token) {
+			const session = await validateSessionToken(token);
 			if (session && session.userId) {
 				const existingUser = await getUserById(session.userId);
 				if (existingUser) {
@@ -853,8 +1308,7 @@ fastify.post("/api/public-messages/:channel", async (req, reply) => {
 
 		// Allow guest posting in community channels (chat-1, chat-2)
 		if (!userId) {
-			const channelName = (req.params.channel || "chat-1").toString();
-			if (channelName === "announcements") {
+			if (channel === "announcements") {
 				reply.code(401);
 				return { success: false, error: "Only the Owner (Alex Dalbey) can post in #announcements." };
 			}
@@ -864,7 +1318,6 @@ fastify.post("/api/public-messages/:channel", async (req, reply) => {
 			userId = guestUser.id;
 		}
 
-		const channel = (req.params.channel || "chat-1").toString();
 		const body = req.body || {};
 		const content = (body.content || "").trim();
 		if (!content) {
@@ -1264,11 +1717,10 @@ fastify.put("/api/public-messages/:id", async (req, reply) => {
 fastify.get("/api/admin/metrics", async (req, reply) => {
 	reply.header("Cache-Control", "no-store");
 	try {
-		const authHeader = req.headers.authorization;
+		const token = extractBearerToken(req);
 		let currentUser = null;
-		if (authHeader) {
-			const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-			const session = verifySessionToken(token);
+		if (token) {
+			const session = await validateSessionToken(token);
 			if (session && session.userId) {
 				currentUser = await getUserById(session.userId);
 			}
@@ -1335,11 +1787,10 @@ fastify.get("/api/admin/metrics", async (req, reply) => {
 fastify.get("/api/admin/database-records", async (req, reply) => {
 	reply.header("Cache-Control", "no-store, no-cache, must-revalidate");
 	try {
-		const authHeader = req.headers.authorization;
+		const token = extractBearerToken(req);
 		let currentUser = null;
-		if (authHeader) {
-			const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-			const session = verifySessionToken(token);
+		if (token) {
+			const session = await validateSessionToken(token);
 			if (session && session.userId) {
 				currentUser = await getUserById(session.userId);
 			}
@@ -1367,13 +1818,12 @@ fastify.get("/api/admin/database-records", async (req, reply) => {
 
 fastify.post("/api/admin/purge-expired", async (req, reply) => {
 	try {
-		const authHeader = req.headers.authorization;
-		if (!authHeader) {
+		const token = extractBearerToken(req);
+		if (!token) {
 			reply.code(401);
 			return { success: false, error: "Authentication required" };
 		}
-		const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
-		const session = verifySessionToken(token);
+		const session = await validateSessionToken(token);
 		if (!session || !session.userId) {
 			reply.code(401);
 			return { success: false, error: "Invalid session" };
@@ -1531,6 +1981,9 @@ fastify.setNotFoundHandler((res, reply) => {
 fastify.server.on("listening", () => {
 	const address = fastify.server.address();
 	console.log(`Scramjet proxy listening on http://0.0.0.0:${address.port}`);
+	ensureUserSessionsTable().catch((err) => {
+		console.warn("Could not pre-create user_sessions table:", err?.message || err);
+	});
 });
 
 process.on("SIGINT", shutdown);

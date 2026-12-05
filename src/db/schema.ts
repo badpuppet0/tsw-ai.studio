@@ -117,6 +117,17 @@ export const chatModerationLogs = pgTable('chat_moderation_logs', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Define the 'user_sessions' table for active login session management
+export const userSessions = pgTable('user_sessions', {
+  id: text('id').primaryKey(), // jti / session identifier embedded in token
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  label: text('label').default('Web Browser').notNull(),
+  ipHint: text('ip_hint').default('').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  lastActiveAt: timestamp('last_active_at', { withTimezone: true }).defaultNow().notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   profiles: many(profiles),
@@ -124,6 +135,14 @@ export const usersRelations = relations(users, ({ many }) => ({
   sentMessages: many(messages, { relationName: 'sentMessages' }),
   receivedMessages: many(messages, { relationName: 'receivedMessages' }),
   publicMessages: many(publicMessages),
+  sessions: many(userSessions),
+}));
+
+export const userSessionsRelations = relations(userSessions, ({ one }) => ({
+  user: one(users, {
+    fields: [userSessions.userId],
+    references: [users.id],
+  }),
 }));
 
 export const profilesRelations = relations(profiles, ({ one }) => ({
@@ -139,4 +158,5 @@ export const publicMessagesRelations = relations(publicMessages, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
 

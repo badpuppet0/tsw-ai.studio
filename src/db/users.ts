@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './index.ts';
-import { users, profiles, friends, messages, publicMessages } from './schema.ts';
+import { users, profiles, friends, messages, publicMessages, userSessions } from './schema.ts';
 import { eq, and, desc, sql } from 'drizzle-orm';
 
 
@@ -64,30 +64,422 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   }
 }
 
-export function createSessionToken(userId: number, username: string): string {
-  const payload = JSON.stringify({ userId, username, exp: Date.now() + 30 * 24 * 60 * 60 * 1000 });
+export interface SessionContext {
+  userAgent?: string;
+  ip?: string;
+}
+
+const INTERNAL_EMAIL_DOMAINS = ['@tswv2.local', '@guest.tswv2.local', '@scramjet.local'];
+
+export function isRealEmailAddress(email?: string | null): boolean {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean || !clean.includes('@')) return false;
+  return !INTERNAL_EMAIL_DOMAINS.some(dom => clean.endsWith(dom));
+}
+
+export function isValidEmailFormat(email: string): boolean {
+  const clean = String(email || '').trim();
+  if (!clean || clean.length > 160) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean) && isRealEmailAddress(clean);
+}
+
+export function parseDeviceLabel(userAgent?: string): string {
+  const ua = String(userAgent || '').trim();
+  if (!ua) return 'Web Browser';
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) browser = 'Opera';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+  else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
+  else if (/curl\//i.test(ua)) browser = 'API Client';
+
+  let os = '';
+  if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Windows NT/i.test(ua)) os = 'Windows';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/CrOS/i.test(ua)) os = 'ChromeOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  return os ? `${browser} on ${os}` : browser;
+}
+
+export function formatIpHint(ip?: string): string {
+  const raw = String(ip || '').split(',')[0].trim().replace(/^::ffff:/, '');
+  if (!raw) return '';
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(raw)) {
+    const parts = raw.split('.');
+    return `${parts[0]}.${parts[1]}.${parts[2]}.*`;
+  }
+  return raw.length > 18 ? raw.slice(0, 18) + '…' : raw;
+}
+
+let sessionsTableReady = false;
+let sessionsTablePromise: Promise<void> | null = null;
+
+export async function ensureUserSessionsTable() {
+  if (sessionsTableReady) return;
+  if (!sessionsTablePromise) {
+    sessionsTablePromise = (async () => {
+      try {
+        const chk: any = await db.execute(sql`SELECT to_regclass('public.user_sessions') AS tbl;`);
+        const rows = Array.isArray(chk) ? chk : (chk?.rows || []);
+        if (rows[0]?.tbl) {
+          sessionsTableReady = true;
+          return;
+        }
+      } catch {
+        // Fall through to DDL attempt if check fails
+      }
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS user_sessions (
+          id text PRIMARY KEY,
+          user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          label text NOT NULL DEFAULT 'Web Browser',
+          ip_hint text NOT NULL DEFAULT '',
+          created_at timestamptz NOT NULL DEFAULT NOW(),
+          last_active_at timestamptz NOT NULL DEFAULT NOW(),
+          revoked_at timestamptz
+        );
+      `);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id, revoked_at);
+      `);
+      sessionsTableReady = true;
+    })().catch((err) => {
+      sessionsTablePromise = null;
+      throw err;
+    });
+  }
+  await sessionsTablePromise;
+}
+
+export function createSessionToken(userId: number, username: string, jti?: string): string {
+  const payloadObj: Record<string, any> = {
+    userId,
+    username,
+    exp: Date.now() + 30 * 24 * 60 * 60 * 1000
+  };
+  if (jti) payloadObj.jti = jti;
+  const payload = JSON.stringify(payloadObj);
   const b64 = Buffer.from(payload).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(b64).digest('base64url');
   return `${b64}.${sig}`;
 }
 
-export function verifySessionToken(token: string): { userId: number; username: string } | null {
+export function verifySessionToken(token: string): { userId: number; username: string; jti: string | null } | null {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [b64, sig] = parts;
   const expectedSig = crypto.createHmac('sha256', AUTH_SECRET).update(b64).digest('base64url');
-  if (sig !== expectedSig) return null;
+  if (sig.length !== expectedSig.length) return null;
   try {
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
     const payload = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
     if (payload.exp && Date.now() > payload.exp) return null;
-    return { userId: payload.userId, username: payload.username };
+    if (!payload.userId) return null;
+    return { userId: Number(payload.userId), username: payload.username, jti: typeof payload.jti === 'string' ? payload.jti : null };
   } catch {
     return null;
   }
 }
 
-export async function signUpUser(username: string, password: string, email?: string) {
+export async function createUserSession(userId: number, username: string, ctx?: SessionContext) {
+  await ensureUserSessionsTable();
+  const jti = 'ses_' + crypto.randomBytes(12).toString('hex');
+  const label = parseDeviceLabel(ctx?.userAgent);
+  const ipHint = formatIpHint(ctx?.ip);
+  await db.insert(userSessions).values({
+    id: jti,
+    userId,
+    label,
+    ipHint,
+  });
+  const token = createSessionToken(userId, username, jti);
+  return { token, jti };
+}
+
+const sessionTouchCache = new Map<string, number>();
+const sessionValidationCache = new Map<string, { valid: boolean; userId: number; expiresAt: number }>();
+const SESSION_CACHE_TTL_MS = 30000;
+
+export function invalidateSessionCacheByJti(jti?: string | null) {
+  if (jti) sessionValidationCache.delete(jti);
+}
+
+export function invalidateSessionCacheForUser(userId: number, keepJti?: string | null) {
+  for (const [jti, entry] of sessionValidationCache.entries()) {
+    if (entry.userId === userId && (!keepJti || jti !== keepJti)) {
+      sessionValidationCache.delete(jti);
+    }
+  }
+}
+
+export async function validateSessionToken(token: string): Promise<{ userId: number; username: string; jti: string | null } | null> {
+  const parsed = verifySessionToken(token);
+  if (!parsed) return null;
+  if (!parsed.jti) {
+    // Legacy token before session table rollout: still valid while non-expired
+    return parsed;
+  }
+  const now = Date.now();
+  const cached = sessionValidationCache.get(parsed.jti);
+  if (cached && cached.expiresAt > now) {
+    if (!cached.valid || cached.userId !== parsed.userId) return null;
+    const lastTouched = sessionTouchCache.get(parsed.jti) || 0;
+    if (now - lastTouched > 60000) {
+      sessionTouchCache.set(parsed.jti, now);
+      db.update(userSessions).set({ lastActiveAt: new Date() }).where(eq(userSessions.id, parsed.jti)).catch(() => {});
+    }
+    return parsed;
+  }
+
+  await ensureUserSessionsTable();
+  const rows = await db.select({
+    id: userSessions.id,
+    userId: userSessions.userId,
+    revokedAt: userSessions.revokedAt,
+  }).from(userSessions).where(eq(userSessions.id, parsed.jti)).limit(1);
+
+  const valid = rows.length > 0 && rows[0].revokedAt === null && rows[0].userId === parsed.userId;
+  if (sessionValidationCache.size > 1000) sessionValidationCache.clear();
+  sessionValidationCache.set(parsed.jti, {
+    valid,
+    userId: parsed.userId,
+    expiresAt: now + SESSION_CACHE_TTL_MS,
+  });
+
+  if (!valid) {
+    return null;
+  }
+  const lastTouched = sessionTouchCache.get(parsed.jti) || 0;
+  if (now - lastTouched > 60000) {
+    sessionTouchCache.set(parsed.jti, now);
+    db.update(userSessions).set({ lastActiveAt: new Date() }).where(eq(userSessions.id, parsed.jti)).catch(() => {});
+  }
+  return parsed;
+}
+
+export async function getActiveUserSessions(userId: number, currentJti?: string | null) {
+  await ensureUserSessionsTable();
+  const rows = await db.execute(sql`
+    SELECT id, label, ip_hint as "ipHint", created_at as "createdAt", last_active_at as "lastActiveAt"
+    FROM user_sessions
+    WHERE user_id = ${userId} AND revoked_at IS NULL
+    ORDER BY last_active_at DESC, created_at DESC
+    LIMIT 30;
+  `);
+  return (rows.rows || []).map((r: any) => ({
+    id: r.id,
+    label: r.label || 'Web Browser',
+    ipHint: r.ipHint || '',
+    createdAt: r.createdAt,
+    lastActiveAt: r.lastActiveAt,
+    isCurrent: !!currentJti && r.id === currentJti,
+  }));
+}
+
+export async function revokeSessionById(userId: number, sessionId: string) {
+  await ensureUserSessionsTable();
+  const cleanId = String(sessionId || '').trim();
+  if (!cleanId) throw new Error('Invalid session identifier.');
+  const updated = await db.update(userSessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(userSessions.id, cleanId), eq(userSessions.userId, userId), sql`${userSessions.revokedAt} IS NULL`))
+    .returning({ id: userSessions.id });
+  if (updated.length === 0) {
+    throw new Error('Session not found or already revoked.');
+  }
+  invalidateSessionCacheByJti(cleanId);
+  return { success: true, revokedId: cleanId };
+}
+
+export async function revokeOtherSessions(userId: number, currentJti?: string | null) {
+  await ensureUserSessionsTable();
+  if (currentJti) {
+    await db.execute(sql`
+      UPDATE user_sessions
+      SET revoked_at = NOW()
+      WHERE user_id = ${userId} AND id != ${currentJti} AND revoked_at IS NULL;
+    `);
+  } else {
+    await db.execute(sql`
+      UPDATE user_sessions
+      SET revoked_at = NOW()
+      WHERE user_id = ${userId} AND revoked_at IS NULL;
+    `);
+  }
+  invalidateSessionCacheForUser(userId, currentJti);
+  return { success: true };
+}
+
+export async function revokeCurrentSession(token: string) {
+  const parsed = verifySessionToken(token);
+  if (!parsed || !parsed.jti) return { success: true };
+  invalidateSessionCacheByJti(parsed.jti);
+  await ensureUserSessionsTable();
+  await db.update(userSessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(userSessions.id, parsed.jti), eq(userSessions.userId, parsed.userId)));
+  return { success: true };
+}
+
+export async function updateUserEmail(userId: number, currentPassword: string, newEmail: string) {
+  const cleanEmail = String(newEmail || '').trim();
+  if (!currentPassword) {
+    throw new Error('Enter your current password to update your email.');
+  }
+  if (!isValidEmailFormat(cleanEmail)) {
+    throw new Error('Enter a valid email address (for example, name@example.com).');
+  }
+  const existingUserRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (existingUserRows.length === 0 || !existingUserRows[0].passwordHash) {
+    throw new Error('Account not found.');
+  }
+  const user = existingUserRows[0];
+  if (!verifyPassword(currentPassword, user.passwordHash as string)) {
+    throw new Error('Current password is incorrect.');
+  }
+
+  const dupRows = await db.select({ id: users.id }).from(users)
+    .where(sql`lower(${users.email}) = lower(${cleanEmail}) AND ${users.id} != ${userId}`)
+    .limit(1);
+  if (dupRows.length > 0) {
+    throw new Error('That email address is already linked to another account.');
+  }
+
+  await db.update(users).set({ email: cleanEmail }).where(eq(users.id, userId));
+  return { success: true, email: cleanEmail, hasRealEmail: true };
+}
+
+export async function updateUserPassword(userId: number, currentPassword: string, newPassword: string, currentJti?: string | null) {
+  if (!currentPassword) {
+    throw new Error('Enter your current password.');
+  }
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('New password must be at least 6 characters long.');
+  }
+  if (newPassword === currentPassword) {
+    throw new Error('New password must be different from your current password.');
+  }
+  const existingUserRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (existingUserRows.length === 0 || !existingUserRows[0].passwordHash) {
+    throw new Error('Account not found.');
+  }
+  const user = existingUserRows[0];
+  if (!verifyPassword(currentPassword, user.passwordHash as string)) {
+    throw new Error('Current password is incorrect.');
+  }
+
+  const newHash = hashPassword(newPassword);
+  await db.update(users).set({ passwordHash: newHash }).where(eq(users.id, userId));
+  await revokeOtherSessions(userId, currentJti);
+  return { success: true };
+}
+
+export interface UserBadge {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  unlocked: boolean;
+}
+
+export async function computeUserBadges(
+  userId: number,
+  userRow?: { id: number; username?: string | null; email?: string | null; role?: string | null; createdAt?: Date | string | null } | null,
+  profileRow?: { preferences?: string | null } | null
+): Promise<{
+  badges: UserBadge[];
+  stats: { publicMessages: number; directMessages: number; friends: number; playlists: number };
+}> {
+  const u = userRow || (await getUserById(userId));
+  let prof = profileRow;
+  if (!prof) {
+    const profRows = await db.select({ preferences: profiles.preferences }).from(profiles)
+      .where(and(eq(profiles.userId, userId), eq(profiles.isDefault, true))).limit(1);
+    prof = profRows[0] || null;
+  }
+  let prefs: any = {};
+  try { prefs = JSON.parse(prof?.preferences || '{}'); } catch {}
+
+  const [pubRes, dmRes, frRes] = await Promise.all([
+    db.execute(sql`SELECT count(*)::int as c FROM public_messages WHERE user_id = ${userId}`),
+    db.execute(sql`SELECT count(*)::int as c FROM messages WHERE sender_id = ${userId}`),
+    db.execute(sql`SELECT count(*)::int as c FROM friends WHERE user_id = ${userId} AND status = 'accepted'`),
+  ]);
+
+  const pubCount = Number((pubRes.rows?.[0] as any)?.c || 0);
+  const dmCount = Number((dmRes.rows?.[0] as any)?.c || 0);
+  const friendCount = Number((frRes.rows?.[0] as any)?.c || 0);
+  const playlistCount = Number.isFinite(Number(prefs?.musicPlaylistCount))
+    ? Number(prefs.musicPlaylistCount)
+    : (Array.isArray(prefs?.musicState?.playlists) ? prefs.musicState.playlists.length : 0);
+
+  const totalMessages = pubCount + dmCount;
+  const createdMs = u?.createdAt ? new Date(u.createdAt).getTime() : Date.now();
+  const isEarly = (u?.id ? Number(u.id) <= 100 : false) || isUserAdmin(u) || createdMs < new Date('2027-01-01T00:00:00Z').getTime();
+  const hasEmail = isRealEmailAddress(u?.email);
+
+  const badges: UserBadge[] = [
+    {
+      id: 'early_member',
+      label: 'Founding Voyager',
+      description: 'Joined TSW v2 during the early launch era',
+      icon: '🚀',
+      unlocked: isEarly,
+    },
+    {
+      id: 'verified_email',
+      label: 'Verified Email',
+      description: 'Linked an active email address to your account',
+      icon: '✉️',
+      unlocked: hasEmail,
+    },
+    {
+      id: 'first_message',
+      label: 'First Transmission',
+      description: 'Sent your first message in TSW Chat',
+      icon: '💬',
+      unlocked: totalMessages >= 1,
+    },
+    {
+      id: 'chat_regular',
+      label: 'Chat Regular',
+      description: 'Sent 15 or more messages across channels or DMs',
+      icon: '⚡',
+      unlocked: totalMessages >= 15,
+    },
+    {
+      id: 'connected',
+      label: 'Connected',
+      description: 'Added at least one friend on TSW',
+      icon: '🤝',
+      unlocked: friendCount >= 1,
+    },
+    {
+      id: 'playlist_curator',
+      label: 'Playlist Curator',
+      description: 'Created a custom playlist in TSW Music',
+      icon: '🎵',
+      unlocked: playlistCount >= 1,
+    },
+  ];
+
+  return {
+    badges,
+    stats: {
+      publicMessages: pubCount,
+      directMessages: dmCount,
+      friends: friendCount,
+      playlists: playlistCount,
+    },
+  };
+}
+
+export async function signUpUser(username: string, password: string, email?: string, sessionCtx?: SessionContext) {
   const cleanUsername = username.trim();
   if (cleanUsername.length < 3) {
     throw new Error('Username must be at least 3 characters long');
@@ -102,7 +494,18 @@ export async function signUpUser(username: string, password: string, email?: str
     throw new Error('Username is already taken. Please choose another.');
   }
 
-  const userEmail = email && email.includes('@') ? email.trim() : `${cleanUsername.toLowerCase()}@tswv2.local`;
+  const cleanEmailInput = (email || '').trim();
+  if (cleanEmailInput && !isValidEmailFormat(cleanEmailInput)) {
+    throw new Error('Please enter a valid email address or leave email blank.');
+  }
+  if (cleanEmailInput) {
+    const existingEmail = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = lower(${cleanEmailInput})`).limit(1);
+    if (existingEmail.length > 0) {
+      throw new Error('An account with that email already exists.');
+    }
+  }
+
+  const userEmail = cleanEmailInput || `${cleanUsername.toLowerCase()}@tswv2.local`;
   const uid = 'usr_' + crypto.randomBytes(8).toString('hex');
   const passwordHash = hashPassword(password);
   const isOwner = cleanUsername.toLowerCase() === 'alex dalbey' || userEmail.toLowerCase() === 'alexc.second@gmail.com';
@@ -149,16 +552,27 @@ export async function signUpUser(username: string, password: string, email?: str
     isDefault: true,
   }).returning();
 
-  const token = createSessionToken(user.id, cleanUsername);
+  const session = await createUserSession(user.id, cleanUsername, sessionCtx);
+  mentionsListCache = null;
+  const badgeInfo = await computeUserBadges(user.id, user, initialProfile[0]);
   return {
-    user: { id: user.id, username: cleanUsername, email: user.email, role: user.role || role, roles: parseRoles(user.role || role) },
+    user: {
+      id: user.id,
+      username: cleanUsername,
+      email: user.email,
+      hasRealEmail: isRealEmailAddress(user.email),
+      role: user.role || role,
+      roles: parseRoles(user.role || role),
+      badges: badgeInfo.badges,
+      stats: badgeInfo.stats,
+    },
     profile: initialProfile[0],
-    token,
+    token: session.token,
     isNewAccount: true,
   };
 }
 
-export async function loginUser(username: string, password: string) {
+export async function loginUser(username: string, password: string, sessionCtx?: SessionContext) {
   const cleanUsername = username.trim();
   if (!cleanUsername || !password) {
     throw new Error('Username and password are required');
@@ -196,12 +610,23 @@ export async function loginUser(username: string, password: string) {
     });
   }
 
-  const token = createSessionToken(user.id, user.username || user.email.split('@')[0]);
+  const uname = user.username || user.email.split('@')[0];
+  const session = await createUserSession(user.id, uname, sessionCtx);
+  const badgeInfo = await computeUserBadges(user.id, user, activeProfile);
   return {
-    user: { id: user.id, username: user.username || user.email.split('@')[0], email: user.email, role: user.role || 'TSW User', roles: parseRoles(user.role) },
+    user: {
+      id: user.id,
+      username: uname,
+      email: user.email,
+      hasRealEmail: isRealEmailAddress(user.email),
+      role: user.role || 'TSW User',
+      roles: parseRoles(user.role),
+      badges: badgeInfo.badges,
+      stats: badgeInfo.stats,
+    },
     profile: activeProfile,
     profiles: userProfiles,
-    token,
+    token: session.token,
   };
 }
 
@@ -556,41 +981,44 @@ export async function getFriendsList(userId: number) {
       COALESCE(p.avatar, 'astronaut') as avatar,
       COALESCE(p.preferences, '{}') as "profilePreferences",
       cp.last_seen_at as "lastSeen",
-      (
-        SELECT content FROM messages
-        WHERE (sender_id = ${userId} AND receiver_id = u.id)
-           OR (sender_id = u.id AND receiver_id = ${userId})
-        ORDER BY created_at DESC LIMIT 1
-      ) as "lastMessage",
-      (
-        SELECT created_at FROM messages
-        WHERE (sender_id = ${userId} AND receiver_id = u.id)
-           OR (sender_id = u.id AND receiver_id = ${userId})
-        ORDER BY created_at DESC LIMIT 1
-      ) as "lastMessageTime",
-      (
-        SELECT count(*)::int FROM messages
-        WHERE sender_id = u.id AND receiver_id = ${userId} AND is_read = false
-      ) as "unreadCount"
+      lm.content as "lastMessage",
+      lm.created_at as "lastMessageTime",
+      COALESCE(uc.unread_count, 0)::int as "unreadCount"
     FROM friends f
     JOIN users u ON u.id = f.friend_id
     LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
     LEFT JOIN chat_presence cp ON cp.user_id = u.id
+    LEFT JOIN LATERAL (
+      SELECT content, created_at
+      FROM messages
+      WHERE (sender_id = ${userId} AND receiver_id = u.id)
+         OR (sender_id = u.id AND receiver_id = ${userId})
+      ORDER BY created_at DESC
+      LIMIT 1
+    ) lm ON true
+    LEFT JOIN (
+      SELECT sender_id, count(*)::int AS unread_count
+      FROM messages
+      WHERE receiver_id = ${userId} AND is_read = false
+      GROUP BY sender_id
+    ) uc ON uc.sender_id = u.id
     WHERE f.user_id = ${userId} AND f.status = 'accepted'
     ORDER BY "unreadCount" DESC, "lastMessageTime" DESC NULLS LAST, u.username ASC
   `);
 
+  const now = Date.now();
   return (res.rows || []).map((r: any) => {
     let prefs: any = {};
     try { prefs = JSON.parse(r.profilePreferences || '{}'); } catch {}
+    const seenOnline = !!r.lastSeen && (now - new Date(r.lastSeen).getTime() < 90000);
     return {
     id: r.id,
     friendId: r.id,
     username: r.username,
     avatar: r.avatar || 'astronaut',
     profilePicture: typeof prefs.profilePicture === 'string' ? prefs.profilePicture : '',
-    isOnline: !!r.lastSeen && (Date.now() - new Date(r.lastSeen).getTime() < 90000),
-    online: !!r.lastSeen && (Date.now() - new Date(r.lastSeen).getTime() < 90000),
+    isOnline: seenOnline,
+    online: seenOnline,
     lastSeen: r.lastSeen || null,
     lastMessage: r.lastMessage || null,
     lastMessageTime: r.lastMessageTime || null,
@@ -724,24 +1152,49 @@ export async function getOrCreateGuestUser(clientId: string, preferredName: stri
   throw new Error('Could not initialize guest chat session.');
 }
 
+const publicMessagesCache = new Map<string, { items: any[]; expiresAt: number }>();
+const PUBLIC_CACHE_TTL_MS = 1500;
+
+export function invalidatePublicMessagesCache(channel?: string) {
+  if (channel) publicMessagesCache.delete(channel);
+  else publicMessagesCache.clear();
+}
+
 export async function getPublicMessages(channel: string) {
-  const cleanChannel = ['chat-1', 'chat-2', 'announcements'].includes(channel) ? channel : 'chat-1';
+  const normalized = String(channel || '').trim().toLowerCase();
+  const cleanChannel = ['chat-1', 'chat-2', 'announcements'].includes(normalized) ? normalized : 'chat-1';
+
+  const now = Date.now();
+  const cached = publicMessagesCache.get(cleanChannel);
+  if (cached && cached.expiresAt > now) {
+    return cached.items;
+  }
 
   const res = await db.execute(sql`
-    SELECT pm.id, pm.channel, pm.user_id as "userId", pm.content, pm.created_at as "createdAt",
-           COALESCE(u.username, 'Guest') as username,
-           COALESCE(u.role, 'TSW User') as role,
-           COALESCE(p.avatar, 'astronaut') as avatar,
-           COALESCE(p.preferences, '{}') as "profilePreferences"
-    FROM public_messages pm
-    LEFT JOIN users u ON u.id = pm.user_id
-    LEFT JOIN profiles p ON p.user_id = u.id AND p.is_default = true
-    WHERE pm.channel = ${cleanChannel}
-    ORDER BY pm.created_at ASC
-    LIMIT 200;
+    SELECT * FROM (
+      SELECT pm.id, pm.channel, pm.user_id as "userId", pm.content, pm.created_at as "createdAt",
+             COALESCE(u.username, 'Guest') as username,
+             COALESCE(u.role, 'TSW User') as role,
+             COALESCE(p.avatar, 'astronaut') as avatar,
+             COALESCE(p.theme_color, '#5aa2ff') as "themeColor",
+             COALESCE(p.preferences, '{}') as "profilePreferences"
+      FROM public_messages pm
+      LEFT JOIN users u ON u.id = pm.user_id
+      LEFT JOIN LATERAL (
+        SELECT avatar, theme_color, preferences
+        FROM profiles
+        WHERE user_id = u.id
+        ORDER BY is_default DESC, id ASC
+        LIMIT 1
+      ) p ON true
+      WHERE pm.channel = ${cleanChannel}
+      ORDER BY pm.created_at DESC, pm.id DESC
+      LIMIT 200
+    ) latest
+    ORDER BY latest."createdAt" ASC, latest.id ASC;
   `);
 
-  return (res.rows || []).map((r: any) => {
+  const items = (res.rows || []).map((r: any) => {
     let prefs: any = {};
     try { prefs = JSON.parse(r.profilePreferences || '{}'); } catch {}
     return {
@@ -752,10 +1205,14 @@ export async function getPublicMessages(channel: string) {
     role: r.role || 'TSW User',
     roles: parseRoles(r.role),
     avatar: r.avatar || 'astronaut',
+    themeColor: r.themeColor || '#5aa2ff',
     content: r.content,
     profilePicture: typeof prefs.profilePicture === 'string' ? prefs.profilePicture : '',
     createdAt: r.createdAt,
   }; });
+
+  publicMessagesCache.set(cleanChannel, { items, expiresAt: now + PUBLIC_CACHE_TTL_MS });
+  return items;
 }
 
 export async function sendPublicMessage(channel: string, userId: number, content: string) {
@@ -764,7 +1221,8 @@ export async function sendPublicMessage(channel: string, userId: number, content
   if (moderation.chatTimeoutUntil && new Date(moderation.chatTimeoutUntil).getTime() > Date.now()) {
     throw new Error('You are timed out from public chat until ' + new Date(moderation.chatTimeoutUntil).toLocaleString());
   }
-  const cleanChannel = ['chat-1', 'chat-2', 'announcements'].includes(channel) ? channel : 'chat-1';
+  const normalized = String(channel || '').trim().toLowerCase();
+  const cleanChannel = ['chat-1', 'chat-2', 'announcements'].includes(normalized) ? normalized : 'chat-1';
   const cleanContent = filterProfanity((content || '').trim());
   if (!cleanContent) {
     throw new Error('Message content cannot be empty');
@@ -785,6 +1243,7 @@ export async function sendPublicMessage(channel: string, userId: number, content
     content: cleanContent,
   }).returning();
 
+  invalidatePublicMessagesCache(cleanChannel);
   const msg = inserted[0];
   const user = await getUserById(userId);
   const profilesList = await getUserProfiles(userId);
@@ -798,6 +1257,8 @@ export async function sendPublicMessage(channel: string, userId: number, content
     role: user?.role || 'TSW User',
     roles: parseRoles(user?.role),
     avatar: activeProfile?.avatar || 'astronaut',
+    themeColor: activeProfile?.themeColor || '#5aa2ff',
+    profilePicture: (() => { try { const pr = JSON.parse(activeProfile?.preferences || '{}'); return typeof pr.profilePicture === 'string' ? pr.profilePicture : ''; } catch { return ''; } })(),
     content: msg.content,
     createdAt: msg.createdAt,
   };
@@ -811,6 +1272,7 @@ export async function deletePublicMessage(userId: number, messageId: number, isA
       and(eq(publicMessages.id, messageId), eq(publicMessages.userId, userId))
     );
   }
+  invalidatePublicMessagesCache();
   return { success: true };
 }
 
@@ -820,6 +1282,7 @@ export async function editPublicMessage(userId: number, messageId: number, conte
   await db.update(publicMessages).set({ content: clean }).where(
     and(eq(publicMessages.id, messageId), eq(publicMessages.userId, userId))
   );
+  invalidatePublicMessagesCache();
   return { success: true, content: clean };
 }
 
@@ -1186,25 +1649,36 @@ export async function getUserProfileCard(userIdOrUsername: number | string) {
   if (isOwner && !roles.some(r => r.toLowerCase() === 'owner')) {
     roles.unshift('owner');
   }
+  const badgeInfo = await computeUserBadges(u.id, u, prof);
 
   return {
     id: u.id,
     username: u.username || 'Voyager',
-    email: u.email,
     role: u.role || 'TSW User',
     roles,
     isOwner,
+    hasRealEmail: isRealEmailAddress(u.email),
     avatar: prof?.avatar || (isOwner ? 'crown' : 'astronaut'),
     bio: prof?.bio || (isOwner ? 'TSW Creator & Owner' : 'Explorer of the cosmos'),
     themeColor: prof?.themeColor || '#5aa2ff',
     profilePicture: typeof profilePreferences.profilePicture === 'string' ? profilePreferences.profilePicture : '',
     profileBanner: typeof profilePreferences.profileBanner === 'string' ? profilePreferences.profileBanner : '',
+    badges: badgeInfo.badges,
+    stats: badgeInfo.stats,
     moderation,
     createdAt: u.createdAt
   };
 }
 
+const moderationCache = new Map<number, { state: any; expiresAt: number }>();
+const MODERATION_CACHE_TTL_MS = 20000;
+
 export async function getUserModerationState(userId: number) {
+  const now = Date.now();
+  const cached = moderationCache.get(userId);
+  if (cached && cached.expiresAt > now) {
+    return cached.state;
+  }
   const rows = await db.select({ preferences: profiles.preferences })
     .from(profiles)
     .where(and(eq(profiles.userId, userId), eq(profiles.isDefault, true)))
@@ -1212,16 +1686,20 @@ export async function getUserModerationState(userId: number) {
   let prefs: any = {};
   try { prefs = JSON.parse(rows[0]?.preferences || '{}'); } catch {}
   const moderation = prefs && typeof prefs.moderation === 'object' ? prefs.moderation : {};
-  return {
+  const state = {
     banned: moderation.banned === true,
     banReason: moderation.banReason || '',
     chatTimeoutUntil: moderation.chatTimeoutUntil || null,
     dmTimeoutUntil: moderation.dmTimeoutUntil || null,
     timeoutReason: moderation.timeoutReason || ''
   };
+  if (moderationCache.size > 1000) moderationCache.clear();
+  moderationCache.set(userId, { state, expiresAt: now + MODERATION_CACHE_TTL_MS });
+  return state;
 }
 
 export async function updateUserModerationState(userId: number, patch: Record<string, any>) {
+  moderationCache.delete(userId);
   let rows = await db.select().from(profiles)
     .where(and(eq(profiles.userId, userId), eq(profiles.isDefault, true))).limit(1);
   if (!rows.length) {
@@ -1238,6 +1716,7 @@ export async function updateUserModerationState(userId: number, patch: Record<st
   prefs.moderation = { ...previous, ...patch };
   await db.update(profiles).set({ preferences: JSON.stringify(prefs), updatedAt: new Date() })
     .where(eq(profiles.id, profile.id));
+  moderationCache.delete(userId);
   return getUserModerationState(userId);
 }
 
@@ -1258,7 +1737,14 @@ export async function updateUserBio(userId: number, bio: string) {
   return { success: true, bio: cleanBio };
 }
 
+let mentionsListCache: { items: any[]; expiresAt: number } | null = null;
+const MENTIONS_CACHE_TTL_MS = 30000;
+
 export async function getAllMentionsList() {
+  const now = Date.now();
+  if (mentionsListCache && mentionsListCache.expiresAt > now) {
+    return mentionsListCache.items;
+  }
   await ensureChatTables();
   const res = await db.execute(sql`
     SELECT u.id, u.username, COALESCE(u.role, 'TSW User') as role,
@@ -1275,7 +1761,7 @@ export async function getAllMentionsList() {
     LIMIT 250;
   `);
 
-  return (res.rows || []).map((r: any) => ({
+  const items = (res.rows || []).map((r: any) => ({
     id: r.id,
     username: r.username,
     role: r.role,
@@ -1283,6 +1769,8 @@ export async function getAllMentionsList() {
     avatar: r.avatar || 'astronaut',
     themeColor: r.themeColor || '#5aa2ff'
   }));
+  mentionsListCache = { items, expiresAt: now + MENTIONS_CACHE_TTL_MS };
+  return items;
 }
 
 export async function getAllUsersForOwner() {
@@ -1340,6 +1828,7 @@ export async function sendOfficialBotMessage(channel: string, content: string) {
     content,
   }).returning();
 
+  invalidatePublicMessagesCache(cleanChannel);
   const msg = inserted[0];
   return {
     id: msg.id,
