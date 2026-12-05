@@ -20208,8 +20208,7 @@ document.addEventListener('keydown', function (ev) {
         URL.revokeObjectURL(blobUrl);
         if (codelabRunStatus) codelabRunStatus.textContent = 'Finished in ' + (d.ms || 0) + ' ms';
         if (codelabIframe) {
-          codelabIframe.srcdoc = '<body style="margin:0;padding:18px;font:13.5px/1.6 system-ui;background:#0a1611;color:#b8cabd">Executed ' + label + ' in sandboxed worker (' + (d.ms || 0) + ' ms). Check Console Output below.
-</body>';
+          codelabIframe.srcdoc = '<body style="margin:0;padding:18px;font:13.5px/1.6 system-ui;background:#0a1611;color:#b8cabd">Executed ' + label + ' in sandboxed worker (' + (d.ms || 0) + ' ms). Check Console Output below.</body>';
         }
       } else if (d.text !== undefined) {
         appendConsole(d.level || 'log', d.text);
