@@ -7981,8 +7981,9 @@ html[data-theme="light"] .tsw-sponsor-cta{background:#102218;color:#ffffff}
       <form id="tsw-ai-form" class="tsw-ai-hoverglow">
         <textarea id="tsw-ai-prompt" maxlength="5000" rows="3" placeholder="Message TSW AI…" aria-label="Message TSW AI"></textarea>
         <div class="tsw-ai-form-foot">
-          <span class="tsw-ai-form-hint">Free usage can be limited. Don’t share private information.</span>
+          <span class="tsw-ai-form-hint">Don’t share passwords or private information.</span>
           <div class="tsw-ai-form-actions">
+            <button id="tsw-ai-screen" type="button" class="tsw-ai-hoverglow" aria-pressed="false">Share screen</button>
             <button id="tsw-ai-clear" type="button" class="tsw-ai-hoverglow" hidden>Clear</button>
             <button id="tsw-ai-send" type="submit" class="tsw-ai-hoverglow">Send ↑</button>
           </div>
@@ -13419,6 +13420,38 @@ document.addEventListener('keydown', function (ev) {
   var aiComingSoonBack = $('ai-coming-soon-back');
   var aiForm = $('tsw-ai-form');
   var aiPrompt = $('tsw-ai-prompt');
+
+  var aiScreenButton = $('tsw-ai-screen');
+  var aiScreenStream = null;
+  var aiScreenVideo = null;
+  async function toggleAiScreenShare() {
+    if (aiScreenStream) {
+      aiScreenStream.getTracks().forEach(function(track){track.stop();});
+      aiScreenStream = null; aiScreenVideo = null;
+      if(aiScreenButton){aiScreenButton.textContent='Share screen';aiScreenButton.setAttribute('aria-pressed','false');}
+      if(aiStatus)aiStatus.textContent='Screen sharing stopped.';
+      return;
+    }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){tswAiToast('Screen sharing is not supported here. Try Chrome or Edge.','error');return;}
+    try {
+      aiScreenStream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
+      aiScreenVideo = document.createElement('video'); aiScreenVideo.muted=true; aiScreenVideo.playsInline=true; aiScreenVideo.srcObject=aiScreenStream;
+      await aiScreenVideo.play();
+      if(aiScreenButton){aiScreenButton.textContent='Stop sharing';aiScreenButton.setAttribute('aria-pressed','true');}
+      if(aiStatus)aiStatus.textContent='Screen shared · send a message when you want the AI to look at it.';
+      aiScreenStream.getVideoTracks()[0].addEventListener('ended',function(){aiScreenStream=null;aiScreenVideo=null;if(aiScreenButton){aiScreenButton.textContent='Share screen';aiScreenButton.setAttribute('aria-pressed','false');}if(aiStatus)aiStatus.textContent='Screen sharing stopped.';});
+    } catch(err) { aiScreenStream=null;aiScreenVideo=null;tswAiToast(err.name==='NotAllowedError'?'Screen sharing permission was cancelled.':'Could not start screen sharing.','error'); }
+  }
+  async function captureAiScreenFrame() {
+    if(!aiScreenStream || !aiScreenVideo || aiScreenVideo.readyState<2) return '';
+    var canvas=document.createElement('canvas'),scale=Math.min(1,1440/aiScreenVideo.videoWidth);
+    canvas.width=Math.max(1,Math.round(aiScreenVideo.videoWidth*scale));canvas.height=Math.max(1,Math.round(aiScreenVideo.videoHeight*scale));
+    canvas.getContext('2d').drawImage(aiScreenVideo,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/jpeg',0.72);
+  }
+  if(aiScreenButton)aiScreenButton.addEventListener('click',toggleAiScreenShare);
+  window.addEventListener('beforeunload',function(){if(aiScreenStream)aiScreenStream.getTracks().forEach(function(track){track.stop();});});
+
   var aiMessages = $('tsw-ai-messages');
   var aiStatus = $('tsw-ai-status');
   var aiGreeting = $('tsw-ai-greeting');
@@ -14019,7 +14052,7 @@ document.addEventListener('keydown', function (ev) {
     event.preventDefault();
     if (aiBusy) return;
     var prompt = (aiPrompt.value || '').trim();
-    if (!prompt) return;
+    if (!prompt && !aiScreenStream) return;
     var provider = getAiProvider(aiSelectedModel);
     var version = getAiVersion(provider, aiSelectedVersion);
     try {
@@ -14033,12 +14066,12 @@ document.addEventListener('keydown', function (ev) {
     } catch (noticeError) {
       if (!await tswAiConfirm('Before using TSW AI', 'Your prompt is sent to ' + (provider.noticeName || provider.label) + '. Do not share sensitive information, and check important answers. Continue?')) return;
     }
-    if (prompt.length > 1200 && !await tswAiConfirm('Long request', 'This request may use more of the shared free AI quota. Send it anyway?')) return;
+
     var token = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
     if (aiComingSoonPanel) aiComingSoonPanel.classList.add('has-messages');
     if (aiClearBtn) aiClearBtn.hidden = false;
     aiBusy = true; aiPrompt.value = ''; aiPrompt.disabled = true; $('tsw-ai-send').disabled = true;
-    addTswAiMessage(prompt, 'user');
+    addTswAiMessage(prompt || 'Look at my shared screen.', 'user');
     if (aiStatus) aiStatus.textContent = (provider.label + (version ? ' · ' + version.label : '')) + ' · Thinking…';
     try {
       var headers = { 'Content-Type': 'application/json' };
@@ -14046,6 +14079,7 @@ document.addEventListener('keydown', function (ev) {
       var cid = (window.TSWProfiles && window.TSWProfiles.getClientId) ? window.TSWProfiles.getClientId() : (localStorage.getItem('tsw.client_id') || '');
       if (cid) headers['x-client-id'] = cid;
 
+      var imageDataUrl = await captureAiScreenFrame();
       var response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: headers,
@@ -14053,23 +14087,23 @@ document.addEventListener('keydown', function (ev) {
           model: provider.id,
           version: version ? version.id : '',
           prompt: prompt,
+          imageDataUrl: imageDataUrl,
           history: aiConversationHistory.slice(-10)
         })
       });
       var result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'AI request failed. Please try again later.');
-      aiConversationHistory.push({ role: 'user', content: prompt });
+      aiConversationHistory.push({ role: 'user', content: prompt || 'Look at my shared screen.' });
       aiConversationHistory.push({ role: 'assistant', content: result.reply });
       if (aiConversationHistory.length > 20) aiConversationHistory = aiConversationHistory.slice(-20);
       addTswAiMessage(result.reply, 'assistant', result.modelLabel || (provider.label + (version ? ' · ' + version.label : '')));
-      if (aiStatus) aiStatus.textContent = (result.modelLabel || provider.label) + ' · Ready' + (typeof result.remainingRequests === 'number' ? (' (' + result.remainingRequests + ' left today)') : '');
+      if (aiStatus) aiStatus.textContent = (result.modelLabel || provider.label) + ' · Ready';
     } catch (error) {
       var errMsg = error.message || 'AI is temporarily unavailable. Please try again.';
       if (aiStatus) aiStatus.textContent = errMsg;
       tswAiToast(errMsg, 'error');
     } finally {
       aiBusy = false; aiPrompt.disabled = false; $('tsw-ai-send').disabled = false; aiPrompt.focus();
-      if (window.TSWRefreshAiUsage) window.TSWRefreshAiUsage();
     }
   });
 
@@ -21295,74 +21329,6 @@ document.addEventListener('keydown', function (ev) {
 })();
 </script>
 
-<style>
-.tsw-ai-usage{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:2px 22px 12px auto;padding:7px 11px;width:max-content;max-width:calc(100% - 32px);border:1px solid rgba(190,151,91,.22);border-radius:999px;background:rgba(16,26,22,.78);color:#c8d4ca;font:500 11px/1.2 system-ui;letter-spacing:.02em;backdrop-filter:blur(12px)}
-.tsw-ai-usage-track{display:block;width:54px;height:4px;overflow:hidden;border-radius:99px;background:rgba(220,230,220,.14)}
-#tsw-ai-usage-fill{display:block;width:100%;height:100%;border-radius:99px;background:#8bb99a;transition:width .2s ease,background .2s ease}
-.tsw-ai-usage.is-empty{border-color:rgba(212,119,120,.35);color:#e7b6b6}
-.tsw-ai-usage.is-empty #tsw-ai-usage-fill{background:#c66b70}
-#tsw-ai-form button:disabled,#tsw-ai-models button:disabled,#tsw-ai-versions button:disabled{opacity:.4!important;cursor:not-allowed!important}
-@media(max-width:700px){.tsw-ai-usage{margin-right:12px;margin-bottom:8px}}
-</style>
-<script>
-(function(){
-  var usage=document.getElementById('tsw-ai-usage');
-  var label=document.getElementById('tsw-ai-usage-label');
-  var fill=document.getElementById('tsw-ai-usage-fill');
-  var panel=document.getElementById('ai-coming-soon-panel');
-  var prompt=document.getElementById('tsw-ai-prompt');
-  var send=document.getElementById('tsw-ai-send');
-  var status=document.getElementById('tsw-ai-status');
-  function setLocked(locked){
-    if(prompt){prompt.disabled=locked;prompt.placeholder=locked?'Daily limit reached — come back tomorrow':'Message TSW AI…';}
-    if(send)send.disabled=locked;
-    document.querySelectorAll('#tsw-ai-models button,#tsw-ai-versions button').forEach(function(button){button.disabled=locked;});
-    if(panel)panel.classList.toggle('ai-limit-reached',locked);
-  }
-  async function refresh(){
-    if(!usage)return;
-    var token=window.TSWProfiles&&window.TSWProfiles.getToken?window.TSWProfiles.getToken():'';
-    if(!token){
-      label.textContent='Sign in to use AI';
-      fill.style.width='0%';
-      usage.classList.add('is-empty');
-      setLocked(true);
-      return;
-    }
-    try{
-      var response=await fetch('/api/ai/usage',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-      var data=await response.json();
-      if(!response.ok||!data.success){
-        if(response.status===401){
-          label.textContent='Sign in to use AI';
-          fill.style.width='0%';
-          usage.classList.add('is-empty');
-          setLocked(true);
-        }
-        return;
-      }
-      var remaining=Math.max(0,Number(data.remaining)||0);
-      var limit=Math.max(1,Number(data.limit)||20);
-      label.textContent=remaining+' of '+limit+' messages left today';
-      fill.style.width=(remaining/limit*100)+'%';
-      usage.classList.toggle('is-empty',remaining===0);
-      if(remaining===0){
-        setLocked(true);
-        if(status)status.textContent='Daily limit reached. Your AI messages reset at midnight UTC.';
-      }else{
-        setLocked(false);
-      }
-    }catch(error){
-      label.textContent='Usage unavailable';
-    }
-  }
-  window.TSWRefreshAiUsage=refresh;
-  var openButton=document.getElementById('ai-coming-soon-btn');
-  if(openButton)openButton.addEventListener('click',function(){setTimeout(refresh,120);});
-  var back=document.getElementById('ai-coming-soon-back');
-  if(back)back.addEventListener('click',function(){setLocked(false);});
-})();
-</script>
 
 </body>
 </html>
