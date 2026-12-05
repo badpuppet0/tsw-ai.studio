@@ -10491,7 +10491,7 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
     <div class="game-embed-wrap gnmath-library-wrap">
       <iframe id="nite-game-frame" src="about:blank" title="GN-Math game library" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; picture-in-picture" allowfullscreen></iframe>
     </div>
-    <div class="game-open-fallback"><a href="https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html" target="_blank" rel="noopener noreferrer">Open game library in a new tab ↗</a></div>
+    <div class="game-open-fallback"><a href="https://gn-math.dev/" target="_blank" rel="noopener noreferrer">Open game library in a new tab ↗</a></div>
   </div>
 </section>
 
@@ -12165,13 +12165,13 @@ var STATUS_NOTICE = '';
 })();
 
 /* ===================== Full-screen Games Workspace ===================== */
-var tswCurrentGame = { title: 'GN-Math Games', url: 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html', domain: 'jsDelivr' };
+var tswCurrentGame = { title: 'GN-Math Games', url: 'https://gn-math.dev/', domain: 'jsDelivr' };
 
 function openEmbeddedGame(title, url, domain) {
   ['settings', 'addlink', 'info', 'log', 'gta-modal', 'admin-modal'].forEach(function (id) {
     var el = $(id); if (el) el.hidden = true;
   });
-  tswCurrentGame = { title: title || 'GN-Math Games', url: url || 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html', domain: domain || 'jsDelivr' };
+  tswCurrentGame = { title: title || 'GN-Math Games', url: url || 'https://gn-math.dev/', domain: domain || 'jsDelivr' };
   if (window.TSWCreateAppTab) window.TSWCreateAppTab('Games','game-tab','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r=".7"/><circle cx="18.5" cy="13.5" r=".7"/></svg>','games');
   var frame = $('nite-game-frame');
   if (frame) {
@@ -12182,7 +12182,7 @@ function openEmbeddedGame(title, url, domain) {
 }
 
 function openCork7() {
-  openEmbeddedGame('GN-Math Games', 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html', 'jsDelivr');
+  openEmbeddedGame('GN-Math Games', 'https://gn-math.dev/', 'jsDelivr');
 }
 
 function exitCork7() {
