@@ -613,14 +613,23 @@ async function reserveAiUsage(userId) {
     RETURNING requests
   `);
   const rows = aiUsageRows(result);
-  if (!rows.length) return { allowed: false, ...(await getAiUsage(userId)) };
+  if (!rows.length) return { allowed: false, usageDay: day, ...(await getAiUsage(userId)) };
   const used = Number(rows[0].requests || 0);
   return {
     allowed: true,
+    usageDay: day,
     limit: AI_DAILY_LIMIT,
     used,
     remaining: Math.max(0, AI_DAILY_LIMIT - used)
   };
+}
+
+async function releaseAiUsage(userId, day) {
+  await db.execute(sql`
+    UPDATE tsw_ai_daily_usage
+    SET requests = GREATEST(requests - 1, 0)
+    WHERE user_id = ${userId} AND usage_day = ${day}::date
+  `);
 }
 
 function getGeminiClient() {
@@ -812,6 +821,7 @@ fastify.get("/api/ai/models", async (_req, reply) => {
 
 fastify.post("/api/ai/chat", async (req, reply) => {
   reply.header("Cache-Control", "no-store");
+  let reservedAiUsage = null;
   try {
     // AI is account-only so users cannot reset limits by changing browser IDs or storage.
     const userId = await getAuthUserId(req, reply);
@@ -881,6 +891,7 @@ fastify.post("/api/ai/chat", async (req, reply) => {
         resetAt: usage.resetAt
       };
     }
+    reservedAiUsage = { userId, day: usage.usageDay };
 
     // Sanitize multi-turn conversation history (optional)
     const rawHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
@@ -1020,10 +1031,13 @@ fastify.post("/api/ai/chat", async (req, reply) => {
     }
 
     if (!replyText || !replyText.trim()) {
+      await releaseAiUsage(reservedAiUsage.userId, reservedAiUsage.day);
+      reservedAiUsage = null;
       reply.code(502);
       return { success: false, error: `${provider.label} returned an empty answer. Please try rephrasing your message.` };
     }
 
+    reservedAiUsage = null;
     return {
       success: true,
       reply: replyText.trim(),
@@ -1035,6 +1049,13 @@ fastify.post("/api/ai/chat", async (req, reply) => {
       limit: AI_DAILY_LIMIT,
     };
   } catch (err) {
+    if (reservedAiUsage) {
+      try {
+        await releaseAiUsage(reservedAiUsage.userId, reservedAiUsage.day);
+      } catch (releaseErr) {
+        req.log.error(releaseErr, "Could not release failed TSW AI usage reservation");
+      }
+    }
     req.log.error(err, "TSW AI chat error");
     if (!reply.statusCode || reply.statusCode < 400) reply.code(500);
     return { success: false, error: err.message || "AI is temporarily unavailable. Please try again later." };
