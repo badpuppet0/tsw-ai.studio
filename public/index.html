@@ -4147,6 +4147,11 @@ button { transition: background-color .15s ease, border-color .15s ease, color .
 #game-tab .game-workspace-head button:hover { background:#151a28; color:var(--ink); }
 #game-tab #game-view { flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.65rem; overflow:auto; padding:clamp(1rem,3vw,2.5rem); }
 #game-tab .game-embed-wrap { position:relative; width:min(100%,900px); aspect-ratio:16/9; flex:none; overflow:hidden; }
+#game-tab .gnmath-library-view { padding:0; align-items:stretch; justify-content:stretch; gap:0; overflow:hidden; }
+#game-tab .gnmath-library-wrap { width:100%; max-width:none; height:100%; min-height:0; aspect-ratio:auto; flex:1; }
+#game-tab .gnmath-library-wrap iframe { border-radius:0; }
+#game-tab .gnmath-library-view .game-open-fallback { flex:none; width:100%; padding:.55rem 1rem; justify-content:flex-end; background:var(--panel); border-top:1px solid var(--edge); }
+@media(max-width:640px) { #game-tab .gnmath-library-view { padding:0; } }
 #game-tab .game-embed-wrap iframe { position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:8px; background:#000; }
 #game-tab .game-embed-more { width:min(100%,900px); font-size:12px; color:var(--steel); }
 #game-tab .game-embed-more a { color:var(--steel); text-decoration:none; }
@@ -5288,7 +5293,7 @@ html[data-theme="light"] .bar .addr {
     </button>
 
     <!-- Cork7 Games -->
-    <button class="sb-menu-item games-unavailable" id="gamesbtn" title="Games — Broken, be fixed soon" type="button" aria-label="Games. Broken, be fixed soon">
+    <button class="sb-menu-item" id="gamesbtn" title="Games" type="button" aria-label="Games">
       <span class="sb-menu-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="7" width="20" height="11" rx="5"/>
@@ -10482,12 +10487,11 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
     <h2>Games</h2>
     <button id="game-exit" type="button" aria-label="Close Games" title="Close">&times;</button>
   </div>
-  <div id="game-view">
-    <div class="game-embed-wrap" style="position:relative;width:100%;max-width:900px;aspect-ratio:16/9;">
-      <iframe id="nite-game-frame" src="https://nite.games/embed/minecraft" title="Minecraft" style="position:absolute;inset:0;width:100%;height:100%;border:none;border-radius:8px;" allow="fullscreen; autoplay; gamepad"></iframe>
+  <div id="game-view" class="gnmath-library-view">
+    <div class="game-embed-wrap gnmath-library-wrap">
+      <iframe id="nite-game-frame" src="about:blank" title="GN-Math game library" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; picture-in-picture" allowfullscreen></iframe>
     </div>
-    <p class="game-embed-more" style="font-size:12px;margin-top:8px;"><a href="https://nite.games/game/minecraft" target="_blank" rel="noopener noreferrer">Play more free games on Nite.Games</a></p>
-    <div class="game-open-fallback"><a href="https://nite.games/game/minecraft" target="_blank" rel="noopener noreferrer">Open Minecraft in a new tab ↗</a></div>
+    <div class="game-open-fallback"><a href="https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html" target="_blank" rel="noopener noreferrer">Open game library in a new tab ↗</a></div>
   </div>
 </section>
 
@@ -12161,13 +12165,13 @@ var STATUS_NOTICE = '';
 })();
 
 /* ===================== Full-screen Games Workspace ===================== */
-var tswCurrentGame = { title: 'Minecraft', url: 'https://nite.games/embed/minecraft', domain: 'Nite.Games' };
+var tswCurrentGame = { title: 'GN-Math Games', url: 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html', domain: 'jsDelivr' };
 
 function openEmbeddedGame(title, url, domain) {
   ['settings', 'addlink', 'info', 'log', 'gta-modal', 'admin-modal'].forEach(function (id) {
     var el = $(id); if (el) el.hidden = true;
   });
-  tswCurrentGame = { title: title || 'Minecraft', url: url || 'https://nite.games/embed/minecraft', domain: domain || 'Nite.Games' };
+  tswCurrentGame = { title: title || 'GN-Math Games', url: url || 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html', domain: domain || 'jsDelivr' };
   if (window.TSWCreateAppTab) window.TSWCreateAppTab('Games','game-tab','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r=".7"/><circle cx="18.5" cy="13.5" r=".7"/></svg>','games');
   var frame = $('nite-game-frame');
   if (frame) {
@@ -12178,7 +12182,7 @@ function openEmbeddedGame(title, url, domain) {
 }
 
 function openCork7() {
-  openEmbeddedGame('Minecraft', 'https://nite.games/embed/minecraft', 'Nite.Games');
+  openEmbeddedGame('GN-Math Games', 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5/index.html', 'jsDelivr');
 }
 
 function exitCork7() {
@@ -12199,20 +12203,7 @@ function reloadCork7() {
 window.TSWOpenCork7 = openCork7;
 
 var gamesBtnEl = $('gamesbtn');
-if (gamesBtnEl) gamesBtnEl.addEventListener('click', function () {
-  var notice = document.getElementById('tsw-games-broken-notice');
-  if (!notice) {
-    notice = document.createElement('div');
-    notice.id = 'tsw-games-broken-notice';
-    notice.setAttribute('role', 'status');
-    notice.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:100000;padding:12px 18px;border:1px solid rgba(190,151,91,.3);border-radius:8px;background:#10251d;color:#f0eee5;box-shadow:0 10px 32px rgba(0,0,0,.35);font:500 14px/1.4 system-ui;text-align:center;max-width:calc(100vw - 32px);';
-    document.body.appendChild(notice);
-  }
-  notice.textContent = 'Games are currently broken. We’ll get them fixed soon.';
-  notice.style.display = 'block';
-  clearTimeout(notice._hideTimer);
-  notice._hideTimer = setTimeout(function(){ notice.style.display = 'none'; }, 3200);
-});
+if (gamesBtnEl) gamesBtnEl.addEventListener('click', openCork7);
 $('game-exit').addEventListener('click', exitCork7);
 
 ['settings', 'addlink', 'games', 'info', 'profiles-modal', 'welcome-modal', 'chat-modal', 'log', 'gta-modal', 'admin-modal', 'owner-role-modal', 'owner-commands-modal', 'report-site-modal', 'member-profile-modal', 'privacy-policy'].forEach(function (id) {
