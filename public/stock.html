@@ -2,38 +2,37 @@
 /**
  * @type {HTMLFormElement}
  */
-const form = document.getElementById("sr-form");
+const form = document.getElementById("sj-form");
 /**
  * @type {HTMLInputElement}
  */
-const address = document.getElementById("sr-address");
+const address = document.getElementById("sj-address");
 /**
  * @type {HTMLInputElement}
  */
-const searchEngine = document.getElementById("sr-search-engine");
+const searchEngine = document.getElementById("sj-search-engine");
 /**
  * @type {HTMLParagraphElement}
  */
-const error = document.getElementById("sr-error");
+const error = document.getElementById("sj-error");
 /**
  * @type {HTMLPreElement}
  */
-const errorCode = document.getElementById("sr-error-code");
+const errorCode = document.getElementById("sj-error-code");
 
 const { ScramjetController } = $scramjetLoadController();
 
-const serverResponse = new ScramjetController({
-	prefix: "/response/",
+const scramjet = new ScramjetController({
 	files: {
-		wasm: "/server-response/runtime.wasm",
-		all: "/server-response/runtime.js",
-		sync: "/server-response/sync.js",
+		wasm: "/scram/scramjet.wasm.wasm",
+		all: "/scram/scramjet.all.js",
+		sync: "/scram/scramjet.sync.js",
 	},
 });
 
-serverResponse.init();
+scramjet.init();
 
-const connection = new BareMux.BareMuxConnection("/server-response/bridge-worker.js");
+const connection = new BareMux.BareMuxConnection("/baremux/worker.js");
 
 form.addEventListener("submit", async (event) => {
 	event.preventDefault();
@@ -48,18 +47,18 @@ form.addEventListener("submit", async (event) => {
 
 	const url = search(address.value, searchEngine.value);
 
-	let streamUrl =
+	let wispUrl =
 		(location.protocol === "https:" ? "wss" : "ws") +
 		"://" +
 		location.host +
-		"/server-response/stream/";
-	if ((await connection.getTransport()) !== "/server-response/transport.mjs") {
-		await connection.setTransport("/server-response/transport.mjs", [
-			{ websocket: streamUrl },
+		"/wisp/";
+	if ((await connection.getTransport()) !== "/libcurl/index.mjs") {
+		await connection.setTransport("/libcurl/index.mjs", [
+			{ websocket: wispUrl },
 		]);
 	}
-	const frame = serverResponse.createFrame();
-	frame.frame.id = "server-response-frame";
+	const frame = scramjet.createFrame();
+	frame.frame.id = "sj-frame";
 	document.body.appendChild(frame.frame);
 	frame.go(url);
 });
