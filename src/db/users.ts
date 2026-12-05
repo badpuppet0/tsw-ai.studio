@@ -511,8 +511,8 @@ export async function signUpUser(username: string, password: string, email?: str
   const userEmail = cleanEmailInput || `${cleanUsername.toLowerCase()}@tswv2.local`;
   const uid = 'usr_' + crypto.randomBytes(8).toString('hex');
   const passwordHash = hashPassword(password);
-  const isOwner = cleanUsername.toLowerCase() === 'alex dalbey' || userEmail.toLowerCase() === 'alexc.second@gmail.com';
-  const role = isOwner ? 'owner' : 'TSW User';
+  // Never grant privileged roles based on user-controlled signup fields.
+  const role = 'TSW User';
 
   const inserted = await db.insert(users).values({
     uid,
@@ -594,13 +594,6 @@ export async function loginUser(username: string, password: string, sessionCtx?:
     throw new Error('Invalid username or password');
   }
 
-  // Ensure role is accurate if logging in as Alex Dalbey
-  if ((user.username?.toLowerCase() === 'alex dalbey' || user.email?.toLowerCase() === 'alexc.second@gmail.com') && !parseRoles(user.role).includes('owner')) {
-    const newRoleStr = user.role && user.role !== 'TSW User' ? `owner, ${user.role}` : 'owner';
-    await db.update(users).set({ role: newRoleStr }).where(eq(users.id, user.id));
-    user.role = newRoleStr;
-  }
-
   const userProfiles = await getUserProfiles(user.id);
   let activeProfile = userProfiles.find(p => p.isDefault) || userProfiles[0];
   if (!activeProfile) {
@@ -651,8 +644,8 @@ export async function getOrCreateUser(uid: string, email: string) {
       return existing[0];
     }
 
-    const isOwner = email.toLowerCase() === 'alexc.second@gmail.com';
-    const role = isOwner ? 'owner' : 'TSW User';
+    // Firebase-linked accounts receive the standard role; owner access is assigned separately.
+    const role = 'TSW User';
 
     const inserted = await db.insert(users)
       .values({ uid, email, username: email.split('@')[0], role })
@@ -1291,14 +1284,8 @@ export async function editPublicMessage(userId: number, messageId: number, conte
 
 export function isUserAdmin(user: { id?: number; username?: string | null; email?: string | null; role?: string | null } | null | undefined): boolean {
   if (!user) return false;
-  const email = (user.email || '').toLowerCase().trim();
-  const username = (user.username || '').toLowerCase().trim();
-  if (email === 'alexc.second@gmail.com') return true;
-  if (username === 'alex dalbey') return true;
-  if (user.role && user.role.toLowerCase().includes('owner')) return true;
-  const roles = parseRoles(user.role);
-  if (roles.some(r => r.toLowerCase() === 'owner')) return true;
-  return false;
+  // Privileges come only from a role stored on the account, never a display name or email string.
+  return parseRoles(user.role).some(r => r.toLowerCase() === 'owner');
 }
 
 export async function getAdminMetrics() {
