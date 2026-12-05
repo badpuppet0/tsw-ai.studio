@@ -21,5 +21,5 @@ async function handleRequest(event) {
 }
 
 self.addEventListener("fetch", (event) => {
-	event.respondWith(handleServerResponse(event));
+	event.respondWith(handleRequest(event));
 });
