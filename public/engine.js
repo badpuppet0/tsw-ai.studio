@@ -1,10 +1,8 @@
 "use strict";
 /*
-  TSW v2 engine connection (Scramjet).
-  Mirrors how the stock Scramjet-App public/index.js starts the engine:
-    ScramjetController + BareMux with the libcurl transport over the /wisp/ WebSocket.
-  It defines window.TSWEngine, which index.html uses to switch the search bar on.
-  If the engine scripts did not load, TSWEngine stays undefined and the search bar stays greyed out.
+  TSW v2 engine connection.
+  Initializes the server response runtime + bridge with transport over /server-response/stream/.
+  Defines window.TSWEngine, which index.html uses to switch the search bar on.
 */
 (function () {
 	if (
@@ -13,7 +11,7 @@
 		typeof registerSW !== "function"
 	) {
 		console.error(
-			"TSW v2: engine scripts missing. Need /scram/scramjet.all.js, /baremux/index.js and register-sw.js before engine.js."
+			"TSW v2: engine scripts missing. Need /server-response/runtime.js, /server-response/bridge.js and register-sw.js before engine.js."
 		);
 		return;
 	}
@@ -21,26 +19,26 @@
 	var ScramjetController = $scramjetLoadController().ScramjetController;
 	var scramjet = new ScramjetController({
 		files: {
-			wasm: "/scram/scramjet.wasm.wasm",
-			all: "/scram/scramjet.all.js",
-			sync: "/scram/scramjet.sync.js",
+			wasm: "/server-response/runtime.wasm",
+			all: "/server-response/runtime.js",
+			sync: "/server-response/sync.js",
 		},
 	});
 	var initDone = Promise.resolve(scramjet.init());
-	var connection = new BareMux.BareMuxConnection("/baremux/worker.js");
+	var connection = new BareMux.BareMuxConnection("/server-response/bridge-worker.js");
 
 	async function setup() {
 		await registerSW();
 		await navigator.serviceWorker.ready;
 		await initDone;
-		var wispUrl =
+		var streamUrl =
 			(location.protocol === "https:" ? "wss" : "ws") +
 			"://" +
 			location.host +
-			"/wisp/";
-		if ((await connection.getTransport()) !== "/libcurl/index.mjs") {
-			await connection.setTransport("/libcurl/index.mjs", [
-				{ websocket: wispUrl },
+			"/server-response/stream/";
+		if ((await connection.getTransport()) !== "/server-response/transport.mjs") {
+			await connection.setTransport("/server-response/transport.mjs", [
+				{ websocket: streamUrl },
 			]);
 		}
 	}

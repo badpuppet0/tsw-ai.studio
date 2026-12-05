@@ -11,6 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<meta name="google-adsense-account" content="ca-pub-2213947555561870">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2213947555561870"
+     crossorigin="anonymous"></script>
 <style>
 :root {
   --void: #020308;
@@ -6262,6 +6265,7 @@ html[data-theme="light"] .bar .addr {
     </div>
     <div class="pbody apps-pbody">
       <div class="apps-grid" id="apps-grid"></div>
+      <div class="tsw-ad-slot tsw-ad-slot--apps" id="apps-ad-slot" hidden aria-label="Advertisement"></div>
     </div>
   </div>
 </div>
@@ -6874,6 +6878,74 @@ html[data-theme="light"] .studio-unit-controls select{background:#f8fafc;border-
   .studio-unit-pair{grid-template-columns:1fr}
 }
 </style>
+<style id="tsw-ads-style">
+#home{align-content:center;grid-auto-rows:max-content;overflow-y:auto}
+.tsw-ad-slot{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  width:min(754px,100%);margin:1rem auto 0;padding:10px 12px;
+  border-radius:12px;border:1px solid rgba(255,255,255,.09);
+  background:rgba(11,17,15,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-sizing:border-box;overflow:hidden;
+}
+.tsw-ad-slot[hidden]{display:none!important}
+.tsw-ad-slot--apps{width:100%;margin-top:16px;background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.08)}
+.tsw-ad-head{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:11px;line-height:1.2;color:#7e8e84;letter-spacing:.02em;
+}
+.tsw-ad-body{
+  width:100%;display:flex;align-items:center;justify-content:center;
+  min-height:50px;overflow:hidden;
+}
+.tsw-ad-iframe{
+  display:block;border:0;background:transparent;max-width:100%;overflow:hidden;
+}
+.tsw-sponsor-card{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:10px 14px;border-radius:9px;text-decoration:none;text-align:left;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);
+  color:#e8efea;transition:background-color .16s ease,border-color .16s ease;
+}
+.tsw-sponsor-card:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)}
+.tsw-sponsor-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.tsw-sponsor-title{font-size:.88rem;font-weight:600;color:#f3f7f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tsw-sponsor-desc{font-size:.78rem;color:#93a399;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tsw-sponsor-cta{
+  flex:none;padding:7px 14px;border-radius:7px;font-size:.78rem;font-weight:600;white-space:nowrap;
+  background:#e9efeb;color:#0b110f;border:0;
+}
+html[data-theme="light"] .tsw-ad-slot{
+  background:rgba(255,255,255,.92);border-color:#d4e1d7;box-shadow:0 4px 14px rgba(15,34,24,.05);
+}
+html[data-theme="light"] .tsw-ad-slot--apps{background:#f7faf8;border-color:#dce6df;box-shadow:none}
+html[data-theme="light"] .tsw-ad-head{color:#5e7265}
+html[data-theme="light"] .tsw-sponsor-card{background:#ffffff;border-color:#dce6df;color:#12241a}
+html[data-theme="light"] .tsw-sponsor-card:hover{background:#f2f7f3;border-color:#b8cabd}
+html[data-theme="light"] .tsw-sponsor-title{color:#102218}
+html[data-theme="light"] .tsw-sponsor-desc{color:#4d6255}
+html[data-theme="light"] .tsw-sponsor-cta{background:#102218;color:#ffffff}
+@media(max-width:600px){
+  .tsw-sponsor-card{flex-direction:column;align-items:flex-start;gap:8px}
+  .tsw-sponsor-title,.tsw-sponsor-desc{white-space:normal}
+}
+
+/* Cloud Admin Ads & Revenue Tab */
+.admin-ads-card{
+  background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.18);border-radius:10px;padding:1rem 1.15rem;margin-bottom:1rem;
+}
+.admin-ads-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem}
+.admin-ads-field{display:flex;flex-direction:column;gap:.32rem}
+.admin-ads-field label{font-size:.78rem;font-weight:600;color:#cbd5e1}
+.admin-ads-checks{display:flex;flex-wrap:wrap;gap:1rem;margin-top:.5rem}
+.admin-ads-check{display:inline-flex;align-items:center;gap:.45rem;font-size:.82rem;color:#cbd5e1;cursor:pointer}
+.admin-ads-provider-tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:8px;background:rgba(2,6,23,.55);border:1px solid rgba(148,163,184,.18);margin-bottom:.9rem}
+.admin-ads-ptab{
+  padding:6px 12px;border:0;border-radius:6px;background:transparent;color:#94a3b8;
+  font-size:.79rem;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.admin-ads-ptab.active{background:rgba(59,130,246,.22);color:#e2e8f0}
+.admin-ads-help{font-size:.76rem;color:#94a3b8;line-height:1.5;margin:0}
+</style>
 
 
 <!-- Cloud Admin & Metrics Modal -->
@@ -6938,6 +7010,10 @@ html[data-theme="light"] .studio-unit-controls select{background:#f8fafc;border-
         <button type="button" class="admin-nav-item" data-admin-tab="alerts">
           <span>🚨 User Alerts</span>
           <span class="admin-nav-badge" style="background:rgba(245,158,11,.18);color:#fbbf24;border-color:rgba(245,158,11,.3);">Owner</span>
+        </button>
+        <button type="button" class="admin-nav-item" data-admin-tab="ads">
+          <span>💰 Ads &amp; Revenue</span>
+          <span class="admin-nav-badge" style="background:rgba(34,197,94,.16);color:#4ade80;border-color:rgba(34,197,94,.28);">Monetize</span>
         </button>
 
         <div style="margin-top:auto;padding-top:1rem;display:flex;flex-direction:column;gap:.5rem;border-top:1px solid rgba(148,163,184,.12);">
@@ -7306,6 +7382,151 @@ html[data-theme="light"] .studio-unit-controls select{background:#f8fafc;border-
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- TAB 6: Ads & Revenue (Owner Only) -->
+        <div id="admin-pane-ads" class="admin-tab-pane">
+          <div class="admin-section-title" style="margin-top:0;">
+            <div>
+              <span>Ads &amp; Monetization Control</span>
+              <div style="font-size:.76rem;font-weight:400;color:#94a3b8;margin-top:2px;">Connect Google AdSense, Adsterra, or direct sponsor links to earn from site traffic.</div>
+            </div>
+            <button type="button" id="admin-ads-reload-btn" class="admin-act-btn secondary" style="padding:.32rem .75rem;font-size:.78rem;cursor:pointer;">↻ Reload</button>
+          </div>
+
+          <div class="admin-ads-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:.75rem;">
+              <label class="admin-ads-check" style="font-weight:600;color:#f1f5f9;">
+                <input type="checkbox" id="ads-cfg-enabled" style="accent-color:#22c55e;width:16px;height:16px;">
+                Enable live ads on site
+              </label>
+              <span id="ads-cfg-live-state" style="font-size:.78rem;color:#94a3b8;font-variant-numeric:tabular-nums;">Disabled</span>
+            </div>
+            <div class="admin-ads-checks">
+              <label class="admin-ads-check">
+                <input type="checkbox" id="ads-cfg-home" checked style="accent-color:#3b82f6;">
+                Show Home bottom banner
+              </label>
+              <label class="admin-ads-check">
+                <input type="checkbox" id="ads-cfg-apps" checked style="accent-color:#3b82f6;">
+                Show inside Apps launcher
+              </label>
+              <label class="admin-ads-check">
+                <input type="checkbox" id="ads-cfg-hide-staff" style="accent-color:#3b82f6;">
+                Hide ads for Owner &amp; Admins
+              </label>
+            </div>
+          </div>
+
+          <div class="admin-ads-card">
+            <div style="font-size:.82rem;font-weight:600;color:#e2e8f0;margin-bottom:.55rem;">Ad Network / Revenue Source</div>
+            <div class="admin-ads-provider-tabs" role="tablist" aria-label="Ad provider">
+              <button type="button" class="admin-ads-ptab active" data-ads-provider="adsense">Google AdSense</button>
+              <button type="button" class="admin-ads-ptab" data-ads-provider="adsterra">Adsterra / Banner JS</button>
+              <button type="button" class="admin-ads-ptab" data-ads-provider="sponsor">Direct Sponsor / Affiliate</button>
+            </div>
+
+            <!-- Google AdSense Fields -->
+            <div id="ads-provider-pane-adsense" class="ads-provider-pane">
+              <div class="admin-ads-grid">
+                <div class="admin-ads-field">
+                  <label for="ads-adsense-client">AdSense Publisher ID</label>
+                  <input type="text" id="ads-adsense-client" class="admin-input-clean" placeholder="ca-pub-1234567890123456">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-adsense-home-slot">Home Banner Slot ID</label>
+                  <input type="text" id="ads-adsense-home-slot" class="admin-input-clean" placeholder="1234567890">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-adsense-apps-slot">Apps Footer Slot ID (optional)</label>
+                  <input type="text" id="ads-adsense-apps-slot" class="admin-input-clean" placeholder="0987654321">
+                </div>
+              </div>
+              <div class="admin-ads-checks" style="margin-top:.75rem;">
+                <label class="admin-ads-check">
+                  <input type="checkbox" id="ads-adsense-auto" style="accent-color:#3b82f6;">
+                  Also enable AdSense Auto Ads script
+                </label>
+              </div>
+              <p class="admin-ads-help" style="margin-top:.65rem;">
+                Add your custom domain in Google AdSense, create Display Ad units (Horizontal), and paste your <code>ca-pub-...</code> ID and numeric Slot ID above.
+              </p>
+            </div>
+
+            <!-- Adsterra / Custom HTTPS Banner Script Fields -->
+            <div id="ads-provider-pane-adsterra" class="ads-provider-pane" hidden>
+              <div class="admin-ads-grid">
+                <div class="admin-ads-field">
+                  <label for="ads-banner-key">Adsterra Zone Key (atOptions key, optional)</label>
+                  <input type="text" id="ads-banner-key" class="admin-input-clean" placeholder="a1b2c3d4e5f67890abcdef1234567890">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-banner-url">Banner invoke.js HTTPS URL</label>
+                  <input type="text" id="ads-banner-url" class="admin-input-clean" placeholder="https://www.highperformanceformat.com/.../invoke.js">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-banner-width">Banner Width (px)</label>
+                  <input type="number" id="ads-banner-width" class="admin-input-clean" min="160" max="970" value="728">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-banner-height">Banner Height (px)</label>
+                  <input type="number" id="ads-banner-height" class="admin-input-clean" min="50" max="280" value="90">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-native-url">Apps Native Script URL (optional)</label>
+                  <input type="text" id="ads-native-url" class="admin-input-clean" placeholder="https://.../invoke.js">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-native-id">Apps Native Container ID (optional)</label>
+                  <input type="text" id="ads-native-id" class="admin-input-clean" placeholder="container-abcdef123456">
+                </div>
+              </div>
+              <p class="admin-ads-help" style="margin-top:.65rem;">
+                Runs safely inside an isolated iframe so <code>atOptions</code> and ad scripts never slow down or break TSW pages. Works with Adsterra, HilltopAds, or any HTTPS banner script.
+              </p>
+            </div>
+
+            <!-- Direct Sponsor / Affiliate Banner Fields -->
+            <div id="ads-provider-pane-sponsor" class="ads-provider-pane" hidden>
+              <div class="admin-ads-grid">
+                <div class="admin-ads-field">
+                  <label for="ads-sponsor-title">Sponsor Headline</label>
+                  <input type="text" id="ads-sponsor-title" class="admin-input-clean" maxlength="80" placeholder="Support TSW or promote a partner">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-sponsor-body">Short Description</label>
+                  <input type="text" id="ads-sponsor-body" class="admin-input-clean" maxlength="160" placeholder="Check out today's featured partner link.">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-sponsor-url">Destination / Affiliate URL (https://)</label>
+                  <input type="text" id="ads-sponsor-url" class="admin-input-clean" placeholder="https://example.com/?ref=tsw">
+                </div>
+                <div class="admin-ads-field">
+                  <label for="ads-sponsor-cta">Button Label</label>
+                  <input type="text" id="ads-sponsor-cta" class="admin-input-clean" maxlength="28" placeholder="Learn More">
+                </div>
+              </div>
+              <p class="admin-ads-help" style="margin-top:.65rem;">
+                Great for instant monetization with affiliate programs, Ko-fi/Patreon links, or paid shoutouts without waiting for network approval.
+              </p>
+            </div>
+          </div>
+
+          <div class="admin-ads-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.45rem;">
+              <label for="ads-txt-input" style="font-size:.82rem;font-weight:600;color:#e2e8f0;">/ads.txt Verification File</label>
+              <div style="display:flex;gap:.5rem;align-items:center;">
+                <button type="button" id="ads-autofill-txt-btn" class="admin-act-btn secondary" style="padding:.28rem .65rem;font-size:.75rem;cursor:pointer;">Auto-fill from AdSense ID</button>
+                <a href="/ads.txt" target="_blank" rel="noopener noreferrer" style="font-size:.76rem;color:#60a5fa;text-decoration:none;">Open /ads.txt</a>
+              </div>
+            </div>
+            <textarea id="ads-txt-input" rows="3" class="admin-input-clean" style="width:100%;box-sizing:border-box;font-family:'JetBrains Mono',monospace;font-size:.78rem;resize:vertical;" placeholder="google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0"></textarea>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;">
+            <span id="admin-ads-status" style="font-size:.82rem;color:#94a3b8;"></span>
+            <button type="button" id="admin-ads-save-btn" class="admin-act-btn primary" style="padding:.52rem 1.2rem;font-size:.84rem;font-weight:600;cursor:pointer;">Save &amp; Publish Ads</button>
           </div>
         </div>
 
@@ -7696,6 +7917,7 @@ html[data-theme="light"] .studio-unit-controls select{background:#f8fafc;border-
 
     <p class="msg" id="home-msg" role="status"></p>
   </div>
+  <div class="tsw-ad-slot tsw-ad-slot--home" id="home-ad-slot" hidden aria-label="Advertisement"></div>
 </main>
 
 <section id="browse" hidden>
@@ -10269,8 +10491,8 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
 </section>
 
 <!-- Server response runtime scripts: order matters. -->
-<script src="/baremux/index.js"></script>
-<script src="/scram/scramjet.all.js"></script>
+<script src="/server-response/bridge.js"></script>
+<script src="/server-response/runtime.js"></script>
 <script src="register-sw.js"></script>
 <script src="engine.js"></script>
 
@@ -11391,7 +11613,7 @@ var STATUS_NOTICE = '';
           }, 5000);
           try {
             var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(protocol + '//' + location.host + '/wisp/');
+            ws = new WebSocket(protocol + '//' + location.host + '/server-response/stream/');
             ws.onopen = function () {
               if (settled) return; settled = true; clearTimeout(timeout);
               try { ws.close(); } catch (e) {}
@@ -11484,7 +11706,7 @@ var STATUS_NOTICE = '';
   function streamPing() {
     return new Promise(function (resolve) {
       var t0 = performance.now(), done = false, ws;
-      var url = (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/wisp/';
+      var url = (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/server-response/stream/';
       try { ws = new WebSocket(url); } catch (e) { return resolve(null); }
       var to = setTimeout(function () { if (!done) { done = true; try { ws.close(); } catch (e) {} resolve(null); } }, 8000);
       ws.onopen = function () { if (done) return; done = true; clearTimeout(to); var ms = performance.now() - t0; try { ws.close(); } catch (e) {} resolve(ms); };
@@ -17222,6 +17444,8 @@ document.addEventListener('keydown', function (ev) {
       loadAdminStaffUsers();
     } else if (targetTab === 'alerts') {
       loadAdminActiveUsers();
+    } else if (targetTab === 'ads') {
+      if (window.TSWLoadAdminAdsConfig) window.TSWLoadAdminAdsConfig();
     }
   }
 
@@ -20667,6 +20891,403 @@ document.addEventListener('keydown', function (ev) {
 
   applySidebarPins();
   renderAppsGrid();
+})();
+</script>
+<script>
+/* TSW v2 Ad Monetization Engine & Owner Cloud Admin Manager */
+(function () {
+  var homeSlot = document.getElementById('home-ad-slot');
+  var appsSlot = document.getElementById('apps-ad-slot');
+  var appsModal = document.getElementById('apps-modal');
+  var currentAdsConfig = null;
+  var adsenseScriptLoaded = false;
+
+  function ensureAdsenseScript(client) {
+    if (!client || !/^ca-pub-\d{10,20}$/.test(client)) return;
+    if (adsenseScriptLoaded || document.querySelector('script[data-tsw-adsense], script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')) {
+      adsenseScriptLoaded = true;
+      return;
+    }
+    adsenseScriptLoaded = true;
+    var s = document.createElement('script');
+    s.async = true;
+    s.crossOrigin = 'anonymous';
+    s.setAttribute('data-tsw-adsense', client);
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(client);
+    document.head.appendChild(s);
+  }
+
+  function isCurrentUserStaff() {
+    try {
+      var u = window.TSWProfiles && window.TSWProfiles.getUser ? window.TSWProfiles.getUser() : null;
+      if (!u) return false;
+      var email = String(u.email || '').toLowerCase();
+      var role = String(u.role || '').toLowerCase();
+      return email === 'alexc.second@gmail.com' || role.indexOf('owner') !== -1 || role.indexOf('admin') !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function buildAdHeader() {
+    var head = document.createElement('div');
+    head.className = 'tsw-ad-head';
+    var left = document.createElement('span');
+    left.textContent = 'Sponsored';
+    var right = document.createElement('span');
+    right.textContent = 'Supports TSW v2';
+    head.appendChild(left);
+    head.appendChild(right);
+    return head;
+  }
+
+  function buildIsolatedScriptIframe(scriptUrl, key, width, height, containerId) {
+    var vw = Math.max(260, (window.innerWidth || 1024) - 48);
+    var safeW = Math.min(Number(width) || 728, vw);
+    var safeH = Math.max(50, Math.min(280, Number(height) || 90));
+    var iframe = document.createElement('iframe');
+    iframe.className = 'tsw-ad-iframe';
+    iframe.title = 'Sponsored advertisement';
+    iframe.width = String(safeW);
+    iframe.height = String(safeH);
+    iframe.loading = 'lazy';
+    iframe.setAttribute('scrolling', 'no');
+    iframe.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation');
+
+    var optBlock = key
+      ? '<script>var atOptions=' + JSON.stringify({
+          key: key,
+          format: 'iframe',
+          height: safeH,
+          width: safeW,
+          params: {}
+        }) + ';<\/script>'
+      : '';
+    var divBlock = containerId ? '<div id="' + containerId.replace(/[^a-zA-Z0-9_-]/g, '') + '"></div>' : '';
+    var srcBlock = scriptUrl ? '<script async src="' + scriptUrl.replace(/"/g, '&quot;') + '"><\/script>' : '';
+
+    iframe.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;}</style></head><body>' +
+      optBlock + divBlock + srcBlock + '</body></html>';
+    return iframe;
+  }
+
+  function renderSlot(slotEl, cfg, placement) {
+    if (!slotEl) return;
+    slotEl.innerHTML = '';
+
+    if (!cfg || !cfg.enabled) {
+      slotEl.hidden = true;
+      return;
+    }
+    if (cfg.hideForStaff && isCurrentUserStaff()) {
+      slotEl.hidden = true;
+      return;
+    }
+    if (placement === 'home' && !cfg.showOnHome) {
+      slotEl.hidden = true;
+      return;
+    }
+    if (placement === 'apps' && !cfg.showOnApps) {
+      slotEl.hidden = true;
+      return;
+    }
+
+    var body = document.createElement('div');
+    body.className = 'tsw-ad-body';
+    var hasRenderable = false;
+
+    if (cfg.provider === 'adsense') {
+      var slotId = placement === 'apps' ? (cfg.adsenseAppsSlot || cfg.adsenseHomeSlot) : cfg.adsenseHomeSlot;
+      if (cfg.adsenseClient && slotId) {
+        ensureAdsenseScript(cfg.adsenseClient);
+        var ins = document.createElement('ins');
+        ins.className = 'adsbygoogle';
+        ins.style.display = 'block';
+        ins.style.width = '100%';
+        ins.style.minHeight = '60px';
+        ins.setAttribute('data-ad-client', cfg.adsenseClient);
+        ins.setAttribute('data-ad-slot', slotId);
+        ins.setAttribute('data-ad-format', 'horizontal');
+        ins.setAttribute('data-full-width-responsive', 'true');
+        body.appendChild(ins);
+        hasRenderable = true;
+        setTimeout(function () {
+          try {
+            (window.adsbygoogle = window.adsbygoogle || []).push({});
+          } catch (e) {}
+        }, 40);
+      } else if (cfg.adsenseClient && cfg.adsenseAutoAds) {
+        ensureAdsenseScript(cfg.adsenseClient);
+      }
+    } else if (cfg.provider === 'adsterra' || cfg.provider === 'custom_script') {
+      if (placement === 'apps' && cfg.nativeScriptUrl) {
+        body.appendChild(buildIsolatedScriptIframe(cfg.nativeScriptUrl, '', 680, 110, cfg.nativeContainerId));
+        hasRenderable = true;
+      } else if (cfg.bannerScriptUrl) {
+        body.appendChild(buildIsolatedScriptIframe(cfg.bannerScriptUrl, cfg.bannerKey, cfg.bannerWidth, cfg.bannerHeight, ''));
+        hasRenderable = true;
+      }
+    } else if (cfg.provider === 'sponsor') {
+      if (cfg.sponsorTitle && cfg.sponsorUrl) {
+        var link = document.createElement('a');
+        link.className = 'tsw-sponsor-card';
+        link.href = cfg.sponsorUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer sponsored';
+
+        var copy = document.createElement('div');
+        copy.className = 'tsw-sponsor-copy';
+        var titleEl = document.createElement('span');
+        titleEl.className = 'tsw-sponsor-title';
+        titleEl.textContent = cfg.sponsorTitle;
+        copy.appendChild(titleEl);
+        if (cfg.sponsorBody) {
+          var descEl = document.createElement('span');
+          descEl.className = 'tsw-sponsor-desc';
+          descEl.textContent = cfg.sponsorBody;
+          copy.appendChild(descEl);
+        }
+
+        var ctaEl = document.createElement('span');
+        ctaEl.className = 'tsw-sponsor-cta';
+        ctaEl.textContent = cfg.sponsorCta || 'Learn More';
+
+        link.appendChild(copy);
+        link.appendChild(ctaEl);
+        body.appendChild(link);
+        hasRenderable = true;
+      }
+    }
+
+    if (!hasRenderable) {
+      slotEl.hidden = true;
+      return;
+    }
+
+    slotEl.appendChild(buildAdHeader());
+    slotEl.appendChild(body);
+    slotEl.hidden = false;
+  }
+
+  function applyAdsConfig(cfg) {
+    currentAdsConfig = cfg || { enabled: false };
+    renderSlot(homeSlot, currentAdsConfig, 'home');
+    if (appsModal && !appsModal.hidden) {
+      renderSlot(appsSlot, currentAdsConfig, 'apps');
+    } else if (appsSlot) {
+      appsSlot.hidden = true;
+    }
+  }
+
+  async function fetchAndRenderAds() {
+    try {
+      var res = await fetch('/api/ads/config', { cache: 'default' });
+      if (!res.ok) return;
+      var data = await res.json();
+      if (data && data.success) {
+        applyAdsConfig(data);
+      }
+    } catch (e) {}
+  }
+
+  if (appsModal && typeof MutationObserver === 'function') {
+    new MutationObserver(function () {
+      if (!appsModal.hidden && currentAdsConfig) {
+        renderSlot(appsSlot, currentAdsConfig, 'apps');
+      }
+    }).observe(appsModal, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  window.TSWAds = {
+    reload: applyAdsConfig,
+    refresh: fetchAndRenderAds
+  };
+
+  fetchAndRenderAds();
+
+  /* Owner Cloud Admin -> Ads & Revenue Tab Controller */
+  var activeProvider = 'adsense';
+  var elEnabled = document.getElementById('ads-cfg-enabled');
+  var elLiveState = document.getElementById('ads-cfg-live-state');
+  var elHome = document.getElementById('ads-cfg-home');
+  var elApps = document.getElementById('ads-cfg-apps');
+  var elHideStaff = document.getElementById('ads-cfg-hide-staff');
+  var elAdsenseClient = document.getElementById('ads-adsense-client');
+  var elAdsenseHomeSlot = document.getElementById('ads-adsense-home-slot');
+  var elAdsenseAppsSlot = document.getElementById('ads-adsense-apps-slot');
+  var elAdsenseAuto = document.getElementById('ads-adsense-auto');
+  var elBannerKey = document.getElementById('ads-banner-key');
+  var elBannerUrl = document.getElementById('ads-banner-url');
+  var elBannerWidth = document.getElementById('ads-banner-width');
+  var elBannerHeight = document.getElementById('ads-banner-height');
+  var elNativeUrl = document.getElementById('ads-native-url');
+  var elNativeId = document.getElementById('ads-native-id');
+  var elSponsorTitle = document.getElementById('ads-sponsor-title');
+  var elSponsorBody = document.getElementById('ads-sponsor-body');
+  var elSponsorUrl = document.getElementById('ads-sponsor-url');
+  var elSponsorCta = document.getElementById('ads-sponsor-cta');
+  var elAdsTxt = document.getElementById('ads-txt-input');
+  var elSaveBtn = document.getElementById('admin-ads-save-btn');
+  var elReloadBtn = document.getElementById('admin-ads-reload-btn');
+  var elAutoFillTxt = document.getElementById('ads-autofill-txt-btn');
+  var elStatus = document.getElementById('admin-ads-status');
+  var providerTabs = document.querySelectorAll('.admin-ads-ptab[data-ads-provider]');
+
+  function setProviderTab(provider) {
+    activeProvider = (provider === 'adsterra' || provider === 'sponsor') ? provider : 'adsense';
+    providerTabs.forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-ads-provider') === activeProvider);
+    });
+    ['adsense', 'adsterra', 'sponsor'].forEach(function (key) {
+      var pane = document.getElementById('ads-provider-pane-' + key);
+      if (pane) pane.hidden = (key !== activeProvider);
+    });
+  }
+
+  function updateLiveStateLabel() {
+    if (!elLiveState || !elEnabled) return;
+    elLiveState.textContent = elEnabled.checked ? ('Active · ' + activeProvider) : 'Disabled';
+    elLiveState.style.color = elEnabled.checked ? '#4ade80' : '#94a3b8';
+  }
+
+  providerTabs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setProviderTab(btn.getAttribute('data-ads-provider'));
+      updateLiveStateLabel();
+    });
+  });
+
+  if (elEnabled) {
+    elEnabled.addEventListener('change', updateLiveStateLabel);
+  }
+
+  if (elAutoFillTxt && elAdsenseClient && elAdsTxt) {
+    elAutoFillTxt.addEventListener('click', function () {
+      var raw = (elAdsenseClient.value || '').trim();
+      if (!raw) {
+        if (elStatus) {
+          elStatus.style.color = '#fbbf24';
+          elStatus.textContent = 'Enter your AdSense Publisher ID first (e.g. ca-pub-1234567890123456).';
+        }
+        return;
+      }
+      var pub = raw.replace(/^ca-/, '');
+      elAdsTxt.value = 'google.com, ' + pub + ', DIRECT, f08c47fec0942fa0';
+      if (elStatus) {
+        elStatus.style.color = '#93c5fd';
+        elStatus.textContent = 'ads.txt line generated. Click Save & Publish Ads to apply.';
+      }
+    });
+  }
+
+  function populateAdminAdsForm(cfg) {
+    if (!cfg) return;
+    setProviderTab(cfg.provider === 'custom_script' ? 'adsterra' : (cfg.provider || 'adsense'));
+    if (elEnabled) elEnabled.checked = !!cfg.enabled;
+    if (elHome) elHome.checked = cfg.showOnHome !== false;
+    if (elApps) elApps.checked = cfg.showOnApps !== false;
+    if (elHideStaff) elHideStaff.checked = !!cfg.hideForStaff;
+    if (elAdsenseClient) elAdsenseClient.value = cfg.adsenseClient || '';
+    if (elAdsenseHomeSlot) elAdsenseHomeSlot.value = cfg.adsenseHomeSlot || '';
+    if (elAdsenseAppsSlot) elAdsenseAppsSlot.value = cfg.adsenseAppsSlot || '';
+    if (elAdsenseAuto) elAdsenseAuto.checked = !!cfg.adsenseAutoAds;
+    if (elBannerKey) elBannerKey.value = cfg.bannerKey || '';
+    if (elBannerUrl) elBannerUrl.value = cfg.bannerScriptUrl || '';
+    if (elBannerWidth) elBannerWidth.value = String(cfg.bannerWidth || 728);
+    if (elBannerHeight) elBannerHeight.value = String(cfg.bannerHeight || 90);
+    if (elNativeUrl) elNativeUrl.value = cfg.nativeScriptUrl || '';
+    if (elNativeId) elNativeId.value = cfg.nativeContainerId || '';
+    if (elSponsorTitle) elSponsorTitle.value = cfg.sponsorTitle || '';
+    if (elSponsorBody) elSponsorBody.value = cfg.sponsorBody || '';
+    if (elSponsorUrl) elSponsorUrl.value = cfg.sponsorUrl || '';
+    if (elSponsorCta) elSponsorCta.value = cfg.sponsorCta || 'Learn More';
+    if (elAdsTxt) elAdsTxt.value = cfg.adsTxt || '';
+    updateLiveStateLabel();
+  }
+
+  async function loadAdminAdsConfig() {
+    if (elStatus) {
+      elStatus.style.color = '#94a3b8';
+      elStatus.textContent = 'Loading monetization settings…';
+    }
+    try {
+      var token = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+      var res = await fetch('/api/owner/ads-config?t=' + Date.now(), {
+        headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+        cache: 'no-store'
+      });
+      var data = await res.json();
+      if (!data || !data.success) throw new Error((data && data.error) || 'Failed to load ad settings');
+      populateAdminAdsForm(data.config);
+      if (elStatus) elStatus.textContent = '';
+    } catch (err) {
+      if (elStatus) {
+        elStatus.style.color = '#f87171';
+        elStatus.textContent = err.message || 'Could not load ad settings.';
+      }
+    }
+  }
+
+  async function saveAdminAdsConfig() {
+    if (!elSaveBtn) return;
+    elSaveBtn.disabled = true;
+    if (elStatus) {
+      elStatus.style.color = '#93c5fd';
+      elStatus.textContent = 'Saving ad configuration…';
+    }
+    try {
+      var token = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+      var payload = {
+        enabled: !!(elEnabled && elEnabled.checked),
+        provider: activeProvider,
+        showOnHome: !!(elHome && elHome.checked),
+        showOnApps: !!(elApps && elApps.checked),
+        hideForStaff: !!(elHideStaff && elHideStaff.checked),
+        adsenseClient: elAdsenseClient ? elAdsenseClient.value.trim() : '',
+        adsenseHomeSlot: elAdsenseHomeSlot ? elAdsenseHomeSlot.value.trim() : '',
+        adsenseAppsSlot: elAdsenseAppsSlot ? elAdsenseAppsSlot.value.trim() : '',
+        adsenseAutoAds: !!(elAdsenseAuto && elAdsenseAuto.checked),
+        bannerKey: elBannerKey ? elBannerKey.value.trim() : '',
+        bannerScriptUrl: elBannerUrl ? elBannerUrl.value.trim() : '',
+        bannerWidth: elBannerWidth ? Number(elBannerWidth.value) || 728 : 728,
+        bannerHeight: elBannerHeight ? Number(elBannerHeight.value) || 90 : 90,
+        nativeScriptUrl: elNativeUrl ? elNativeUrl.value.trim() : '',
+        nativeContainerId: elNativeId ? elNativeId.value.trim() : '',
+        sponsorTitle: elSponsorTitle ? elSponsorTitle.value.trim() : '',
+        sponsorBody: elSponsorBody ? elSponsorBody.value.trim() : '',
+        sponsorUrl: elSponsorUrl ? elSponsorUrl.value.trim() : '',
+        sponsorCta: elSponsorCta ? elSponsorCta.value.trim() : 'Learn More',
+        adsTxt: elAdsTxt ? elAdsTxt.value : ''
+      };
+      var res = await fetch('/api/owner/ads-config', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token ? ('Bearer ' + token) : ''
+        },
+        body: JSON.stringify(payload)
+      });
+      var data = await res.json();
+      elSaveBtn.disabled = false;
+      if (!data || !data.success) throw new Error((data && data.error) || 'Failed to save ad configuration');
+      populateAdminAdsForm(data.config);
+      applyAdsConfig(data.config);
+      if (elStatus) {
+        elStatus.style.color = '#4ade80';
+        elStatus.textContent = data.config.enabled ? 'Saved and published live on site.' : 'Saved (ads currently disabled).';
+      }
+    } catch (err) {
+      elSaveBtn.disabled = false;
+      if (elStatus) {
+        elStatus.style.color = '#f87171';
+        elStatus.textContent = err.message || 'Error saving ad settings.';
+      }
+    }
+  }
+
+  if (elSaveBtn) elSaveBtn.addEventListener('click', saveAdminAdsConfig);
+  if (elReloadBtn) elReloadBtn.addEventListener('click', loadAdminAdsConfig);
+  window.TSWLoadAdminAdsConfig = loadAdminAdsConfig;
 })();
 </script>
 </body>

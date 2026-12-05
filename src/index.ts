@@ -76,7 +76,10 @@ import {
 	sendUserAlert,
 	getPendingUserAlerts,
 	dismissUserAlert,
-	getDatabaseTableRecords
+	getDatabaseTableRecords,
+	ensureSiteSettingsTable,
+	getAdsConfig,
+	saveAdsConfig
 } from "./db/users.ts";
 import { verifyAuth } from "./middleware/auth.ts";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
@@ -1974,6 +1977,98 @@ fastify.post("/api/users/me/alerts/:id/dismiss", async (req, reply) => {
   }
 });
 
+// Public Ads Configuration & ads.txt Verification Endpoint
+fastify.get("/api/ads/config", async (_req, reply) => {
+  reply.header("Cache-Control", "public, max-age=30");
+  try {
+    const cfg = await getAdsConfig();
+    if (!cfg.enabled) {
+      return { success: true, enabled: false };
+    }
+    return {
+      success: true,
+      enabled: true,
+      provider: cfg.provider,
+      adsenseClient: cfg.adsenseClient,
+      adsenseHomeSlot: cfg.adsenseHomeSlot,
+      adsenseAppsSlot: cfg.adsenseAppsSlot,
+      adsenseAutoAds: cfg.adsenseAutoAds,
+      bannerScriptUrl: cfg.bannerScriptUrl,
+      bannerKey: cfg.bannerKey,
+      bannerWidth: cfg.bannerWidth,
+      bannerHeight: cfg.bannerHeight,
+      nativeScriptUrl: cfg.nativeScriptUrl,
+      nativeContainerId: cfg.nativeContainerId,
+      sponsorTitle: cfg.sponsorTitle,
+      sponsorBody: cfg.sponsorBody,
+      sponsorUrl: cfg.sponsorUrl,
+      sponsorCta: cfg.sponsorCta,
+      showOnHome: cfg.showOnHome,
+      showOnApps: cfg.showOnApps,
+      hideForStaff: cfg.hideForStaff,
+    };
+  } catch (err) {
+    reply.code(200);
+    return { success: true, enabled: false };
+  }
+});
+
+fastify.get("/ads.txt", async (_req, reply) => {
+  reply.header("Cache-Control", "public, max-age=300");
+  try {
+    const cfg = await getAdsConfig();
+    let txt = (cfg.adsTxt || "").trim();
+    if (!txt && cfg.adsenseClient) {
+      const pubId = cfg.adsenseClient.replace(/^ca-/, "");
+      txt = `google.com, ${pubId}, DIRECT, f08c47fec0942fa0`;
+    }
+    if (!txt) {
+      reply.code(404);
+      return reply.type("text/plain; charset=utf-8").send("# No ads.txt entries configured yet.\n");
+    }
+    return reply.type("text/plain; charset=utf-8").send(txt + "\n");
+  } catch {
+    reply.code(404);
+    return reply.type("text/plain; charset=utf-8").send("# ads.txt unavailable\n");
+  }
+});
+
+// Owner Only: Read & Update Ad Monetization Configuration
+fastify.get("/api/owner/ads-config", async (req, reply) => {
+  reply.header("Cache-Control", "no-store");
+  try {
+    const uid = await getAuthUserId(req, reply);
+    const user = await getUserById(uid);
+    if (!isUserAdmin(user)) {
+      reply.code(403);
+      return { success: false, error: "Owner access required." };
+    }
+    const config = await getAdsConfig();
+    return { success: true, config };
+  } catch (err) {
+    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    return { success: false, error: err.message };
+  }
+});
+
+fastify.post("/api/owner/ads-config", async (req, reply) => {
+  reply.header("Cache-Control", "no-store");
+  try {
+    const uid = await getAuthUserId(req, reply);
+    const user = await getUserById(uid);
+    if (!isUserAdmin(user)) {
+      reply.code(403);
+      return { success: false, error: "Owner access required." };
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const config = await saveAdsConfig(body);
+    return { success: true, config };
+  } catch (err) {
+    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    return { success: false, error: err.message };
+  }
+});
+
 fastify.setNotFoundHandler((res, reply) => {
 	return reply.code(404).type("text/html").sendFile("404.html");
 });
@@ -1983,6 +2078,9 @@ fastify.server.on("listening", () => {
 	console.log(`Scramjet proxy listening on http://0.0.0.0:${address.port}`);
 	ensureUserSessionsTable().catch((err) => {
 		console.warn("Could not pre-create user_sessions table:", err?.message || err);
+	});
+	ensureSiteSettingsTable().catch((err) => {
+		console.warn("Could not pre-create site_settings table:", err?.message || err);
 	});
 });
 

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './index.ts';
-import { users, profiles, friends, messages, publicMessages, userSessions } from './schema.ts';
+import { users, profiles, friends, messages, publicMessages, userSessions, siteSettings } from './schema.ts';
 import { eq, and, desc, sql } from 'drizzle-orm';
 
 
@@ -2044,5 +2044,203 @@ export async function dismissUserAlert(userId: number, alertId: number) {
     WHERE id = ${alertId} AND target_user_id = ${userId};
   `);
   return { success: true };
+}
+
+export type AdsProvider = 'adsense' | 'adsterra' | 'custom_script' | 'sponsor';
+
+export interface AdsConfig {
+  enabled: boolean;
+  provider: AdsProvider;
+  adsenseClient: string;
+  adsenseHomeSlot: string;
+  adsenseAppsSlot: string;
+  adsenseAutoAds: boolean;
+  bannerScriptUrl: string;
+  bannerKey: string;
+  bannerWidth: number;
+  bannerHeight: number;
+  nativeScriptUrl: string;
+  nativeContainerId: string;
+  sponsorTitle: string;
+  sponsorBody: string;
+  sponsorUrl: string;
+  sponsorCta: string;
+  showOnHome: boolean;
+  showOnApps: boolean;
+  hideForStaff: boolean;
+  adsTxt: string;
+}
+
+const DEFAULT_ADS_CONFIG: AdsConfig = {
+  enabled: true,
+  provider: 'adsense',
+  adsenseClient: (process.env.ADSENSE_CLIENT_ID || 'ca-pub-2213947555561870').trim(),
+  adsenseHomeSlot: (process.env.ADSENSE_HOME_SLOT || '').trim(),
+  adsenseAppsSlot: (process.env.ADSENSE_APPS_SLOT || '').trim(),
+  adsenseAutoAds: true,
+  bannerScriptUrl: (process.env.ADSTERRA_BANNER_URL || '').trim(),
+  bannerKey: (process.env.ADSTERRA_BANNER_KEY || '').trim(),
+  bannerWidth: 728,
+  bannerHeight: 90,
+  nativeScriptUrl: '',
+  nativeContainerId: '',
+  sponsorTitle: '',
+  sponsorBody: '',
+  sponsorUrl: '',
+  sponsorCta: 'Learn More',
+  showOnHome: true,
+  showOnApps: true,
+  hideForStaff: false,
+  adsTxt: 'google.com, pub-2213947555561870, DIRECT, f08c47fec0942fa0',
+};
+
+function sanitizeHttpsUrl(raw: unknown, maxLen = 500): string {
+  const s = String(raw ?? '').trim().slice(0, maxLen);
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:') return '';
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeIdentifier(raw: unknown, pattern: RegExp, maxLen = 80): string {
+  const s = String(raw ?? '').trim().slice(0, maxLen);
+  return pattern.test(s) ? s : '';
+}
+
+export function sanitizeAdsConfig(input: Partial<AdsConfig> | Record<string, any>): AdsConfig {
+  const src = input && typeof input === 'object' ? input : {};
+  const allowedProviders: AdsProvider[] = ['adsense', 'adsterra', 'custom_script', 'sponsor'];
+  const provider: AdsProvider = allowedProviders.includes(src.provider as AdsProvider)
+    ? (src.provider as AdsProvider)
+    : 'adsense';
+
+  const rawClient = String(src.adsenseClient ?? '').trim();
+  const normalizedClient = rawClient && /^pub-\d{10,20}$/.test(rawClient) ? `ca-${rawClient}` : rawClient;
+  const adsenseClient = sanitizeIdentifier(normalizedClient, /^ca-pub-\d{10,20}$/, 32);
+  const adsenseHomeSlot = sanitizeIdentifier(src.adsenseHomeSlot, /^\d{6,18}$/, 24);
+  const adsenseAppsSlot = sanitizeIdentifier(src.adsenseAppsSlot, /^\d{6,18}$/, 24);
+
+  const bannerWidth = Math.min(970, Math.max(160, Number(src.bannerWidth) || 728));
+  const bannerHeight = Math.min(280, Math.max(50, Number(src.bannerHeight) || 90));
+
+  const adsTxtLines = String(src.adsTxt ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[^\x20-\x7E]/g, '').trim())
+    .filter(Boolean)
+    .slice(0, 64);
+
+  return {
+    enabled: Boolean(src.enabled),
+    provider,
+    adsenseClient,
+    adsenseHomeSlot,
+    adsenseAppsSlot,
+    adsenseAutoAds: Boolean(src.adsenseAutoAds),
+    bannerScriptUrl: sanitizeHttpsUrl(src.bannerScriptUrl),
+    bannerKey: sanitizeIdentifier(src.bannerKey, /^[a-zA-Z0-9_-]{8,80}$/, 80),
+    bannerWidth,
+    bannerHeight,
+    nativeScriptUrl: sanitizeHttpsUrl(src.nativeScriptUrl),
+    nativeContainerId: sanitizeIdentifier(src.nativeContainerId, /^[a-zA-Z0-9_-]{4,80}$/, 80),
+    sponsorTitle: String(src.sponsorTitle ?? '').trim().slice(0, 80),
+    sponsorBody: String(src.sponsorBody ?? '').trim().slice(0, 160),
+    sponsorUrl: sanitizeHttpsUrl(src.sponsorUrl),
+    sponsorCta: (String(src.sponsorCta ?? '').trim().slice(0, 28) || 'Visit Sponsor'),
+    showOnHome: src.showOnHome !== undefined ? Boolean(src.showOnHome) : true,
+    showOnApps: src.showOnApps !== undefined ? Boolean(src.showOnApps) : true,
+    hideForStaff: Boolean(src.hideForStaff),
+    adsTxt: adsTxtLines.join('\n'),
+  };
+}
+
+let siteSettingsReady = false;
+let siteSettingsPromise: Promise<void> | null = null;
+let adsConfigCache: { value: AdsConfig; expiresAt: number } | null = null;
+const ADS_CONFIG_CACHE_TTL_MS = 30 * 1000;
+
+export async function ensureSiteSettingsTable() {
+  if (siteSettingsReady) return;
+  if (!siteSettingsPromise) {
+    siteSettingsPromise = (async () => {
+      try {
+        const chk: any = await db.execute(sql`SELECT to_regclass('public.site_settings') AS tbl;`);
+        const rows = Array.isArray(chk) ? chk : (chk?.rows || []);
+        if (rows[0]?.tbl) {
+          siteSettingsReady = true;
+          return;
+        }
+      } catch {}
+      try {
+        await db.execute(sql`
+          CREATE TABLE IF NOT EXISTS site_settings (
+            key text PRIMARY KEY,
+            value text NOT NULL DEFAULT '{}',
+            updated_at timestamptz NOT NULL DEFAULT NOW()
+          );
+        `);
+        siteSettingsReady = true;
+      } catch {
+        siteSettingsReady = false;
+      }
+    })().finally(() => {
+      if (!siteSettingsReady) siteSettingsPromise = null;
+    });
+  }
+  await siteSettingsPromise;
+}
+
+export async function getAdsConfig(): Promise<AdsConfig> {
+  const now = Date.now();
+  if (adsConfigCache && adsConfigCache.expiresAt > now) {
+    return adsConfigCache.value;
+  }
+  await ensureSiteSettingsTable();
+  try {
+    const rows = await db
+      .select({ value: siteSettings.value })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, 'ads_config'))
+      .limit(1);
+    const rawVal = rows[0]?.value;
+    let parsed: Record<string, any> | null = null;
+    if (typeof rawVal === 'string') {
+      parsed = JSON.parse(rawVal);
+    } else if (rawVal && typeof rawVal === 'object') {
+      parsed = rawVal as Record<string, any>;
+    }
+    const merged = parsed
+      ? sanitizeAdsConfig({ ...DEFAULT_ADS_CONFIG, ...parsed })
+      : sanitizeAdsConfig(DEFAULT_ADS_CONFIG);
+    adsConfigCache = { value: merged, expiresAt: now + ADS_CONFIG_CACHE_TTL_MS };
+    return merged;
+  } catch {
+    return sanitizeAdsConfig(DEFAULT_ADS_CONFIG);
+  }
+}
+
+export async function saveAdsConfig(input: Partial<AdsConfig> | Record<string, any>): Promise<AdsConfig> {
+  await ensureSiteSettingsTable();
+  const clean = sanitizeAdsConfig(input);
+  const serialized = JSON.stringify(clean);
+  await db
+    .insert(siteSettings)
+    .values({
+      key: 'ads_config',
+      value: serialized,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: siteSettings.key,
+      set: {
+        value: serialized,
+        updatedAt: new Date(),
+      },
+    });
+  adsConfigCache = { value: clean, expiresAt: Date.now() + ADS_CONFIG_CACHE_TTL_MS };
+  return clean;
 }
 

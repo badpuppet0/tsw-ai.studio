@@ -1,4 +1,4 @@
-importScripts("/scram/scramjet.all.js");
+importScripts("/server-response/runtime.js");
 
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();

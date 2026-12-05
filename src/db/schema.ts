@@ -128,6 +128,13 @@ export const userSessions = pgTable('user_sessions', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
 });
 
+// Define the 'site_settings' table for global owner-managed configuration (e.g. ads_config)
+export const siteSettings = pgTable('site_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').default('{}').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   profiles: many(profiles),
