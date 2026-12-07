@@ -66,8 +66,6 @@
 		var registration = await registerSW();
 		await navigator.serviceWorker.ready;
 
-		// Force a version check so an existing v1 worker is replaced by the v2 worker.
-		await registration.update();
 		if (registration.installing) {
 			await waitForState(registration.installing);
 		}
