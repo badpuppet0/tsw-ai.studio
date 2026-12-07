@@ -722,7 +722,7 @@ async function callOpenAICompatibleChat(endpoint, apiKey, modelName, systemInstr
 }
 
 fastify.get("/api/ai/models", async (_req, reply) => {
-  reply.header("Cache-Control", "no-store");
+  reply.header("Cache-Control", "public, max-age=60");
   return {
     success: true,
     providers: getPublicAiCatalog(),
@@ -959,11 +959,17 @@ fastify.get("/api/users/search", async (req, reply) => {
 	}
 });
 
-// Autocomplete list of all registered users for @ mentions
+// Autocomplete list of all registered users for @ mentions (short in-memory cache)
+let mentionsCache: { users: any[]; expiresAt: number } | null = null;
 fastify.get("/api/users/mentions", async (req, reply) => {
-	reply.header("Cache-Control", "no-store");
+	reply.header("Cache-Control", "private, max-age=30");
 	try {
+		const now = Date.now();
+		if (mentionsCache && mentionsCache.expiresAt > now) {
+			return { success: true, users: mentionsCache.users };
+		}
 		const users = await getAllMentionsList();
+		mentionsCache = { users, expiresAt: now + 45000 };
 		return { success: true, users };
 	} catch (err) {
 		req.log.error(err);
@@ -1334,14 +1340,60 @@ fastify.post("/api/chat/reactions/:type/:id", async (req, reply) => {
   }
 });
 
+const presenceWriteThrottle = new Map<number, number>();
+async function touchChatPresenceThrottled(userId: number) {
+  const now = Date.now();
+  const last = presenceWriteThrottle.get(userId) || 0;
+  if (now - last < 30000) return;
+  if (presenceWriteThrottle.size > 2000) presenceWriteThrottle.clear();
+  presenceWriteThrottle.set(userId, now);
+  await updateChatPresence(userId);
+}
+
 fastify.post("/api/chat/presence", async (req, reply) => {
   try {
     const userId = await getAuthUserId(req, reply);
-    await updateChatPresence(userId);
+    await touchChatPresenceThrottled(userId);
     return { success: true };
   } catch (err) {
     reply.code(401);
     return { success: false, error: "Sign in to update presence" };
+  }
+});
+
+// Combined background pulse (presence + unread DM notifications + pending owner alerts) in 1 request
+fastify.post("/api/chat/pulse", async (req, reply) => {
+  reply.header("Cache-Control", "no-store");
+  try {
+    const token = extractBearerToken(req);
+    if (!token) {
+      return { success: true, authenticated: false, totalUnread: 0, bySender: {}, alerts: [] };
+    }
+    const session = await validateSessionToken(token);
+    if (!session || !session.userId) {
+      return { success: true, authenticated: false, totalUnread: 0, bySender: {}, alerts: [] };
+    }
+    const moderation = await getUserModerationState(session.userId);
+    if (moderation.banned) {
+      reply.code(403);
+      return { success: false, error: "This account has been banned from TSW." };
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updatePresence = body.updatePresence !== false;
+    const [, notifs, alerts] = await Promise.all([
+      updatePresence ? touchChatPresenceThrottled(session.userId).catch(() => {}) : Promise.resolve(),
+      getUnreadNotifications(session.userId).catch(() => ({ totalUnread: 0, bySender: {} })),
+      getPendingUserAlerts(session.userId).catch(() => []),
+    ]);
+    return {
+      success: true,
+      authenticated: true,
+      totalUnread: notifs.totalUnread || 0,
+      bySender: notifs.bySender || {},
+      alerts: Array.isArray(alerts) ? alerts : [],
+    };
+  } catch (err) {
+    return { success: false, authenticated: false, totalUnread: 0, bySender: {}, alerts: [] };
   }
 });
 
@@ -1945,11 +1997,20 @@ fastify.post("/api/users/me/alerts/:id/dismiss", async (req, reply) => {
   }
 });
 
-// Public Ads Configuration & ads.txt Verification Endpoint
+// Public Ads Configuration & ads.txt Verification Endpoint (short 30s server cache)
+let adsConfigCache: { expiresAt: number; value: any } | null = null;
+async function getCachedAdsConfig() {
+  const now = Date.now();
+  if (adsConfigCache && adsConfigCache.expiresAt > now) return adsConfigCache.value;
+  const cfg = await getAdsConfig();
+  adsConfigCache = { expiresAt: now + 30000, value: cfg };
+  return cfg;
+}
+
 fastify.get("/api/ads/config", async (_req, reply) => {
   reply.header("Cache-Control", "public, max-age=30");
   try {
-    const cfg = await getAdsConfig();
+    const cfg = await getCachedAdsConfig();
     if (!cfg.enabled) {
       return { success: true, enabled: false };
     }
@@ -1984,7 +2045,7 @@ fastify.get("/api/ads/config", async (_req, reply) => {
 fastify.get("/ads.txt", async (_req, reply) => {
   reply.header("Cache-Control", "public, max-age=300");
   try {
-    const cfg = await getAdsConfig();
+    const cfg = await getCachedAdsConfig();
     let txt = (cfg.adsTxt || "").trim();
     if (!txt && cfg.adsenseClient) {
       const pubId = cfg.adsenseClient.replace(/^ca-/, "");
@@ -2012,6 +2073,7 @@ fastify.get("/api/owner/ads-config", async (req, reply) => {
       return { success: false, error: "Owner access required." };
     }
     const config = await getAdsConfig();
+    adsConfigCache = { expiresAt: Date.now() + 30000, value: config };
     return { success: true, config };
   } catch (err) {
     reply.code(err.message.includes("Authentication") ? 401 : 400);
@@ -2030,6 +2092,7 @@ fastify.post("/api/owner/ads-config", async (req, reply) => {
     }
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const config = await saveAdsConfig(body);
+    adsConfigCache = { expiresAt: Date.now() + 30000, value: config };
     return { success: true, config };
   } catch (err) {
     reply.code(err.message.includes("Authentication") ? 401 : 400);

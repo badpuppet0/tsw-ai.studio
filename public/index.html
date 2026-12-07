@@ -4180,8 +4180,10 @@ button { transition: background-color .15s ease, border-color .15s ease, color .
 #game-tab .game-workspace-head h2 { margin:0; font-size:1.05rem; font-weight:650; letter-spacing:-.01em; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #game-tab .game-head-sub { font-size:.78rem; color:var(--steel); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #game-tab .game-head-actions { display:flex; align-items:center; gap:.4rem; flex:none; }
-#game-tab .game-tool-btn { height:2.1rem; padding:0 .72rem; display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--edge); border-radius:8px; background:transparent; color:var(--ink); font-size:.78rem; font-weight:550; cursor:pointer; transition:background .15s,border-color .15s,color .15s; white-space:nowrap; }
+#game-tab .game-tool-btn { height:2.1rem; padding:0 .72rem; display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--edge); border-radius:8px; background:transparent; color:var(--ink); font-size:.78rem; font-weight:550; cursor:pointer; transition:background .15s,border-color .15s,color .15s,transform .15s; white-space:nowrap; }
 #game-tab .game-tool-btn:hover { background:rgba(148,163,184,.1); border-color:var(--blue-dim); color:var(--blue-hi); }
+#game-tab .game-tool-btn.is-fav-active { border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.14); color:#fbbf24; }
+#game-tab .game-tool-btn.is-fav-active svg { fill:#fbbf24; stroke:#fbbf24; }
 #game-tab .game-tool-btn svg { width:14px; height:14px; flex:none; }
 #game-tab .game-tool-btn[hidden] { display:none; }
 #game-tab #game-exit { width:2.1rem; height:2.1rem; display:grid; place-items:center; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--steel); font-size:1.45rem; line-height:1; cursor:pointer; transition:background .15s,color .15s; }
@@ -4211,17 +4213,28 @@ button { transition: background-color .15s ease, border-color .15s ease, color .
 .gnm-tab { height:1.95rem; padding:0 .78rem; border:0; border-radius:7px; background:transparent; color:var(--steel); font-size:.79rem; font-weight:580; cursor:pointer; transition:background .15s,color .15s; white-space:nowrap; }
 .gnm-tab:hover { color:var(--ink); background:rgba(148,163,184,.08); }
 .gnm-tab.active { background:rgba(59,130,246,.16); color:var(--blue-hi); }
+.gnm-meta-actions { display:flex; align-items:center; gap:.65rem; }
 .gnm-result-meta { font-size:.78rem; color:var(--steel); font-variant-numeric:tabular-nums; }
+.gnm-clear-recent-btn { height:1.85rem; padding:0 .7rem; border:1px solid var(--edge); border-radius:7px; background:transparent; color:var(--steel); font-size:.74rem; font-weight:550; cursor:pointer; transition:border-color .15s,color .15s,background .15s; white-space:nowrap; }
+.gnm-clear-recent-btn:hover { border-color:#ef4444; color:#fca5a5; background:rgba(239,68,68,.1); }
+.gnm-clear-recent-btn[hidden] { display:none; }
 
 .gnm-grid { max-width:1380px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:.9rem; }
-.gnm-card { appearance:none; display:flex; flex-direction:column; text-align:left; padding:0; border:1px solid var(--edge); border-radius:12px; background:var(--panel); color:var(--ink); overflow:hidden; cursor:pointer; transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease; }
+.gnm-card { position:relative; display:flex; flex-direction:column; text-align:left; padding:0; border:1px solid var(--edge); border-radius:12px; background:var(--panel); color:var(--ink); overflow:hidden; cursor:pointer; transition:transform .16s cubic-bezier(0.16,1,0.3,1),border-color .16s ease,box-shadow .16s ease; }
 .gnm-card:hover { transform:translateY(-2px); border-color:var(--blue-dim); box-shadow:0 10px 24px rgba(0,0,0,.24); }
 .gnm-card:focus-visible { outline:2px solid var(--blue-hi); outline-offset:2px; }
 .gnm-thumb { position:relative; width:100%; aspect-ratio:16/10; background:#0d1320; overflow:hidden; flex:none; border-bottom:1px solid var(--edge); }
 .gnm-thumb img { position:relative; z-index:1; width:100%; height:100%; object-fit:cover; display:block; transition:transform .25s ease; }
 .gnm-card:hover .gnm-thumb img { transform:scale(1.03); }
 .gnm-thumb-fallback { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:.75rem; font-size:1.35rem; font-weight:700; letter-spacing:.04em; color:rgba(226,232,240,.86); background:linear-gradient(135deg,#121a2d 0%,#0b101d 100%); user-select:none; }
-.gnm-card-body { padding:.68rem .78rem .75rem; display:flex; flex-direction:column; gap:.2rem; min-width:0; }
+.gnm-fav-btn { position:absolute; top:7px; right:7px; z-index:3; width:30px; height:30px; border-radius:8px; border:1px solid rgba(255,255,255,.16); background:rgba(8,12,20,.72); backdrop-filter:blur(6px); color:#cbd5e1; display:grid; place-items:center; cursor:pointer; opacity:0; transform:scale(.94); transition:opacity .16s ease,transform .16s cubic-bezier(0.16,1,0.3,1),background .15s ease,border-color .15s ease,color .15s ease; }
+.gnm-card:hover .gnm-fav-btn, .gnm-card:focus-within .gnm-fav-btn, .gnm-fav-btn.is-fav { opacity:1; transform:scale(1); }
+.gnm-fav-btn:hover { background:rgba(15,23,42,.92); border-color:rgba(251,191,36,.65); color:#fbbf24; }
+.gnm-fav-btn.is-fav { background:rgba(24,20,10,.86); border-color:rgba(251,191,36,.6); color:#fbbf24; }
+.gnm-fav-btn svg { width:15px; height:15px; }
+.gnm-fav-btn.is-fav svg { fill:#fbbf24; stroke:#fbbf24; }
+@media (hover:none) { .gnm-fav-btn { opacity:1; transform:scale(1); } }
+.gnm-card-body { padding:.68rem .78rem .75rem; display:flex; flex-direction:column; gap:.22rem; min-width:0; }
 .gnm-card-title { font-size:.86rem; font-weight:620; line-height:1.28; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .gnm-card-author { font-size:.73rem; color:var(--steel); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
@@ -4234,7 +4247,7 @@ button { transition: background-color .15s ease, border-color .15s ease, color .
 .gnm-load-more-btn { height:2.4rem; padding:0 1.25rem; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--ink); font-size:.83rem; font-weight:580; cursor:pointer; transition:border-color .15s,color .15s,background .15s; }
 .gnm-load-more-btn:hover { border-color:var(--blue-dim); color:var(--blue-hi); background:rgba(59,130,246,.08); }
 
-/* Player Stage */
+/* Player Stage & Fullscreen HUD */
 #gnmath-player-stage { position:relative; flex:1; min-height:0; width:100%; height:100%; background:#000; display:flex; flex-direction:column; }
 #gnmath-player-stage[hidden] { display:none; }
 #gnmath-player-stage .game-embed-wrap { position:relative; flex:1; width:100%; height:100%; min-height:0; aspect-ratio:auto; overflow:hidden; background:#000; }
@@ -4244,11 +4257,27 @@ button { transition: background-color .15s ease, border-color .15s ease, color .
 .gnm-spinner { width:26px; height:26px; border:2.5px solid rgba(148,163,184,.25); border-top-color:#60a5fa; border-radius:50%; animation:gnmSpin .75s linear infinite; }
 @keyframes gnmSpin { to { transform:rotate(360deg); } }
 
+.gnm-fs-hover-zone { display:none; position:absolute; top:0; left:0; right:0; height:24px; z-index:9; }
+#gnmath-player-stage:fullscreen .gnm-fs-hover-zone, #gnmath-player-stage:-webkit-full-screen .gnm-fs-hover-zone { display:block; }
+.gnm-fs-hud { display:none; position:absolute; top:12px; left:50%; z-index:10; align-items:center; gap:.35rem; padding:.38rem .5rem; border:1px solid rgba(255,255,255,.16); border-radius:11px; background:rgba(10,15,24,.84); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 12px 32px rgba(0,0,0,.45); color:#f1f5f9; opacity:0; pointer-events:none; transform:translate(-50%,-10px); transition:opacity .2s cubic-bezier(0.16,1,0.3,1),transform .2s cubic-bezier(0.16,1,0.3,1); }
+#gnmath-player-stage:fullscreen .gnm-fs-hud, #gnmath-player-stage:-webkit-full-screen .gnm-fs-hud { display:flex; }
+#gnmath-player-stage.fs-hud-visible .gnm-fs-hud { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
+.gnm-fs-title { max-width:190px; padding:0 .5rem 0 .35rem; font-size:.78rem; font-weight:600; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-right:1px solid rgba(255,255,255,.12); margin-right:.15rem; }
+.gnm-fs-btn { height:2rem; padding:0 .62rem; display:inline-flex; align-items:center; gap:.35rem; border:1px solid transparent; border-radius:7px; background:transparent; color:#cbd5e1; font-size:.76rem; font-weight:560; cursor:pointer; transition:background .14s,color .14s,border-color .14s; white-space:nowrap; }
+.gnm-fs-btn:hover { background:rgba(255,255,255,.1); color:#fff; }
+.gnm-fs-btn.is-fav-active { color:#fbbf24; }
+.gnm-fs-btn.is-fav-active svg { fill:#fbbf24; stroke:#fbbf24; }
+.gnm-fs-btn svg { width:14px; height:14px; flex:none; }
+
 html[data-theme="light"] #game-tab .gnm-card:hover { box-shadow:0 10px 24px rgba(15,23,42,.08); }
 html[data-theme="light"] #game-tab .gnm-thumb { background:#e2e8f0; }
 html[data-theme="light"] #game-tab .gnm-thumb-fallback { background:linear-gradient(135deg,#e2e8f0 0%,#cbd5e1 100%); color:#334155; }
 html[data-theme="light"] #game-tab .gnm-tab.active { background:rgba(37,99,235,.1); color:#1d4ed8; }
 html[data-theme="light"] #game-tab .game-tool-btn:hover { background:rgba(15,23,42,.05); color:#1d4ed8; }
+html[data-theme="light"] #game-tab .gnm-fav-btn { background:rgba(255,255,255,.88); border-color:rgba(15,23,42,.14); color:#475569; }
+html[data-theme="light"] #game-tab .gnm-fav-btn.is-fav { background:#fef3c7; border-color:#f59e0b; color:#d97706; }
+html[data-theme="light"] #game-tab .gnm-clear-recent-btn:hover { border-color:#dc2626; color:#dc2626; background:rgba(220,38,38,.08); }
+html.reduced-motion #game-tab .gnm-card, html.reduced-motion #game-tab .gnm-fav-btn, html.reduced-motion .gnm-fs-hud { transition:none; }
 
 @media(max-width:640px) {
   #game-tab { left:0; width:100%; padding:0; }
@@ -4934,20 +4963,111 @@ html[data-theme="light"] #chat-modal .public-locked-bar {
 
 
 <style id="tsw-settings-navigation">
-#settings .settings-layout{display:grid;grid-template-columns:190px minmax(0,860px);justify-content:center;align-items:stretch;gap:2rem;height:calc(100% - 4.5rem);min-height:0;overflow:hidden}
-#settings .settings-nav{position:relative;align-self:stretch;display:flex;flex-direction:column;gap:.3rem;padding:1.25rem 0 1.25rem 1.25rem;height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
-#settings .settings-nav button{width:100%;min-height:2.55rem;padding:.55rem .8rem;text-align:left;border:1px solid transparent;border-left:3px solid transparent;border-radius:6px;background:transparent;color:var(--steel);font-size:.86rem;font-weight:550;cursor:pointer;box-shadow:none;flex:none}
-#settings .settings-nav button:hover{background:rgba(255,255,255,.045);color:var(--ink);box-shadow:none}
-#settings .settings-nav button.active{color:#f0d6d3;background:rgba(182,75,80,.12);border-left-color:#c66a68}
-#settings .settings-content{width:100%;height:100%;min-height:0;min-width:0;margin:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-behavior:smooth;scroll-padding-top:1.5rem}
-#settings .settings-group{scroll-margin-top:1.4rem;margin-top:2.5rem;padding:0 0 .8rem;border-bottom:1px solid #34463a;font-size:1.04rem;letter-spacing:0;text-transform:none;color:#e8eee8}
-#settings .settings-group:first-child{margin-top:0}
-@media(max-width:760px){
- #settings .settings-layout{display:flex;flex-direction:column;gap:0;height:calc(100% - 3.8rem);overflow:hidden}
- #settings .settings-nav{position:relative;top:auto;z-index:3;flex-direction:row;flex:none;width:100%;height:auto;min-height:0;padding:.55rem .75rem;gap:.35rem;background:#101a16;border-bottom:1px solid #293b32;overflow-x:auto;overflow-y:hidden}
- #settings .settings-nav button{width:auto;min-width:max-content;min-height:2.25rem;padding:.45rem .7rem;border:1px solid #35483c;border-radius:6px;text-align:center}
- #settings .settings-nav button.active{border-color:#a14b50;background:rgba(182,75,80,.16)}
- #settings .settings-content{flex:1 1 auto;height:auto;min-height:0;padding:1.1rem 1rem 2rem;overflow-y:auto}
+/* Dynamic, structured Settings workspace */
+#settings .settings-fullscreen-panel{font-family:'Plus Jakarta Sans','DM Sans',system-ui,-apple-system,sans-serif}
+#settings .phead{background:var(--panel);border-bottom:1px solid var(--edge);backdrop-filter:blur(14px)}
+#settings .phead h2{font-size:1.15rem;font-weight:650;letter-spacing:-.015em}
+#settings .settings-layout{display:grid;grid-template-columns:236px minmax(0,880px);justify-content:center;align-items:stretch;gap:2.25rem;height:calc(100% - 4.5rem);min-height:0;overflow:hidden;padding:0 clamp(1rem,3vw,2.25rem)}
+#settings .settings-nav{position:relative;align-self:stretch;display:flex;flex-direction:column;gap:.28rem;padding:1.35rem .5rem 1.35rem 0;height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border-right:1px solid var(--edge)}
+#settings .settings-search-wrap{position:relative;margin-bottom:.75rem;flex:none}
+#settings .settings-search-wrap svg{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--steel);pointer-events:none}
+#settings #settings-search{width:100%;height:2.35rem;padding:0 2rem 0 2.15rem;border:1px solid var(--edge);border-radius:9px;background:var(--panel);color:var(--ink);font-size:.82rem;outline:none;transition:border-color .16s,box-shadow .16s}
+#settings #settings-search:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
+#settings #settings-search::placeholder{color:var(--steel)}
+#settings .settings-search-clear{position:absolute;right:.4rem;top:50%;transform:translateY(-50%);width:1.5rem;height:1.5rem;border:0;border-radius:6px;background:transparent;color:var(--steel);font-size:1rem;line-height:1;cursor:pointer;display:grid;place-items:center}
+#settings .settings-search-clear:hover{color:var(--ink);background:rgba(148,163,184,.12)}
+#settings .settings-search-clear[hidden]{display:none}
+#settings .settings-nav button[data-settings-target]{width:100%;min-height:2.45rem;padding:.52rem .82rem;display:flex;align-items:center;gap:.6rem;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--steel);font-size:.85rem;font-weight:550;cursor:pointer;box-shadow:none;flex:none;white-space:nowrap;transition:background .18s cubic-bezier(0.16,1,0.3,1),color .18s ease,border-color .18s ease,transform .18s cubic-bezier(0.16,1,0.3,1)}
+#settings .settings-nav button[data-settings-target] svg{width:15px;height:15px;flex:none;opacity:.72;transition:opacity .18s ease,transform .18s ease}
+#settings .settings-nav button[data-settings-target]:hover{background:rgba(148,163,184,.08);color:var(--ink);box-shadow:none}
+#settings .settings-nav button[data-settings-target]:hover svg{opacity:1}
+#settings .settings-nav button[data-settings-target].active{color:var(--ink);background:color-mix(in srgb,var(--blue) 15%,transparent);border-color:color-mix(in srgb,var(--blue) 38%,transparent)}
+#settings .settings-nav button[data-settings-target].active svg{color:var(--blue-hi);opacity:1}
+#settings .settings-content{width:100%;height:100%;min-height:0;min-width:0;margin:0;padding:1.35rem .5rem 3.5rem 0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-behavior:smooth;scroll-padding-top:1.5rem}
+#settings .settings-section{padding:0 0 1.8rem;margin:0 0 1.8rem;border-bottom:1px solid var(--edge);animation:tswSettingSectionIn .22s cubic-bezier(0.16,1,0.3,1) both}
+#settings .settings-section:last-of-type{border-bottom:0;margin-bottom:0}
+#settings .settings-section[hidden]{display:none}
+@keyframes tswSettingSectionIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+#settings .settings-section-head{margin-bottom:1rem}
+#settings .settings-group{scroll-margin-top:1.4rem;margin:0 0 .22rem!important;padding:0!important;border:0!important;font-size:1.08rem;font-weight:650;letter-spacing:-.015em;text-transform:none;color:var(--ink)}
+#settings .settings-section-desc{font-size:.82rem;color:var(--steel);line-height:1.45;margin:0}
+#settings .setting-list{display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:12px;background:var(--panel);overflow:hidden}
+#settings .setting-row{display:flex;align-items:center;justify-content:space-between;gap:1.25rem;padding:.92rem 1.05rem;border-bottom:1px solid var(--edge);transition:background .16s ease}
+#settings .setting-row:last-child{border-bottom:0}
+#settings .setting-row[hidden]{display:none}
+#settings .setting-row:hover{background:rgba(148,163,184,.04)}
+#settings .setting-row.setting-row-stack{flex-direction:column;align-items:stretch;gap:.75rem}
+#settings .setting-info{flex:1;min-width:0}
+#settings .setting-label{display:block;font-size:.9rem;font-weight:580;color:var(--ink);margin:0 0 .14rem;cursor:pointer}
+#settings .setting-hint{font-size:.78rem;color:var(--steel);line-height:1.45;margin:0}
+#settings .setting-control{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:.55rem;min-width:0;max-width:100%}
+#settings .setting-control select,#settings .setting-control input[type="text"]{min-width:210px;max-width:290px;min-height:2.4rem;padding:.42rem .72rem;border-radius:9px;background:var(--void);border:1px solid var(--edge);color:var(--ink);font-size:.85rem}
+#settings .setting-row-stack .setting-control{justify-content:flex-start;flex-wrap:wrap}
+#settings .setting-row-stack .setting-control input[type="text"],#settings .setting-row-stack .setting-control select{max-width:none;flex:1;min-width:200px}
+
+/* Tactile Toggle Switch */
+#settings .tsw-switch{position:relative;appearance:none;-webkit-appearance:none;width:44px;height:24px;flex:none;border-radius:999px;background:rgba(148,163,184,.24);border:1px solid var(--edge);cursor:pointer;outline:none;transition:background .18s cubic-bezier(0.16,1,0.3,1),border-color .18s ease}
+#settings .tsw-switch::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .18s cubic-bezier(0.16,1,0.3,1)}
+#settings .tsw-switch:checked{background:var(--blue);border-color:var(--blue)}
+#settings .tsw-switch:checked::after{transform:translateX(20px);background:#fff}
+
+/* Segmented Controls & Accent Swatches */
+#settings .settings-segmented{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--edge);border-radius:10px;background:var(--void)}
+#settings .settings-seg-btn{height:2rem;padding:0 .82rem;border:0;border-radius:7px;background:transparent;color:var(--steel);font-size:.8rem;font-weight:560;cursor:pointer;white-space:nowrap;transition:background .16s ease,color .16s ease}
+#settings .settings-seg-btn:hover{color:var(--ink)}
+#settings .settings-seg-btn.active{background:color-mix(in srgb,var(--blue) 22%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 45%,transparent)}
+
+#settings .settings-swatches{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+#settings .settings-swatch-btn{position:relative;width:28px;height:28px;border-radius:999px;border:2px solid transparent;padding:0;cursor:pointer;background:var(--swatch-color,#5aa2ff);transition:transform .16s cubic-bezier(0.16,1,0.3,1),border-color .16s ease,box-shadow .16s ease}
+#settings .settings-swatch-btn:hover{transform:scale(1.1)}
+#settings .settings-swatch-btn.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--swatch-color,#5aa2ff)}
+
+/* Color Picker & Range Readout */
+#settings .settings-color-wrap{display:inline-flex;align-items:center;gap:.55rem;padding:.25rem .65rem .25rem .35rem;border:1px solid var(--edge);border-radius:9px;background:var(--void)}
+#settings #set-solid{width:28px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer}
+#settings .settings-mono-val{font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--steel);font-variant-numeric:tabular-nums;min-width:3.2ch;text-align:right}
+#settings .settings-range-wrap{display:flex;align-items:center;gap:.75rem;min-width:210px}
+#settings .settings-range-wrap input[type="range"]{flex:1;accent-color:var(--blue);cursor:pointer}
+
+/* Action Buttons & Cloaker Panel */
+#settings .settings-primary-btn{height:2.4rem;padding:0 1.05rem;display:inline-flex;align-items:center;gap:.45rem;border:0;border-radius:9px;background:var(--blue);color:#fff;font-size:.84rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:filter .16s ease,transform .15s ease}
+#settings .settings-primary-btn:hover{filter:brightness(1.08)}
+#settings .settings-primary-btn:active{transform:translateY(1px)}
+#settings .settings-primary-btn svg{width:15px;height:15px}
+#settings .settings-btn{height:2.25rem;padding:0 .9rem;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border:1px solid var(--edge);border-radius:9px;background:var(--void);color:var(--ink);font-size:.82rem;font-weight:550;cursor:pointer;white-space:nowrap;transition:border-color .16s ease,background .16s ease,color .16s ease}
+#settings .settings-btn:hover{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent)}
+#settings .settings-btn.danger:hover{border-color:#ef4444;color:#fca5a5;background:rgba(239,68,68,.1)}
+#settings .settings-inline-status{font-size:.78rem;color:var(--steel);margin-top:.2rem;min-height:1.1em}
+#settings .settings-inline-status.is-ok{color:#4ade80}
+#settings .settings-inline-status.is-warn{color:#fbbf24}
+#settings .settings-search-empty{padding:2rem 1.25rem;border:1px dashed var(--edge);border-radius:12px;text-align:center;color:var(--steel);font-size:.88rem}
+#settings .settings-search-empty[hidden]{display:none}
+#settings .settings-footer-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:.25rem}
+
+html[data-theme="light"] #settings .setting-list{background:#ffffff;border-color:#d4e0d7}
+html[data-theme="light"] #settings .setting-row{border-color:#e5ede7}
+html[data-theme="light"] #settings .setting-row:hover{background:#f7faf8}
+html[data-theme="light"] #settings .settings-segmented,html[data-theme="light"] #settings .settings-color-wrap,html[data-theme="light"] #settings .settings-btn,html[data-theme="light"] #settings .setting-control select,html[data-theme="light"] #settings .setting-control input[type="text"]{background:#f4f8f5;border-color:#cbd9ce;color:#102218}
+html[data-theme="light"] #settings .tsw-switch{background:#d4dfd7;border-color:#bfd0c4}
+html[data-theme="light"] #settings #settings-search{background:#f4f8f5;border-color:#cbd9ce;color:#102218}
+html[data-theme="light"] #settings .settings-nav{border-right-color:#d4e0d7}
+html[data-theme="light"] #settings .settings-inline-status.is-ok{color:#15803d}
+html[data-theme="light"] #settings .settings-inline-status.is-warn{color:#b45309}
+html[data-theme="light"] #settings .settings-btn.danger:hover{border-color:#dc2626;color:#dc2626;background:rgba(220,38,38,.08)}
+html.glass-panels #settings .setting-list{background:rgba(14,22,30,.58);backdrop-filter:blur(16px)}
+html.glass-panels[data-theme="light"] #settings .setting-list{background:rgba(255,255,255,.78);backdrop-filter:blur(16px)}
+html.reduced-motion #settings .settings-section{animation:none}
+html.reduced-motion #settings *{transition:none!important}
+
+@media(max-width:740px){
+ #settings .settings-layout{display:flex;flex-direction:column;gap:0;height:calc(100% - 3.8rem);overflow:hidden;padding:0}
+ #settings .settings-nav{position:relative;top:auto;z-index:3;flex-direction:row;flex-wrap:wrap;flex:none;width:100%;height:auto;min-height:0;padding:.65rem .85rem;gap:.35rem;background:var(--panel);border-right:0;border-bottom:1px solid var(--edge);overflow-x:auto;overflow-y:hidden}
+ #settings .settings-search-wrap{width:100%;margin-bottom:.25rem}
+ #settings .settings-nav button[data-settings-target]{width:auto;min-width:max-content;min-height:2.15rem;padding:.4rem .72rem;border:1px solid var(--edge);border-radius:8px;text-align:center}
+ #settings .settings-content{flex:1 1 auto;height:auto;min-height:0;padding:1.1rem .9rem 2.5rem;overflow-y:auto}
+ #settings .setting-row{flex-direction:column;align-items:stretch;gap:.7rem}
+ #settings .setting-control{justify-content:flex-start;width:100%}
+ #settings .setting-control select,#settings .setting-control input[type="text"]{max-width:none;width:100%}
 }
 </style>
 
@@ -5024,14 +5144,13 @@ html.reduced-motion .cl-bulb,html.reduced-motion .cl-shift,html.reduced-motion .
 @keyframes tswPageSpin{to{transform:rotate(360deg)}}
 @keyframes tswPageProgress{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
 /* Make Settings navigation and controls feel consistent and easier to follow. */
-#settings .settings-nav button{transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease}
-#settings .settings-nav button:active{transform:translateX(2px)}
-#settings .settings-nav button:focus-visible{outline:2px solid rgba(212,119,120,.7);outline-offset:2px}
+#settings .settings-nav button:active{transform:scale(.99)}
+#settings .settings-nav button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 #settings .settings-content{scroll-behavior:smooth;scrollbar-gutter:stable}
 #settings .settings-group{display:flex;align-items:center;gap:.55rem;line-height:1.35}
 #settings .settings-content .f input:not([type=checkbox]):not([type=radio]),#settings .settings-content .f select,#settings .settings-content .f textarea{transition:border-color .18s ease,background .18s ease,box-shadow .18s ease}
-#settings .settings-content input:focus-visible,#settings .settings-content select:focus-visible,#settings .settings-content textarea:focus-visible,#settings .settings-content button:focus-visible{outline:2px solid rgba(212,119,120,.65);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.page-loading-spinner,.page-loading-track:after{animation:none!important}.page-loading-overlay,#settings .settings-nav button{transition:none!important}}
+#settings .settings-content input:focus-visible,#settings .settings-content select:focus-visible,#settings .settings-content textarea:focus-visible,#settings .settings-content button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.page-loading-spinner,.page-loading-track:after{animation:none!important}.page-loading-overlay,#settings .settings-nav button,#settings .settings-section,#settings .tsw-switch::after{transition:none!important;animation:none!important}}
 
 /* Keep the interface clean and flat while keeping the winter scene visible behind the home page. */
 html,body{background:#060b09!important}
@@ -6087,94 +6206,384 @@ html[data-theme="light"] .bar .addr {
 <div class="overlay" id="settings" hidden>
   <div class="panel settings-fullscreen-panel" role="dialog" aria-modal="true" aria-labelledby="set-h">
     <div class="phead"><h2 id="set-h">Settings</h2><button id="settings-tab-close" type="button" aria-label="Close tab">&times;</button></div>
-    <div class="settings-layout"><nav class="settings-nav" aria-label="Settings sections"><button type="button" class="active" data-settings-target="settings-browsing">Browsing</button><button type="button" data-settings-target="settings-wallpaper">Wallpaper</button><button type="button" data-settings-target="settings-appearance">Appearance</button><button type="button" data-settings-target="settings-panic">Panic button</button><button type="button" data-settings-target="settings-motion">Motion &amp; sound</button><button type="button" data-settings-target="settings-interface">Interface</button><button type="button" data-settings-target="settings-data">Data &amp; privacy</button></nav><div class="pbody f settings-content">
-      <h3 class="settings-group" id="settings-browsing">Shortcuts &amp; browsing</h3>
-      <label for="set-engine">Search engine</label>
-      <select id="set-engine"><option value="ddg">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option><option value="brave">Brave</option><option value="startpage">Startpage</option><option disabled>Tor (coming soon)</option></select>
-      <p class="hint">Google may ask you to prove you are not a robot.</p>
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <div class="settings-search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="settings-search" type="search" placeholder="Filter settings…" autocomplete="off" spellcheck="false" aria-label="Filter settings">
+          <button id="settings-search-clear" class="settings-search-clear" type="button" hidden aria-label="Clear filter">&times;</button>
+        </div>
+        <button type="button" class="active" data-settings-target="settings-browsing">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span>Browsing</span>
+        </button>
+        <button type="button" data-settings-target="settings-cloaking">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Cloaking</span>
+        </button>
+        <button type="button" data-settings-target="settings-wallpaper">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <span>Wallpaper</span>
+        </button>
+        <button type="button" data-settings-target="settings-appearance">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          <span>Appearance</span>
+        </button>
+        <button type="button" data-settings-target="settings-panic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Panic button</span>
+        </button>
+        <button type="button" data-settings-target="settings-motion">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span>Motion &amp; sound</span>
+        </button>
+        <button type="button" data-settings-target="settings-data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Data &amp; privacy</span>
+        </button>
+      </nav>
+      <div class="pbody f settings-content">
 
-      <h3 class="settings-group" id="settings-wallpaper">Wallpaper</h3>
-      <label for="set-bg">Background</label>
-      <select id="set-bg"><option value="mesh">TSW Liquid Mesh (interactive)</option><option value="stars">Stars</option><option value="solid">Custom</option><option value="video">Video</option><option value="ice">Ice waves</option><option value="aurora">Aurora Flow</option></select>
-      <p class="hint">Ice waves react to your mouse or finger. On the stars background, click a star to make it shine.</p>
-      <label for="set-solid">Custom background color</label>
-      <input type="color" id="set-solid" value="#0a0f1c">
+        <section class="settings-section" data-section="settings-browsing">
+          <div class="settings-section-head">
+            <h3 class="settings-group" id="settings-browsing">Shortcuts &amp; browsing</h3>
+            <p class="settings-section-desc">Choose how searches and proxy addresses resolve when you browse.</p>
+          </div>
+          <div class="setting-list">
+            <div class="setting-row" data-search="search engine duckduckgo google bing brave startpage">
+              <div class="setting-info">
+                <label class="setting-label" for="set-engine">Search engine</label>
+                <p class="setting-hint">Google may occasionally ask you to complete a verification check.</p>
+              </div>
+              <div class="setting-control">
+                <select id="set-engine"><option value="ddg">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option><option value="brave">Brave</option><option value="startpage">Startpage</option><option disabled>Tor (coming soon)</option></select>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <label for="set-vsrc">Video source</label>
-      <select id="set-vsrc"><option value="site">Site video</option><option value="mine">My video (from this device)</option></select>
-      <div class="row" style="margin-top:.7rem">
-        <label class="plain filebtn">Choose a video<input type="file" id="vid-file" accept="video/*"></label>
-        <button type="button" class="plain" id="vid-remove">Remove my video</button>
+        <section class="settings-section" data-section="settings-cloaking">
+          <div class="settings-section-head">
+            <h3 class="settings-group" id="settings-cloaking">Cloaking &amp; about:blank</h3>
+            <p class="settings-section-desc">Run TSW v2 inside an untraceable about:blank clone and disguise the browser tab.</p>
+          </div>
+          <div class="setting-list">
+            <div class="setting-row setting-row-stack" data-search="about blank about:blank clone cloak stealth tab hidden history">
+              <div class="setting-info">
+                <span class="setting-label">about:blank Clone</span>
+                <p class="setting-hint">Opens TSW v2 inside a clean about:blank tab so the site address stays hidden from browser history.</p>
+                <p class="settings-inline-status" id="set-aboutblank-status" role="status" aria-live="polite">Ready to launch a cloaked tab.</p>
+              </div>
+              <div class="setting-control">
+                <button type="button" class="settings-primary-btn" id="set-aboutblank-open">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  <span>Open in about:blank</span>
+                </button>
+              </div>
+            </div>
+            <div class="setting-row" data-search="auto cloak launch about:blank automatically on open">
+              <div class="setting-info">
+                <label class="setting-label" for="set-aboutblank-auto">Auto-launch about:blank on visit</label>
+                <p class="setting-hint">Automatically opens a cloaked tab when visiting directly (requires browser pop-ups enabled).</p>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-aboutblank-auto" role="switch">
+              </div>
+            </div>
+            <div class="setting-row" data-search="redirect original tab after cloak classroom">
+              <div class="setting-info">
+                <label class="setting-label" for="set-aboutblank-redirect">Redirect original tab after cloaking</label>
+                <p class="setting-hint">Sends the uncloaked tab to your Panic URL (or Google Classroom) once the clone opens.</p>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-aboutblank-redirect" role="switch">
+              </div>
+            </div>
+            <div class="setting-row" data-search="tab disguise preset schoology classroom docs canvas khan clever">
+              <div class="setting-info">
+                <label class="setting-label" for="set-disguise">Tab disguise</label>
+                <p class="setting-hint">Applies a school-friendly tab title and icon, including on about:blank clones.</p>
+              </div>
+              <div class="setting-control">
+                <select id="set-disguise"><option value="none">Custom / TSW</option><option value="schoology">Schoology</option><option value="classroom">Google Classroom</option><option value="docs">Google Docs</option><option value="canvas">Canvas</option><option value="khan">Khan Academy</option><option value="clever">Clever</option><option value="powerschool">PowerSchool</option><option value="quizlet">Quizlet</option><option value="edpuzzle">Edpuzzle</option><option value="ixl">IXL</option><option value="nearpod">Nearpod</option><option value="moodle">Moodle</option><option value="teams">Microsoft Teams</option><option value="seesaw">Seesaw</option><option value="amplify">Amplify</option><option value="savvas">Savvas</option><option value="mhe">McGraw Hill</option></select>
+              </div>
+            </div>
+            <div class="setting-row" data-search="custom tab title">
+              <div class="setting-info">
+                <label class="setting-label" for="set-title">Custom tab title</label>
+                <p class="setting-hint">Used when Tab disguise is set to Custom / TSW.</p>
+              </div>
+              <div class="setting-control">
+                <input id="set-title" type="text" maxlength="40" placeholder="TSW v2" autocomplete="off">
+              </div>
+            </div>
+            <div class="setting-row" data-search="custom tab icon favicon">
+              <div class="setting-info">
+                <label class="setting-label" for="set-icon">Custom tab icon</label>
+                <p class="setting-hint">Icon shown in browser tabs when using Custom / TSW.</p>
+              </div>
+              <div class="setting-control">
+                <select id="set-icon"><option value="default">TSW v2</option><option value="doc">Document</option><option value="globe">Globe</option><option value="blank">Blank</option></select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section" data-section="settings-wallpaper">
+          <div class="settings-section-head">
+            <h3 class="settings-group" id="settings-wallpaper">Wallpaper</h3>
+            <p class="settings-section-desc">Customize the animated canvas, solid backdrop, or local video loop.</p>
+          </div>
+          <div class="setting-list">
+            <div class="setting-row" data-search="background wallpaper liquid mesh stars solid video ice aurora">
+              <div class="setting-info">
+                <label class="setting-label" for="set-bg">Background scene</label>
+                <p class="setting-hint">Ice waves react to your cursor. On Stars, click any star to make it shine.</p>
+              </div>
+              <div class="setting-control">
+                <select id="set-bg"><option value="mesh">TSW Liquid Mesh (interactive)</option><option value="stars">Stars</option><option value="solid">Custom</option><option value="video">Video</option><option value="ice">Ice waves</option><option value="aurora">Aurora Flow</option></select>
+              </div>
+            </div>
+            <div class="setting-row" data-search="custom background color solid hex">
+              <div class="setting-info">
+                <label class="setting-label" for="set-solid">Custom background color</label>
+                <p class="setting-hint">Used when Background scene is set to Custom.</p>
+              </div>
+              <div class="setting-control">
+                <div class="settings-color-wrap">
+                  <input type="color" id="set-solid" value="#0a0f1c" aria-label="Custom background color">
+                  <span class="settings-mono-val" id="set-solid-val">#0a0f1c</span>
+                </div>
+              </div>
+            </div>
+            <div class="setting-row" data-search="video source upload custom loop">
+              <div class="setting-info">
+                <label class="setting-label" for="set-vsrc">Video source</label>
+                <p class="setting-hint">Uploaded videos stay privately on this device. Short loops work best.</p>
+                <p class="vidnote settings-inline-status" id="vid-note" role="status"></p>
+              </div>
+              <div class="setting-control" style="flex-wrap:wrap;">
+                <select id="set-vsrc" style="min-width:165px;"><option value="site">Site video</option><option value="mine">My video (this device)</option></select>
+                <label class="settings-btn" style="margin:0;">Choose video<input type="file" id="vid-file" accept="video/*" hidden></label>
+                <button type="button" class="settings-btn" id="vid-remove">Remove</button>
+              </div>
+            </div>
+            <div class="setting-row" data-search="video brightness">
+              <div class="setting-info">
+                <label class="setting-label" for="set-vbright">Video brightness</label>
+                <p class="setting-hint">Balance video contrast behind the home search bar.</p>
+              </div>
+              <div class="setting-control">
+                <div class="settings-range-wrap">
+                  <input type="range" id="set-vbright" min="20" max="100" step="5">
+                  <span class="settings-mono-val" id="set-vbright-val">60%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section" data-section="settings-appearance">
+          <div class="settings-section-head">
+            <h3 class="settings-group" id="settings-appearance">Appearance &amp; interface</h3>
+            <p class="settings-section-desc">Tune theme mode, panel blur, accent color, clock, and sky effects.</p>
+          </div>
+          <div class="setting-list">
+            <div class="setting-row" data-search="theme mode dark light">
+              <div class="setting-info">
+                <label class="setting-label" for="set-theme">Theme mode</label>
+                <p class="setting-hint">Switch instantly between Dark slate and crisp Light mode.</p>
+              </div>
+              <div class="setting-control">
+                <div class="settings-segmented" role="group" aria-label="Theme mode">
+                  <button type="button" class="settings-seg-btn" data-seg-for="theme" data-seg-val="dark">Dark</button>
+                  <button type="button" class="settings-seg-btn" data-seg-for="theme" data-seg-val="light">Light</button>
+                </div>
+                <select id="set-theme" hidden aria-hidden="true"><option value="dark">Dark (default)</option><option value="light">Light mode</option></select>
+              </div>
+            </div>
+            <div class="setting-row" data-search="panel menu type standard glass blur">
+              <div class="setting-info">
+                <label class="setting-label" for="set-panel">Panel style</label>
+                <p class="setting-hint">Applies frosted glass translucency to menus and popup dialogs.</p>
+              </div>
+              <div class="setting-control">
+                <div class="settings-segmented" role="group" aria-label="Panel style">
+                  <button type="button" class="settings-seg-btn" data-seg-for="panel" data-seg-val="standard">Standard</button>
+                  <button type="button" class="settings-seg-btn" data-seg-for="panel" data-seg-val="glass">Glass</button>
+                </div>
+                <select id="set-panel" hidden aria-hidden="true"><option value="standard">Standard (default)</option><option value="glass">Glass style</option></select>
+              </div>
+            </div>
+            <div class="setting-row setting-row-stack" data-search="accent color holiday blue green pink orange violet">
+              <div class="setting-info">
+                <label class="setting-label" for="set-accent">Accent color</label>
+                <p class="setting-hint">Highlights buttons, active tabs, and interactive controls across TSW.</p>
+              </div>
+              <div class="setting-control" style="justify-content:space-between;width:100%;">
+                <div class="settings-swatches" role="group" aria-label="Accent color swatches">
+                  <button type="button" class="settings-swatch-btn" data-accent-val="holiday" title="Cranberry &amp; Gold" aria-label="Cranberry and Gold" style="--swatch-color:#c9454e"></button>
+                  <button type="button" class="settings-swatch-btn" data-accent-val="blue" title="Blue" aria-label="Blue" style="--swatch-color:#5aa2ff"></button>
+                  <button type="button" class="settings-swatch-btn" data-accent-val="green" title="Green" aria-label="Green" style="--swatch-color:#46d38a"></button>
+                  <button type="button" class="settings-swatch-btn" data-accent-val="pink" title="Pink" aria-label="Pink" style="--swatch-color:#ff6fb1"></button>
+                  <button type="button" class="settings-swatch-btn" data-accent-val="orange" title="Orange" aria-label="Orange" style="--swatch-color:#ff9a4d"></button>
+                  <button type="button" class="settings-swatch-btn" data-accent-val="violet" title="Violet" aria-label="Violet" style="--swatch-color:#a78bfa"></button>
+                </div>
+                <select id="set-accent" style="min-width:170px;"><option value="holiday">Cranberry &amp; Gold</option><option value="blue">Blue</option><option value="green">Green</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="violet">Violet</option></select>
+              </div>
+            </div>
+            <div class="setting-row" data-search="clock 12 hour 24 hour time">
+              <div class="setting-info">
+                <label class="setting-label" for="set-clock">Home clock</label>
+                <p class="setting-hint">Display format shown on the Home dashboard.</p>
+              </div>
+              <div class="setting-control">
+                <select id="set-clock"><option value="12">12-hour</option><option value="24">24-hour</option><option value="off">Off</option></select>
+              </div>
+            </div>
+            <div class="setting-row" data-search="seasonal effects snow bats">
+              <div class="setting-info">
+                <label class="setting-label" for="set-season">Seasonal effects</label>
+                <p class="setting-hint">Snowflakes or seasonal ambient particles.</p>
+              </div>
+              <div class="setting-control">
+                <select id="set-season"><option value="auto">Automatic</option><option value="snow">Snow</option><option value="bats">Bats</option><option value="off">Off</option></select>
+              </div>
+            </div>
+            <div class="setting-row" data-search="stars sky background">
+              <div class="setting-info">
+                <label class="setting-label" for="set-stars">Stars</label>
+                <p class="setting-hint">Interactive twinkling starfield behind the home canvas.</p>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-stars" role="switch">
+              </div>
+            </div>
+            <div class="setting-row" data-search="shooting stars rockets">
+              <div class="setting-info">
+                <label class="setting-label" for="set-shoot">Shooting stars and rockets</label>
+                <p class="setting-hint">Occasional streaks across the starfield sky.</p>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-shoot" role="switch">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section" data-section="settings-panic">
+          <div class="settings-section-head">
+            <h3 class="settings-group" id="settings-panic">Panic button</h3>
+            <p class="settings-section-desc">Instantly leave TSW and open a safe page with a single keypress.</p>
+          </div>
+          <div class="setting-list">
+            <div class="setting-row" data-search="panic key shortcut emergency">
+              <div class="setting-info">
+                <span class="setting-label">Panic shortcut key</span>
+                <p class="setting-hint" id="set-panic-key-status" role="status" aria-live="polite">Current key: none</p>
+              </div>
+              <div class="setting-control">
+                <button type="button" class="settings-btn" id="set-panic-record">Record a key</button>
+                <button type="button" class="settings-btn" id="set-panic-clear">Clear</button>
+              </div>
+            </div>
+            <div class="setting-row setting-row-stack" data-search="panic url site redirect">
+              <div class="setting-info">
+                <label class="setting-label" for="set-panic-url">Destination URL</label>
+                <p class="setting-hint">Pressing your saved key outside text fields opens this address immediately in the current tab.</p>
+              </div>
+              <div class="setting-control">
+                <input id="set-panic-url" type="text" placeholder="https://classroom.google.com" autocomplete="url" spellcheck="false">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section" data-section="settings-motion">
+          <div class="settings-section-head">
+            <h3 class="settings-group" id="settings-motion">Motion &amp; sound</h3>
+            <p class="settings-section-desc">Accessibility pacing and ambient audio preferences.</p>
+          </div>
+          <div class="setting-list">
+            <div class="setting-row" data-search="reduce motion animations accessibility">
+              <div class="setting-info">
+                <label class="setting-label" for="set-reduced-motion">Reduce motion and animations</label>
+                <p class="setting-hint">Turns down animated backgrounds and UI transitions.</p>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-reduced-motion" role="switch">
+              </div>
+            </div>
+            <div class="setting-row" data-search="rain ambient sound audio">
+              <div class="setting-info">
+                <label class="setting-label" for="set-rain">Ambient rain sound</label>
+                <p class="setting-hint">Soft generated rainfall audio (off by default).</p>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-rain" role="switch">
+              </div>
+            </div>
+            <div class="setting-row" id="rain-vol-wrap" style="display:none" data-search="rain volume slider">
+              <div class="setting-info">
+                <label class="setting-label" for="set-rain-vol">Rain volume</label>
+                <p class="setting-hint">Adjust ambient rainfall level.</p>
+              </div>
+              <div class="setting-control">
+                <div class="settings-range-wrap">
+                  <input type="range" id="set-rain-vol" min="5" max="100" value="40">
+                  <span class="settings-mono-val" id="set-rain-vol-val">40%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section" data-section="settings-data">
+          <div class="settings-section-head">
+            <h3 class="settings-group" id="settings-data">App, data &amp; privacy</h3>
+            <p class="settings-section-desc">Settings and shortcuts sync to your signed-in account automatically.</p>
+          </div>
+          <div class="setting-list">
+            <div class="setting-row" data-search="install app pwa home screen">
+              <div class="setting-info">
+                <span class="setting-label">Install TSW v2</span>
+                <p class="setting-hint">If the install button isn’t shown, use your browser menu (or Share → Add to Home Screen on iOS).</p>
+              </div>
+              <div class="setting-control">
+                <button type="button" class="settings-primary-btn" id="install-btn" hidden>Install TSW v2</button>
+              </div>
+            </div>
+            <div class="setting-row setting-row-stack" data-search="backup export import json settings profiles music privacy">
+              <div class="setting-info">
+                <span class="setting-label">Backups &amp; privacy</span>
+                <p class="setting-hint">Download or restore settings, profiles, and Music playlists. Passwords, login tokens, and chat messages are never included.</p>
+                <p class="settings-data-status" id="settings-data-status" role="status" aria-live="polite" style="margin:.35rem 0 0;"></p>
+              </div>
+              <div class="setting-control">
+                <button type="button" class="settings-btn" id="settings-export-btn">Download TSW backup</button>
+                <button type="button" class="settings-btn" id="settings-import-btn">Import TSW backup</button>
+                <input type="file" id="settings-import-file" accept="application/json,.json" hidden>
+                <button type="button" class="settings-btn" id="settings-privacy-btn">Privacy policy</button>
+              </div>
+            </div>
+            <div class="setting-row" data-search="reset defaults tour replay">
+              <div class="setting-info">
+                <span class="setting-label">Reset or replay tour</span>
+                <p class="setting-hint">Restore factory settings or walk through the intro guide again.</p>
+              </div>
+              <div class="setting-control">
+                <button type="button" class="settings-btn" id="tour-replay-btn">Replay tour</button>
+                <button type="button" class="settings-btn danger" id="set-reset">Reset to defaults</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="settings-search-empty" id="settings-search-empty" hidden>
+          No settings match "<span id="settings-search-query"></span>".
+        </div>
       </div>
-      <label for="set-vbright">Video brightness</label>
-      <input type="range" id="set-vbright" min="20" max="100" step="5">
-      <p class="vidnote" id="vid-note" role="status"></p>
-      <p class="hint">Your own video stays on this device and is only used by you. Short loops work best.</p>
-
-      <h3 class="settings-group" id="settings-appearance">Appearance</h3>
-      <label for="set-panel">Panel menu type</label>
-      <select id="set-panel"><option value="standard">Standard (default)</option><option value="glass">Glass style</option></select>
-      <p class="hint">Changes the look of popup menus, including Settings.</p>
-
-      <label for="set-theme">Theme mode</label>
-      <select id="set-theme"><option value="dark">Dark (default)</option><option value="light">Light mode</option></select>
-
-      <h3 class="settings-group" id="settings-panic">Panic button</h3>
-      <label>Panic key</label>
-      <div class="settings-data-actions"><button type="button" class="plain" id="set-panic-record">Record a key</button><button type="button" class="plain" id="set-panic-clear">Clear</button></div>
-      <p class="hint" id="set-panic-key-status" role="status" aria-live="polite">Current key: none</p>
-      <label for="set-panic-url">Site to open</label>
-      <input id="set-panic-url" type="text" placeholder="https://example.com" autocomplete="url" spellcheck="false">
-      <p class="hint">Choose Record a key, press any key once, and it will be saved. Pressing it while using TSW opens your selected site in this tab.</p>
-
-      <h3 class="settings-group" id="settings-motion">Motion &amp; sound</h3>
-      <label class="check"><input type="checkbox" id="set-reduced-motion"> Reduce motion and animations</label>
-      <p class="hint">Turns down moving backgrounds and interface animations.</p>
-      <label class="check"><input type="checkbox" id="set-rain"> Ambient rain sound (off by default)</label>
-      <div id="rain-vol-wrap" style="display:none;margin-top:.4rem">
-        <label for="set-rain-vol">Rain volume</label>
-        <input type="range" id="set-rain-vol" min="5" max="100" value="40">
-      </div>
-
-      <h3 class="settings-group" id="settings-interface">Interface options</h3>
-      <label for="set-accent">Accent color</label>
-      <select id="set-accent"><option value="holiday">Christmas (Cranberry &amp; Gold)</option><option value="blue">Blue</option><option value="green">Green</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="violet">Violet</option></select>
-      <label for="set-clock">Clock</label>
-      <select id="set-clock"><option value="12">12-hour</option><option value="24">24-hour</option><option value="off">Off</option></select>
-      <label for="set-season">Seasonal effects</label>
-      <select id="set-season"><option value="auto">Automatic</option><option value="snow">Snow</option><option value="bats">Bats</option><option value="off">Off</option></select>
-      
-      <label class="check"><input type="checkbox" id="set-stars"> Stars</label>
-      <label class="check"><input type="checkbox" id="set-shoot"> Shooting stars and rockets</label>
-      <label for="set-disguise">Tab disguise</label>
-      <select id="set-disguise"><option value="none">Custom / TSW</option><option value="schoology">Schoology</option><option value="classroom">Google Classroom</option><option value="docs">Google Docs</option><option value="canvas">Canvas</option><option value="khan">Khan Academy</option><option value="clever">Clever</option><option value="powerschool">PowerSchool</option><option value="quizlet">Quizlet</option><option value="edpuzzle">Edpuzzle</option><option value="ixl">IXL</option><option value="nearpod">Nearpod</option><option value="moodle">Moodle</option><option value="teams">Microsoft Teams</option><option value="seesaw">Seesaw</option><option value="amplify">Amplify</option><option value="savvas">Savvas</option><option value="mhe">McGraw Hill</option></select>
-      
-      <label for="set-title">Custom tab title</label>
-      <input id="set-title" type="text" maxlength="40" placeholder="TSW v2" autocomplete="off">
-      <label for="set-icon">Custom tab icon</label>
-      <select id="set-icon"><option value="default">TSW v2</option><option value="doc">Document</option><option value="globe">Globe</option><option value="blank">Blank</option></select>
-      <p class="hint">Custom title and icon are used when Tab disguise is set to Custom / TSW.</p>
-      <label>App</label>
-      <button type="button" class="plain" id="install-btn" hidden style="margin-top:0">Install TSW v2 as an app</button>
-      <p class="hint">If the button is not shown, look for an install option in your browser's menu. On iPhone or iPad, tap Share, then Add to Home Screen.</p>
-      <p class="hint" style="margin-top:1.2rem">Settings and shortcuts sync to your signed-in account automatically.</p>
-
-      <h3 class="settings-group" id="settings-data">Data &amp; privacy</h3>
-      <p class="hint">Download a backup of your settings, profiles, and Music playlists, or restore them from a backup file. Passwords, login tokens, and chat messages are never included.</p>
-      <div class="settings-data-actions">
-        <button type="button" class="plain" id="settings-export-btn">Download TSW backup</button>
-        <button type="button" class="plain" id="settings-import-btn">Import TSW backup</button>
-        <input type="file" id="settings-import-file" accept="application/json,.json" hidden>
-        <button type="button" class="plain" id="settings-privacy-btn">Privacy policy</button>
-      </div>
-      <p class="settings-data-status" id="settings-data-status" role="status" aria-live="polite"></p>
-      <p class="settings-data-note">Your backup stays on the device you download it to. Profile restoration requires signing in to the same TSW account.</p>
-
-      <div class="row">
-        <button type="button" class="plain" id="set-reset">Reset to defaults</button>
-        <button type="button" class="plain" id="tour-replay-btn">Replay tour</button>
-      </div>
-      </div></div>
+    </div>
   </div>
 </div>
 
@@ -10689,6 +11098,10 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
       </div>
     </div>
     <div class="game-head-actions">
+      <button id="game-fav-btn" class="game-tool-btn" type="button" hidden title="Favorite this game" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span class="gnm-btn-label">Favorite</span>
+      </button>
       <button id="game-reload-btn" class="game-tool-btn" type="button" hidden title="Reload game">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
         <span class="gnm-btn-label">Reload</span>
@@ -10721,14 +11134,18 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
         <div class="gnm-filter-row">
           <div class="gnm-tabs" id="gnmath-tabs" role="tablist" aria-label="Game categories">
             <button type="button" class="gnm-tab active" data-cat="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="gnm-tab" data-cat="favorites" role="tab" aria-selected="false">Favorites</button>
+            <button type="button" class="gnm-tab" data-cat="recent" role="tab" aria-selected="false">Recent</button>
             <button type="button" class="gnm-tab" data-cat="featured" role="tab" aria-selected="false">Popular</button>
             <button type="button" class="gnm-tab" data-cat="port" role="tab" aria-selected="false">Ports</button>
             <button type="button" class="gnm-tab" data-cat="flash" role="tab" aria-selected="false">Flash</button>
             <button type="button" class="gnm-tab" data-cat="emulator" role="tab" aria-selected="false">Emulators</button>
             <button type="button" class="gnm-tab" data-cat="fnf" role="tab" aria-selected="false">FNF</button>
-            <button type="button" class="gnm-tab" data-cat="recent" role="tab" aria-selected="false">Recent</button>
           </div>
-          <span id="gnmath-result-meta" class="gnm-result-meta">Loading catalog…</span>
+          <div class="gnm-meta-actions">
+            <span id="gnmath-result-meta" class="gnm-result-meta">Loading catalog…</span>
+            <button type="button" id="gnmath-clear-recent-btn" class="gnm-clear-recent-btn" hidden>Clear history</button>
+          </div>
         </div>
       </div>
       <div id="gnmath-grid" class="gnm-grid"></div>
@@ -10739,6 +11156,26 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
     </div>
 
     <div id="gnmath-player-stage" hidden>
+      <div class="gnm-fs-hover-zone" id="gnm-fs-hover-zone" aria-hidden="true"></div>
+      <div class="gnm-fs-hud" id="gnmath-fs-hud" role="toolbar" aria-label="Game fullscreen controls">
+        <span class="gnm-fs-title" id="gnm-fs-title">Game</span>
+        <button type="button" class="gnm-fs-btn" id="gnm-fs-back" title="Back to Library">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          <span>Library</span>
+        </button>
+        <button type="button" class="gnm-fs-btn" id="gnm-fs-fav" title="Favorite game" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Favorite</span>
+        </button>
+        <button type="button" class="gnm-fs-btn" id="gnm-fs-reload" title="Reload game">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span>Reload</span>
+        </button>
+        <button type="button" class="gnm-fs-btn" id="gnm-fs-exit" title="Exit Fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+          <span>Exit</span>
+        </button>
+      </div>
       <div class="game-embed-wrap gnmath-library-wrap" id="gnmath-frame-host">
         <div id="gnmath-player-loader" class="gnm-player-loader" hidden>
           <div class="gnm-spinner"></div>
@@ -10769,6 +11206,79 @@ var store = {
   del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
 store.remove = store.del;
+
+(function () {
+  var RATE_UNTIL_KEY = 'tsw.rate_limit_until';
+  var RATE_STEP_KEY = 'tsw.rate_step';
+  function readNum(k) {
+    try { return Number(localStorage.getItem(k) || 0) || 0; } catch (e) { return 0; }
+  }
+  function writeNum(k, val) {
+    try { localStorage.setItem(k, String(val)); } catch (e) {}
+  }
+  window.TSWTriggerRateBackoff = function (retryAfterHeader, statusCode) {
+    var sec = parseInt(retryAfterHeader || '', 10);
+    var prevStep = Math.max(window.__tswRateStep || 0, readNum(RATE_STEP_KEY));
+    var waitMs = (Number.isFinite(sec) && sec > 0)
+      ? Math.min(120000, sec * 1000)
+      : Math.min(90000, 15000 * Math.pow(2, Math.min(2, prevStep)));
+    var nextStep = Math.min(3, prevStep + 1);
+    var until = Math.max(window.__tswRateLimitUntil || 0, readNum(RATE_UNTIL_KEY), Date.now() + waitMs);
+    window.__tswRateStep = nextStep;
+    window.__tswRateLimitUntil = until;
+    window.__tswLastRateCode = statusCode || 429;
+    writeNum(RATE_STEP_KEY, nextStep);
+    writeNum(RATE_UNTIL_KEY, until);
+  };
+  window.TSWResetRateBackoff = function () {
+    window.__tswRateStep = 0;
+    window.__tswRateLimitUntil = 0;
+    writeNum(RATE_STEP_KEY, 0);
+    writeNum(RATE_UNTIL_KEY, 0);
+  };
+  window.TSWIsRateLimited = function () {
+    var now = Date.now();
+    var until = Math.max(window.__tswRateLimitUntil || 0, readNum(RATE_UNTIL_KEY));
+    window.__tswRateLimitUntil = until;
+    return until > now;
+  };
+  window.TSWCrossTabLease = function (key, ttlMs) {
+    var now = Date.now();
+    var last = readNum(key);
+    if (last > 0 && now - last < ttlMs) return false;
+    writeNum(key, now);
+    return true;
+  };
+  window.TSWReadCache = function (key, maxAgeMs, useLocal) {
+    try {
+      var st = useLocal ? localStorage : sessionStorage;
+      var raw = st.getItem(key);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.t !== 'number') return null;
+      if (maxAgeMs && (Date.now() - parsed.t > maxAgeMs)) return null;
+      return parsed.v;
+    } catch (e) {
+      return null;
+    }
+  };
+  window.TSWWriteCache = function (key, val, useLocal) {
+    try {
+      var st = useLocal ? localStorage : sessionStorage;
+      st.setItem(key, JSON.stringify({ t: Date.now(), v: val }));
+    } catch (e) {}
+  };
+  window.TSWClearCache = function (key, useLocal) {
+    try { (useLocal ? localStorage : sessionStorage).removeItem(key); } catch (e) {}
+  };
+  window.TSWScheduleBootWork = function (fn, delayMs) {
+    var wait = (window.__tswDeferBoot ? Math.max(delayMs || 0, 950) : (delayMs || 0));
+    if (wait <= 0) { fn(); return; }
+    setTimeout(function () {
+      if (!window.__tswAbRedirecting) fn();
+    }, wait);
+  };
+})();
 /* ===================== backgrounds, seasons, rockets ===================== */
 (function () {
   var c = $('sky'), g = c.getContext('2d');
@@ -11836,7 +12346,7 @@ store.remove = store.del;
 var STATUS_NOTICE = '';
 (function () {
   var box = $('status'), text = $('status-text');
-  var engineOk = null, pingOk = null, lastActive = Date.now(), lastPing = 0, retryTimer = null, retryCount = 0;
+  var engineOk = null, pingOk = null, lastActive = Date.now(), lastPing = 0, retryTimer = null, retryCount = 0, pingInFlight = null, lastActivityCheck = 0;
   function paint() {
     var st, msg;
     // Keep the site-wide issue notice visible regardless of individual health checks.
@@ -11877,7 +12387,7 @@ var STATUS_NOTICE = '';
       var timeout = setTimeout(function () {
         try { if (ws) ws.close(); } catch (e) {}
         done(false);
-      }, msTimeout || 8000);
+      }, msTimeout || 7000);
       try {
         var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
         ws = new WebSocket(protocol + '//' + location.host + '/server-response/stream/');
@@ -11893,21 +12403,19 @@ var STATUS_NOTICE = '';
   /* Asks the server for one of its own files, so cold/loading pages do not count as "up". */
   function check() {
     var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 10000), t0 = performance.now();
-    return fetch('/register-sw.js', { cache: 'no-store', signal: ctl.signal })
-      .then(function (r) { return r.ok ? r.text() : Promise.reject(new Error('Proxy assets unavailable')); })
+    return fetch('/register-sw.js', { cache: 'default', signal: ctl.signal })
+      .then(function (r) {
+        if (r.status === 429) {
+          if (window.TSWTriggerRateBackoff) window.TSWTriggerRateBackoff(r.headers.get('retry-after'), 429);
+          return Promise.reject(new Error('Rate limited'));
+        }
+        return r.ok ? r.text() : Promise.reject(new Error('Proxy assets unavailable'));
+      })
       .then(function (txt) {
         clearTimeout(t);
         lastMs = Math.round(performance.now() - t0);
         if (txt.indexOf('registerSW') === -1) return false;
-        /* Verify the WebSocket stream endpoint used for server responses, retrying once on transient startup hiccups. */
-        return probeStreamWs(8000).then(function (ok) {
-          if (ok) return true;
-          return new Promise(function (resolve) {
-            setTimeout(function () {
-              probeStreamWs(8000).then(resolve);
-            }, 1200);
-          });
-        });
+        return probeStreamWs(7000);
       })
       .catch(function () { clearTimeout(t); return false; });
   }
@@ -11947,6 +12455,7 @@ var STATUS_NOTICE = '';
     pingOk = true;
     if (typeof ms === 'number' && ms >= 0) lastMs = Math.round(ms);
     lastPing = Date.now();
+    if (window.TSWWriteCache) window.TSWWriteCache('tsw.status_v1', { ok: true, ms: lastMs, t: lastPing }, true);
     paint();
     record(true, lastMs);
   };
@@ -11962,27 +12471,36 @@ var STATUS_NOTICE = '';
   };
   function scheduleRetry() {
     clearTimeout(retryTimer);
-    if (pingOk === true && engineOk === true) return;
-    var delay = Math.min(30000, 8000 + retryCount * 7000);
+    if ((pingOk === true && engineOk === true) || retryCount >= 3) return;
+    var delay = Math.min(60000, 15000 * Math.pow(2, retryCount));
     retryTimer = setTimeout(function () {
       if (document.visibilityState === 'visible') ping();
     }, delay);
   }
-  function ping() {
-    lastPing = Date.now();
-    check().then(function (ok) {
-      if (!ok && retryCount < 1 && engineOk !== false) {
-        retryCount++;
-        pingOk = ok;
+  function ping(force) {
+    if (pingInFlight) return pingInFlight;
+    if (window.TSWIsRateLimited && window.TSWIsRateLimited()) {
+      if (pingOk === null) { pingOk = true; paint(); }
+      return Promise.resolve(false);
+    }
+    if (!force && window.TSWCrossTabLease && !window.TSWCrossTabLease('tsw.status_lease', 45000)) {
+      var recent = window.TSWReadCache ? window.TSWReadCache('tsw.status_v1', 120000, true) : null;
+      if (recent && typeof recent.ok === 'boolean') {
+        pingOk = recent.ok;
+        lastMs = recent.ms || lastMs;
+        lastPing = recent.t || Date.now();
         paint();
-        record(ok, lastMs);
-        scheduleRetry();
-        return;
+        return Promise.resolve(recent.ok);
       }
+    }
+    lastPing = Date.now();
+    pingInFlight = check().then(function (ok) {
+      pingInFlight = null;
       if (ok) {
         retryCount = 0;
         clearTimeout(retryTimer);
         retryTimer = null;
+        if (window.TSWWriteCache) window.TSWWriteCache('tsw.status_v1', { ok: true, ms: lastMs, t: Date.now() }, true);
       } else {
         retryCount++;
         scheduleRetry();
@@ -11990,22 +12508,49 @@ var STATUS_NOTICE = '';
       pingOk = ok;
       paint();
       record(ok, lastMs);
+      return ok;
+    }, function () {
+      pingInFlight = null;
+      return false;
     });
+    return pingInFlight;
   }
   /* Only ping while the tab is open, visible and recently used, so an old forgotten tab
-     does not keep the free server awake and use up its monthly hours. */
+     does not keep the server busy or trigger edge rate limits. */
   function activity() {
-    lastActive = Date.now();
-    if (document.visibilityState === 'visible' && ((pingOk === false && Date.now() - lastPing > 10000) || Date.now() - lastPing > 300000)) ping();
+    var now = Date.now();
+    lastActive = now;
+    if (now - lastActivityCheck < 5000) return;
+    lastActivityCheck = now;
+    if (document.visibilityState === 'visible' && !pingInFlight && ((pingOk === false && now - lastPing > 60000) || now - lastPing > 300000)) {
+      ping();
+    }
   }
-  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { addEventListener(ev, activity, { passive: true }); });
+  ['pointerdown', 'keydown'].forEach(function (ev) { addEventListener(ev, activity, { passive: true }); });
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && (pingOk === false || Date.now() - lastPing >= 300000)) ping();
+    if (document.visibilityState === 'visible' && !pingInFlight && ((pingOk === false && Date.now() - lastPing > 60000) || Date.now() - lastPing >= 300000)) {
+      ping();
+    }
   });
   setInterval(function () {
-    if (document.visibilityState === 'visible' && Date.now() - lastActive < 600000 && Date.now() - lastPing >= 300000) ping();
+    if (document.visibilityState === 'visible' && !pingInFlight && Date.now() - lastActive < 600000 && Date.now() - lastPing >= 300000) {
+      ping();
+    }
   }, 60000);
-  ping(); paint();
+  var cachedBootStatus = window.TSWReadCache ? window.TSWReadCache('tsw.status_v1', 90000, true) : null;
+  if (cachedBootStatus && cachedBootStatus.ok) {
+    pingOk = true;
+    lastMs = cachedBootStatus.ms || 0;
+    lastPing = cachedBootStatus.t || Date.now();
+    paint();
+  } else {
+    paint();
+    if (window.TSWScheduleBootWork) {
+      window.TSWScheduleBootWork(function () { ping(); }, 1350);
+    } else {
+      setTimeout(function () { ping(); }, 1350);
+    }
+  }
 })();
 
 /* ===================== server info panel ===================== */
@@ -12029,22 +12574,27 @@ var STATUS_NOTICE = '';
     });
   }
   function measure() {
-    if (busy) return; busy = true;
+    if (busy) return;
+    if (window.TSWIsRateLimited && window.TSWIsRateLimited()) {
+      $('i-status').textContent = $('status-text').textContent + ' (cooldown)';
+      return;
+    }
+    busy = true;
     $('i-status').textContent = $('status-text').textContent;
     ['i-rtt', 'i-ping', 'i-ip', 'i-up'].forEach(function (id) { $(id).textContent = 'Measuring...'; });
     var best = null, info = null;
-    function one() {
-      var t0 = performance.now();
-      return fetch('/api/info', { cache: 'no-store' }).then(function (r) {
-        var dt = performance.now() - t0;
-        if (!r.ok) throw new Error('missing');
-        return r.json().then(function (j) { info = j; if (best === null || dt < best) best = dt; });
-      });
-    }
-    one().then(one).then(one).catch(function () {
-      info = null;   /* /api/info not installed on the server yet: time a normal file instead */
-      var t0 = performance.now();
-      return fetch('/register-sw.js', { cache: 'no-store' }).then(function () { best = performance.now() - t0; }, function () { best = null; });
+    var t0 = performance.now();
+    fetch('/api/info', { cache: 'no-store' }).then(function (r) {
+      best = performance.now() - t0;
+      if (r.status === 429 && window.TSWTriggerRateBackoff) {
+        window.TSWTriggerRateBackoff(r.headers.get('retry-after'), 429);
+      }
+      if (!r.ok) throw new Error('missing');
+      return r.json().then(function (j) { info = j; });
+    }).catch(function () {
+      info = null;
+      var t1 = performance.now();
+      return fetch('/register-sw.js', { cache: 'default' }).then(function () { best = performance.now() - t1; }, function () { best = null; });
     }).then(function () {
       $('i-rtt').textContent = fmt(best);
       $('i-ip').textContent = info ? (info.ip || 'Could not look it up') : 'Not available yet';
@@ -12119,7 +12669,8 @@ var STATUS_NOTICE = '';
     blank: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3C/svg%3E"
   };
   var D = { engine: 'ddg', stars: true, shoot: false, saucer: false, title: '', icon: 'default', disguise: 'none', bg: 'stars', season: 'snow', solid: '#0a0f1c',
-            vsrc: 'site', vbright: 60, accent: 'holiday', clock: '12', panel: 'standard', theme: 'dark', rain: false, rainVol: 40, reducedMotion: false, panicKey: '', panicUrl: '' };
+            vsrc: 'site', vbright: 60, accent: 'holiday', clock: '12', panel: 'standard', theme: 'dark', rain: false, rainVol: 40, reducedMotion: false, panicKey: '', panicUrl: '',
+            aboutBlankAuto: false, aboutBlankRedirect: false };
   var cfg = {};
   Object.keys(D).forEach(function (k) { cfg[k] = store.get('tsw.' + k, D[k]); });
   /* One-time holiday background reset: older saved preferences could keep the winter canvas disabled. */
@@ -12142,10 +12693,115 @@ var STATUS_NOTICE = '';
   if (['12', '24', 'off'].indexOf(cfg.clock) < 0) cfg.clock = '12';
   if (['dark', 'light'].indexOf(cfg.theme) < 0) cfg.theme = 'dark';
   cfg.rain = !!cfg.rain;
+  cfg.aboutBlankAuto = !!cfg.aboutBlankAuto;
+  cfg.aboutBlankRedirect = !!cfg.aboutBlankRedirect;
   cfg.rainVol = Math.max(5, Math.min(100, parseInt(cfg.rainVol, 10) || 40));
   if (cfg.vsrc !== 'mine') cfg.vsrc = 'site';
   cfg.vbright = Math.max(20, Math.min(100, parseInt(cfg.vbright, 10) || 60));
   if (!/^#[0-9a-fA-F]{6}$/.test(cfg.solid)) cfg.solid = D.solid;
+
+  var TAB_PRESETS = {
+    schoology: { title: 'Schoology', icon: ICONS.schoology },
+    classroom: { title: 'Google Classroom', icon: ICONS.classroom },
+    docs: { title: 'Google Docs', icon: ICONS.docs },
+    canvas: { title: 'Canvas', icon: ICONS.canvas },
+    khan: { title: 'Khan Academy', icon: ICONS.khan },
+    clever: { title: 'Clever', icon: ICONS.clever },
+    powerschool: { title: 'PowerSchool', icon: ICONS.powerschool },
+    quizlet: { title: 'Quizlet', icon: ICONS.quizlet },
+    edpuzzle: { title: 'Edpuzzle', icon: ICONS.edpuzzle },
+    ixl: { title: 'IXL', icon: ICONS.ixl },
+    nearpod: { title: 'Nearpod', icon: ICONS.nearpod },
+    moodle: { title: 'Moodle', icon: ICONS.moodle },
+    teams: { title: 'Microsoft Teams', icon: ICONS.teams },
+    seesaw: { title: 'Seesaw', icon: ICONS.seesaw },
+    amplify: { title: 'Amplify', icon: ICONS.amplify },
+    savvas: { title: 'Savvas', icon: ICONS.savvas },
+    mhe: { title: 'McGraw Hill', icon: ICONS.mhe }
+  };
+
+  function currentDisguiseMeta() {
+    var preset = TAB_PRESETS[cfg.disguise];
+    return {
+      title: preset ? preset.title : (cfg.title || 'TSW v2'),
+      icon: preset ? preset.icon : (ICONS[cfg.icon] || ICONS['default'])
+    };
+  }
+
+  function setAboutBlankStatus(msg, tone) {
+    var el = $('set-aboutblank-status');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('is-ok', 'is-warn');
+    if (tone === 'ok') el.classList.add('is-ok');
+    else if (tone === 'warn') el.classList.add('is-warn');
+  }
+
+  function isFramedSession() {
+    try { return window.self !== window.top; } catch (e) { return true; }
+  }
+
+  function launchAboutBlankClone(isAuto) {
+    if (isAuto && isFramedSession()) return false;
+    var win = null;
+    try { win = window.open('about:blank', '_blank'); } catch (e) { win = null; }
+    if (!win || win.closed) {
+      setAboutBlankStatus(
+        isAuto
+          ? 'Auto-cloak was blocked by your browser pop-up blocker. Allow pop-ups or click Open in about:blank.'
+          : 'Pop-up blocked — allow pop-ups for this site and click Open in about:blank.',
+        'warn'
+      );
+      return false;
+    }
+
+    try {
+      var doc = win.document;
+      var meta = currentDisguiseMeta();
+      if (!doc.head) {
+        var h = doc.createElement('head');
+        doc.documentElement.appendChild(h);
+      }
+      if (!doc.body) {
+        var b = doc.createElement('body');
+        doc.documentElement.appendChild(b);
+      }
+      doc.title = meta.title;
+
+      var existingIcon = doc.querySelector('link[rel*="icon"]');
+      if (existingIcon) existingIcon.parentNode.removeChild(existingIcon);
+      var iconLink = doc.createElement('link');
+      iconLink.rel = 'icon';
+      iconLink.href = meta.icon;
+      doc.head.appendChild(iconLink);
+
+      var style = doc.createElement('style');
+      style.textContent = 'html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#05070f;}iframe{position:fixed;inset:0;width:100%;height:100%;border:0;}';
+      doc.head.appendChild(style);
+
+      while (doc.body.firstChild) doc.body.removeChild(doc.body.firstChild);
+      var frame = doc.createElement('iframe');
+      frame.src = location.origin + '/';
+      frame.title = meta.title;
+      frame.allow = 'fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; microphone; camera; picture-in-picture';
+      frame.allowFullscreen = true;
+      doc.body.appendChild(frame);
+      try { win.opener = null; } catch (e) {}
+
+      setAboutBlankStatus('Opened TSW v2 inside an about:blank clone tab.', 'ok');
+
+      if (cfg.aboutBlankRedirect && !isFramedSession()) {
+        var redirectTarget = cfg.panicUrl || 'https://classroom.google.com';
+        setTimeout(function () {
+          try { location.replace(redirectTarget); } catch (e) { location.href = redirectTarget; }
+        }, 120);
+      }
+      return true;
+    } catch (e) {
+      setAboutBlankStatus('Could not initialize the about:blank clone window.', 'warn');
+      return false;
+    }
+  }
 
   /* Procedural Ambient Rain Audio Generator (Web Audio API, Zero dependencies) */
   var rainAudioCtx = null, rainGain = null;
@@ -12225,6 +12881,29 @@ var STATUS_NOTICE = '';
     }
   }
 
+  function syncDynamicControls() {
+    if (ov) {
+      ov.querySelectorAll('.settings-swatch-btn').forEach(function (btn) {
+        var on = btn.getAttribute('data-accent-val') === cfg.accent;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      ov.querySelectorAll('.settings-seg-btn').forEach(function (btn) {
+        var key = btn.getAttribute('data-seg-for');
+        var val = btn.getAttribute('data-seg-val');
+        var on = (key === 'theme' ? (cfg.theme || 'dark') : (cfg.panel || 'standard')) === val;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    var solidVal = $('set-solid-val');
+    if (solidVal) solidVal.textContent = String(cfg.solid || '#0a0f1c').toLowerCase();
+    var vbrightVal = $('set-vbright-val');
+    if (vbrightVal) vbrightVal.textContent = (parseInt(cfg.vbright, 10) || 60) + '%';
+    var rainVolVal = $('set-rain-vol-val');
+    if (rainVolVal) rainVolVal.textContent = (parseInt(cfg.rainVol, 10) || 40) + '%';
+  }
+
   function apply() {
     var c = ACCENTS[cfg.accent], root = document.documentElement.style;
     root.setProperty('--blue', c);
@@ -12237,12 +12916,12 @@ var STATUS_NOTICE = '';
                       vsrc: cfg.vsrc, vbright: cfg.vbright, accent: c };
     window.TSWSearch = function () { return ENGINES[cfg.engine]; };
     window.TSWClock = cfg.clock; if (window.TSWClockRefresh) window.TSWClockRefresh();
-    var tabPresets = { schoology: { title: 'Schoology', icon: ICONS.schoology }, classroom: { title: 'Google Classroom', icon: ICONS.classroom }, docs: { title: 'Google Docs', icon: ICONS.docs }, canvas: { title: 'Canvas', icon: ICONS.canvas }, khan: { title: 'Khan Academy', icon: ICONS.khan }, clever: { title: 'Clever', icon: ICONS.clever }, powerschool: { title: 'PowerSchool', icon: ICONS.powerschool }, quizlet: { title: 'Quizlet', icon: ICONS.quizlet }, edpuzzle: { title: 'Edpuzzle', icon: ICONS.edpuzzle }, ixl: { title: 'IXL', icon: ICONS.ixl }, nearpod: { title: 'Nearpod', icon: ICONS.nearpod }, moodle: { title: 'Moodle', icon: ICONS.moodle }, teams: { title: 'Microsoft Teams', icon: ICONS.teams }, seesaw: { title: 'Seesaw', icon: ICONS.seesaw }, amplify: { title: 'Amplify', icon: ICONS.amplify }, savvas: { title: 'Savvas', icon: ICONS.savvas }, mhe: { title: 'McGraw Hill', icon: ICONS.mhe } };
-    var tabPreset = tabPresets[cfg.disguise];
-    document.title = tabPreset ? tabPreset.title : (cfg.title || 'TSW v2');
-    $('fav').href = tabPreset ? tabPreset.icon : ICONS[cfg.icon];
+    var meta = currentDisguiseMeta();
+    document.title = meta.title;
+    $('fav').href = meta.icon;
     if (window.TSWVideoSync) window.TSWVideoSync();
     setRainSound(cfg.rain, cfg.rainVol);
+    syncDynamicControls();
   }
 
   function put(k, v) {
@@ -12261,13 +12940,21 @@ var STATUS_NOTICE = '';
     if ($('set-reduced-motion')) $('set-reduced-motion').checked = !!cfg.reducedMotion;
     if ($('set-rain')) $('set-rain').checked = !!cfg.rain;
     if ($('set-rain-vol')) $('set-rain-vol').value = cfg.rainVol || 40;
+    if ($('set-aboutblank-auto')) $('set-aboutblank-auto').checked = !!cfg.aboutBlankAuto;
+    if ($('set-aboutblank-redirect')) $('set-aboutblank-redirect').checked = !!cfg.aboutBlankRedirect;
+    if (isFramedSession()) {
+      setAboutBlankStatus('Currently running inside a cloaked or embedded frame.', 'ok');
+    } else {
+      setAboutBlankStatus('Ready to launch a cloaked tab.', '');
+    }
     var panicRecordBtn = $('set-panic-record');
     var panicStatus = $('set-panic-key-status');
     if (panicRecordBtn) panicRecordBtn.textContent = 'Record a key';
     if (panicStatus) panicStatus.textContent = 'Current key: ' + (cfg.panicKey || 'none');
     if ($('set-panic-url')) $('set-panic-url').value = cfg.panicUrl || '';
     var rWrap = $('rain-vol-wrap');
-    if (rWrap) rWrap.style.display = cfg.rain ? 'block' : 'none';
+    if (rWrap) rWrap.style.display = cfg.rain ? '' : 'none';
+    syncDynamicControls();
   }
 
   var panicRecording = false;
@@ -12314,6 +13001,42 @@ var STATUS_NOTICE = '';
     location.assign(cfg.panicUrl);
   });
 
+  if ($('set-aboutblank-open')) {
+    $('set-aboutblank-open').addEventListener('click', function () { launchAboutBlankClone(false); });
+  }
+  if ($('set-aboutblank-auto')) {
+    $('set-aboutblank-auto').addEventListener('change', function () { put('aboutBlankAuto', this.checked); });
+  }
+  if ($('set-aboutblank-redirect')) {
+    $('set-aboutblank-redirect').addEventListener('change', function () { put('aboutBlankRedirect', this.checked); });
+  }
+
+  if (ov) {
+    ov.addEventListener('click', function (ev) {
+      var swatch = ev.target.closest('.settings-swatch-btn');
+      if (swatch) {
+        var av = swatch.getAttribute('data-accent-val');
+        if (av && ACCENTS[av]) {
+          $('set-accent').value = av;
+          put('accent', av);
+        }
+        return;
+      }
+      var seg = ev.target.closest('.settings-seg-btn');
+      if (seg) {
+        var key = seg.getAttribute('data-seg-for');
+        var val = seg.getAttribute('data-seg-val');
+        if (key === 'theme' && ['dark', 'light'].indexOf(val) >= 0) {
+          if ($('set-theme')) $('set-theme').value = val;
+          put('theme', val);
+        } else if (key === 'panel' && ['standard', 'glass'].indexOf(val) >= 0) {
+          $('set-panel').value = val;
+          put('panel', val);
+        }
+      }
+    });
+  }
+
   $('set-engine').addEventListener('change', function () { put('engine', this.value); });
   if ($('set-reduced-motion')) {
     $('set-reduced-motion').addEventListener('change', function () { put('reducedMotion', this.checked); });
@@ -12324,7 +13047,7 @@ var STATUS_NOTICE = '';
   if ($('set-rain')) {
     $('set-rain').addEventListener('change', function () {
       var rWrap = $('rain-vol-wrap');
-      if (rWrap) rWrap.style.display = this.checked ? 'block' : 'none';
+      if (rWrap) rWrap.style.display = this.checked ? '' : 'none';
       put('rain', this.checked);
     });
   }
@@ -12393,13 +13116,15 @@ var STATUS_NOTICE = '';
 
   $('set-reset').addEventListener('click', function () {
     Object.keys(D).forEach(function (k) { store.del('tsw.' + k); cfg[k] = D[k]; });
-    fill(); apply(); window.TSWVideo.reset();
+    fill(); apply(); window.TSWVideo.reset(); syncCloudSettings();
   });
   $('cog').addEventListener('click', function () {
     fill();
     if (window.TSWCreateAppTab) window.TSWCreateAppTab('Settings','settings','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 1.7-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V22h-2.4v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06-1.7-1.7.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.55-1H5v-2.4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.88l-.06-.06 1.7-1.7.06.06a1.7 1.7 0 0 0 1.88.34 1.7 1.7 0 0 0 1-1.55V5h2.4v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06 1.7 1.7-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.55 1H21v2.4h-.09a1.7 1.7 0 0 0-1.51 1.72z"/></svg>','settings');
     ov.hidden = false;
-    $('set-engine').focus();
+    if (window.TSWRefreshSettingsNav) window.TSWRefreshSettingsNav();
+    var focusTarget = $('settings-search') || $('set-engine');
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
   });
 
   var settingsTabClose = $('settings-tab-close');
@@ -12439,7 +13164,7 @@ var STATUS_NOTICE = '';
     reader.onload=function(){try{
       var backup=JSON.parse(String(reader.result||''));
       if(!backup||!['tsw-settings-backup','tsw-full-backup'].includes(backup.type)||![1,2].includes(backup.version)||!backup.settings||typeof backup.settings!=='object')throw new Error('This is not a supported TSW backup.');
-      var incoming=backup.settings,allowed={engine:['ddg','google','bing','brave','startpage'],bg:['mesh','stars','solid','video','ice','aurora'],season:['auto','snow','bats','off'],accent:['blue','green','pink','orange','violet'],panel:['standard','glass'],clock:['12','24','off'],theme:['dark','light'],icon:['default','doc','globe','blank'],disguise:['none','schoology','classroom','docs']};
+      var incoming=backup.settings,allowed={engine:['ddg','google','bing','brave','startpage'],bg:['mesh','stars','solid','video','ice','aurora'],season:['auto','snow','bats','off'],accent:['holiday','blue','green','pink','orange','violet'],panel:['standard','glass'],clock:['12','24','off'],theme:['dark','light'],icon:['default','doc','globe','blank'],disguise:['none','schoology','classroom','docs','canvas','khan','clever','powerschool','quizlet','edpuzzle','ixl','nearpod','moodle','teams','seesaw','amplify','savvas','mhe']};
       Object.keys(D).forEach(function(key){if(!Object.prototype.hasOwnProperty.call(incoming,key))return;var value=incoming[key];if(allowed[key]&&allowed[key].indexOf(value)<0)return;if(typeof D[key]==='boolean'&&typeof value!=='boolean')return;if(typeof D[key]==='number'&&(typeof value!=='number'||!isFinite(value)))return;if(typeof D[key]==='string'&&typeof value!=='string')return;if(key==='title')value=value.slice(0,40);if(key==='solid'&&!/^#[0-9a-fA-F]{6}$/.test(value))return;if(key==='panicUrl'&&value){try{var parsed=new URL(value);if(!/^https?:$/.test(parsed.protocol))return;value=parsed.href}catch(e){return}}if(key==='panicKey'&&value&&!/^(F[1-9]|F1[0-2]|Escape|[A-Za-z0-9])$/.test(value))return;if(key==='rainVol')value=Math.max(5,Math.min(100,Math.round(value)));if(key==='vbright')value=Math.max(20,Math.min(100,Math.round(value)));cfg[key]=value;store.set('tsw.'+key,value)});
       fill();apply();syncCloudSettings();window.TSWVideo.reset();
       var jobs=[];
@@ -12475,7 +13200,20 @@ var STATUS_NOTICE = '';
     deferred.prompt();
     deferred.userChoice.then(function () { deferred = null; $('install-btn').hidden = true; }, function () {});
   });
+  fill();
   apply();
+  if (cfg.aboutBlankAuto && !isFramedSession()) {
+    try {
+      if (!sessionStorage.getItem('tsw.ab_attempted')) {
+        sessionStorage.setItem('tsw.ab_attempted', '1');
+        window.__tswDeferBoot = true;
+        setTimeout(function () {
+          window.__tswAbRedirecting = true;
+          launchAboutBlankClone(true);
+        }, 180);
+      }
+    } catch (e) {}
+  }
   window.TSWApplySettings = function(newCfg) {
     if (!newCfg) return;
     Object.keys(newCfg).forEach(function(k) { if (k in D) { cfg[k] = newCfg[k]; store.set('tsw.' + k, newCfg[k]); } });
@@ -12484,12 +13222,14 @@ var STATUS_NOTICE = '';
 })();
 
 /* ===================== Full-screen Games Library & Player Workspace ===================== */
-var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
+var tswCurrentGame = { id: '', title: 'Games', url: '', domain: 'gn-math', file: '' };
 
 (function () {
   var PKG_BASE = 'https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5';
   var COVER_BASE = 'https://raw.githubusercontent.com/gn-math/covers/main';
   var RECENT_KEY = 'tsw.recent_games';
+  var RECENT_META_KEY = 'tsw.recent_games_meta';
+  var FAV_KEY = 'tsw.favorite_games';
   var BATCH_SIZE = 48;
 
   var FEATURED_BOOST = {
@@ -12507,6 +13247,7 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
   var isPlayingGame = false;
   var activePlayUrl = '';
   var loaderHideTimer = null;
+  var fsHudTimer = null;
 
   function loadRecentIds() {
     try {
@@ -12515,12 +13256,109 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
     } catch (e) { return []; }
   }
 
+  function loadRecentMeta() {
+    try {
+      var obj = JSON.parse(localStorage.getItem(RECENT_META_KEY) || '{}');
+      return obj && typeof obj === 'object' ? obj : {};
+    } catch (e) { return {}; }
+  }
+
   function recordRecentId(id) {
     var s = String(id);
+    if (!s) return;
     var list = loadRecentIds().filter(function (x) { return x !== s; });
     list.unshift(s);
-    if (list.length > 20) list.length = 20;
+    if (list.length > 24) list.length = 24;
     try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (e) {}
+    try {
+      var meta = loadRecentMeta();
+      var prev = meta[s] && meta[s].count ? meta[s].count : 0;
+      meta[s] = { at: Date.now(), count: prev + 1 };
+      localStorage.setItem(RECENT_META_KEY, JSON.stringify(meta));
+    } catch (e) {}
+  }
+
+  function clearRecentHistory() {
+    try {
+      localStorage.removeItem(RECENT_KEY);
+      localStorage.removeItem(RECENT_META_KEY);
+    } catch (e) {}
+    if (activeCat === 'recent') applyFilter();
+    else syncHeaderState();
+  }
+
+  function loadFavoriteIds() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+      return Array.isArray(arr) ? arr.map(String) : [];
+    } catch (e) { return []; }
+  }
+
+  function saveFavoriteIds(ids) {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(ids)); } catch (e) {}
+  }
+
+  function isFavorite(id) {
+    if (id === undefined || id === null || id === '') return false;
+    return loadFavoriteIds().indexOf(String(id)) !== -1;
+  }
+
+  function toggleFavorite(id) {
+    if (id === undefined || id === null || id === '') return false;
+    var s = String(id);
+    var ids = loadFavoriteIds();
+    var idx = ids.indexOf(s);
+    var next = false;
+    if (idx >= 0) {
+      ids.splice(idx, 1);
+      next = false;
+    } else {
+      ids.unshift(s);
+      next = true;
+    }
+    saveFavoriteIds(ids);
+    syncFavoriteUI();
+    if (!isPlayingGame && activeCat === 'favorites') applyFilter();
+    return next;
+  }
+
+  function formatPlayedAgo(ts) {
+    if (!ts) return 'Recent';
+    var diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diff < 60) return 'Played just now';
+    if (diff < 3600) return 'Played ' + Math.floor(diff / 60) + 'm ago';
+    if (diff < 86400) return 'Played ' + Math.floor(diff / 3600) + 'h ago';
+    return 'Played ' + Math.floor(diff / 86400) + 'd ago';
+  }
+
+  function syncFavoriteUI() {
+    var fav = isFavorite(tswCurrentGame.id);
+    var hasGameId = isPlayingGame && tswCurrentGame.id !== '';
+    var headFav = $('game-fav-btn');
+    if (headFav) {
+      headFav.hidden = !hasGameId;
+      headFav.classList.toggle('is-fav-active', fav);
+      headFav.setAttribute('aria-pressed', fav ? 'true' : 'false');
+      var lbl = headFav.querySelector('.gnm-btn-label');
+      if (lbl) lbl.textContent = fav ? 'Favorited' : 'Favorite';
+    }
+    var fsFav = $('gnm-fs-fav');
+    if (fsFav) {
+      fsFav.hidden = !hasGameId;
+      fsFav.classList.toggle('is-fav-active', fav);
+      fsFav.setAttribute('aria-pressed', fav ? 'true' : 'false');
+      var fsSpan = fsFav.querySelector('span');
+      if (fsSpan) fsSpan.textContent = fav ? 'Favorited' : 'Favorite';
+    }
+    var grid = $('gnmath-grid');
+    if (grid) {
+      grid.querySelectorAll('.gnm-fav-btn[data-game-id]').forEach(function (btn) {
+        var on = isFavorite(btn.getAttribute('data-game-id'));
+        btn.classList.toggle('is-fav', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.title = on ? 'Remove from favorites' : 'Add to favorites';
+      });
+    }
   }
 
   function getMonogram(name) {
@@ -12533,12 +13371,16 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
     var backBtn = $('game-back-btn');
     var reloadBtn = $('game-reload-btn');
     var popoutBtn = $('game-popout-btn');
+    var clearRecentBtn = $('gnmath-clear-recent-btn');
     var titleEl = $('game-head-title');
     var subEl = $('game-head-sub');
 
     if (backBtn) backBtn.hidden = !isPlayingGame;
     if (reloadBtn) reloadBtn.hidden = !isPlayingGame;
     if (popoutBtn) popoutBtn.hidden = !(isPlayingGame && activePlayUrl);
+    if (clearRecentBtn) {
+      clearRecentBtn.hidden = isPlayingGame || activeCat !== 'recent' || !loadRecentIds().length;
+    }
 
     if (isPlayingGame) {
       if (titleEl) titleEl.textContent = tswCurrentGame.title || 'Game';
@@ -12547,13 +13389,18 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       if (titleEl) titleEl.textContent = 'Games';
       if (subEl) subEl.textContent = allGames.length ? (allGames.length + ' games') : '';
     }
+
+    var fsTitle = $('gnm-fs-title');
+    if (fsTitle) fsTitle.textContent = tswCurrentGame.title || 'Game';
+    syncFavoriteUI();
   }
 
   function showLibraryView() {
     isPlayingGame = false;
     activePlayUrl = '';
-    tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
+    tswCurrentGame = { id: '', title: 'Games', url: '', domain: 'gn-math', file: '' };
     if (loaderHideTimer) { clearTimeout(loaderHideTimer); loaderHideTimer = null; }
+    if (fsHudTimer) { clearTimeout(fsHudTimer); fsHudTimer = null; }
     var browserEl = $('gnmath-library-browser');
     var stageEl = $('gnmath-player-stage');
     var loaderEl = $('gnmath-player-loader');
@@ -12562,25 +13409,31 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       try { frame.src = 'about:blank'; } catch (e) {}
     }
     if (loaderEl) loaderEl.hidden = true;
-    if (stageEl) stageEl.hidden = true;
+    if (stageEl) {
+      stageEl.classList.remove('fs-hud-visible');
+      stageEl.hidden = true;
+    }
     if (browserEl) browserEl.hidden = false;
     syncHeaderState();
-    if (activeCat === 'recent') applyFilter();
+    if (activeCat === 'recent' || activeCat === 'favorites') applyFilter();
   }
 
   function launchGameEntry(game) {
     if (!game) return;
     var playUrl = game.file ? ('/api/games/play/' + encodeURIComponent(game.file)) : game.url;
     if (!playUrl) return;
-    if (game.id !== undefined && game.id !== null) recordRecentId(game.id);
-    openEmbeddedGame(game.name || 'Game', playUrl, game.author || 'gn-math', game.file || '');
+    var gid = (game.id !== undefined && game.id !== null) ? String(game.id) : '';
+    if (gid) recordRecentId(gid);
+    openEmbeddedGame(game.name || 'Game', playUrl, game.author || 'gn-math', game.file || '', gid);
   }
 
-  function createCardNode(game) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'gnm-card';
-    btn.setAttribute('aria-label', 'Play ' + game.name);
+  function createCardNode(game, recentMeta) {
+    var gid = (game.id !== undefined && game.id !== null) ? String(game.id) : '';
+    var card = document.createElement('div');
+    card.className = 'gnm-card';
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', 'Play ' + game.name);
 
     var thumb = document.createElement('div');
     thumb.className = 'gnm-thumb';
@@ -12601,6 +13454,24 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       thumb.appendChild(img);
     }
 
+    if (gid) {
+      var favOn = isFavorite(gid);
+      var favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.className = 'gnm-fav-btn' + (favOn ? ' is-fav' : '');
+      favBtn.setAttribute('data-game-id', gid);
+      favBtn.setAttribute('aria-pressed', favOn ? 'true' : 'false');
+      favBtn.setAttribute('aria-label', favOn ? ('Remove ' + game.name + ' from favorites') : ('Favorite ' + game.name));
+      favBtn.title = favOn ? 'Remove from favorites' : 'Add to favorites';
+      favBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+      favBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleFavorite(gid);
+      });
+      thumb.appendChild(favBtn);
+    }
+
     var body = document.createElement('div');
     body.className = 'gnm-card-body';
 
@@ -12610,15 +13481,26 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
 
     var author = document.createElement('div');
     author.className = 'gnm-card-author';
-    author.textContent = game.author || (game.special && game.special.length ? game.special[0] : 'Play in browser');
+    var baseLabel = game.author || (game.special && game.special.length ? game.special[0] : 'Play in browser');
+    if (activeCat === 'recent' && gid && recentMeta && recentMeta[gid]) {
+      author.textContent = baseLabel + ' · ' + formatPlayedAgo(recentMeta[gid].at);
+    } else {
+      author.textContent = baseLabel;
+    }
 
     body.appendChild(title);
     body.appendChild(author);
-    btn.appendChild(thumb);
-    btn.appendChild(body);
+    card.appendChild(thumb);
+    card.appendChild(body);
 
-    btn.addEventListener('click', function () { launchGameEntry(game); });
-    return btn;
+    card.addEventListener('click', function () { launchGameEntry(game); });
+    card.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        launchGameEntry(game);
+      }
+    });
+    return card;
   }
 
   function renderBatch(reset) {
@@ -12638,18 +13520,23 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       if (metaEl) metaEl.textContent = '0 games';
       if (stateBox) {
         stateBox.hidden = false;
-        stateBox.innerHTML = activeCat === 'recent'
-          ? 'You haven\'t launched any games yet. Pick any title from All or Popular to start.'
-          : 'No games match that search.';
+        if (activeCat === 'favorites') {
+          stateBox.textContent = 'No favorite games yet. Click the star on any game card or while playing to save it here.';
+        } else if (activeCat === 'recent') {
+          stateBox.textContent = 'You haven\'t launched any games yet. Pick any title from All or Popular to start.';
+        } else {
+          stateBox.textContent = 'No games match that search.';
+        }
       }
       return;
     }
 
     if (stateBox) stateBox.hidden = true;
+    var recentMeta = activeCat === 'recent' ? loadRecentMeta() : null;
     var nextEnd = Math.min(filteredGames.length, renderedCount + BATCH_SIZE);
     var frag = document.createDocumentFragment();
     for (var i = renderedCount; i < nextEnd; i++) {
-      frag.appendChild(createCardNode(filteredGames[i]));
+      frag.appendChild(createCardNode(filteredGames[i], recentMeta));
     }
     grid.appendChild(frag);
     renderedCount = nextEnd;
@@ -12676,11 +13563,17 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
     var recentOrder = {};
     recentIds.forEach(function (id, idx) { recentOrder[id] = idx; });
 
+    var favIds = activeCat === 'favorites' ? loadFavoriteIds() : [];
+    var favOrder = {};
+    favIds.forEach(function (id, idx) { favOrder[id] = idx; });
+
     filteredGames = allGames.filter(function (g) {
       if (activeCat === 'featured') {
         if (!g.featured && !FEATURED_BOOST[String(g.id)]) return false;
       } else if (activeCat === 'recent') {
         if (recentOrder[String(g.id)] === undefined) return false;
+      } else if (activeCat === 'favorites') {
+        if (favOrder[String(g.id)] === undefined) return false;
       } else if (activeCat !== 'all') {
         if (!Array.isArray(g.special) || g.special.indexOf(activeCat) === -1) return false;
       }
@@ -12696,6 +13589,10 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       filteredGames.sort(function (a, b) {
         return (recentOrder[String(a.id)] || 0) - (recentOrder[String(b.id)] || 0);
       });
+    } else if (activeCat === 'favorites') {
+      filteredGames.sort(function (a, b) {
+        return (favOrder[String(a.id)] || 0) - (favOrder[String(b.id)] || 0);
+      });
     } else if (activeCat === 'featured') {
       filteredGames.sort(function (a, b) {
         var bs = (FEATURED_BOOST[String(b.id)] || 0) - (FEATURED_BOOST[String(a.id)] || 0);
@@ -12703,6 +13600,7 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       });
     }
 
+    syncHeaderState();
     renderBatch(true);
   }
 
@@ -12781,7 +13679,7 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       });
   }
 
-  window.openEmbeddedGame = function (title, url, domain, file) {
+  window.openEmbeddedGame = function (title, url, domain, file, gameId) {
     ['settings', 'addlink', 'info', 'log', 'gta-modal', 'admin-modal'].forEach(function (id) {
       var el = $(id); if (el) el.hidden = true;
     });
@@ -12789,9 +13687,18 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       window.TSWCreateAppTab('Games', 'game-tab', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r=".7"/><circle cx="18.5" cy="13.5" r=".7"/></svg>', 'games');
     }
 
+    var resolvedId = gameId ? String(gameId) : '';
+    if (!resolvedId && allGames.length) {
+      var match = allGames.find(function (g) {
+        return (file && g.file === file) || (url && g.url === url);
+      });
+      if (match && match.id !== undefined && match.id !== null) resolvedId = String(match.id);
+    }
+
     isPlayingGame = true;
     activePlayUrl = url || '';
     tswCurrentGame = {
+      id: resolvedId,
       title: title || 'Game',
       url: activePlayUrl,
       domain: domain || 'gn-math',
@@ -12875,8 +13782,55 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
   window.TSWGameIsPlaying = function () { return isPlayingGame; };
   window.TSWGameBackToLibrary = showLibraryView;
 
+  function revealFsHud(delayMs) {
+    var stage = $('gnmath-player-stage');
+    if (!stage || document.fullscreenElement !== stage && document.webkitFullscreenElement !== stage) return;
+    stage.classList.add('fs-hud-visible');
+    if (fsHudTimer) clearTimeout(fsHudTimer);
+    fsHudTimer = setTimeout(function () {
+      stage.classList.remove('fs-hud-visible');
+    }, delayMs || 2200);
+  }
+
+  var stageEl = $('gnmath-player-stage');
+  var fsHoverZone = $('gnm-fs-hover-zone');
+  var fsHud = $('gnmath-fs-hud');
+  if (fsHoverZone) {
+    fsHoverZone.addEventListener('mouseenter', function () { revealFsHud(2400); });
+  }
+  if (fsHud) {
+    fsHud.addEventListener('mouseenter', function () {
+      if (fsHudTimer) { clearTimeout(fsHudTimer); fsHudTimer = null; }
+      if (stageEl) stageEl.classList.add('fs-hud-visible');
+    });
+    fsHud.addEventListener('mouseleave', function () { revealFsHud(1400); });
+  }
+  if (stageEl) {
+    stageEl.addEventListener('mousemove', function (ev) {
+      if (document.fullscreenElement !== stageEl && document.webkitFullscreenElement !== stageEl) return;
+      if (ev.clientY <= 84) revealFsHud(2200);
+    }, { passive: true });
+  }
+  function onFullscreenChange() {
+    if (!stageEl) return;
+    var active = document.fullscreenElement === stageEl || document.webkitFullscreenElement === stageEl;
+    if (active) {
+      revealFsHud(2400);
+    } else {
+      if (fsHudTimer) { clearTimeout(fsHudTimer); fsHudTimer = null; }
+      stageEl.classList.remove('fs-hud-visible');
+    }
+  }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
   var backBtn = $('game-back-btn');
   if (backBtn) backBtn.addEventListener('click', showLibraryView);
+
+  var favHeadBtn = $('game-fav-btn');
+  if (favHeadBtn) favHeadBtn.addEventListener('click', function () {
+    if (tswCurrentGame.id) toggleFavorite(tswCurrentGame.id);
+  });
 
   var reloadBtn = $('game-reload-btn');
   if (reloadBtn) reloadBtn.addEventListener('click', window.reloadCork7);
@@ -12896,6 +13850,38 @@ var tswCurrentGame = { title: 'Games', url: '', domain: 'gn-math', file: '' };
       target.requestFullscreen().catch(function () {});
     }
   });
+
+  var fsBackBtn = $('gnm-fs-back');
+  if (fsBackBtn) fsBackBtn.addEventListener('click', function () {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try {
+        Promise.resolve(document.exitFullscreen()).catch(function () {}).then(showLibraryView);
+      } catch (e) {
+        showLibraryView();
+      }
+    } else {
+      showLibraryView();
+    }
+  });
+  var fsFavBtn = $('gnm-fs-fav');
+  if (fsFavBtn) fsFavBtn.addEventListener('click', function () {
+    if (tswCurrentGame.id) toggleFavorite(tswCurrentGame.id);
+    revealFsHud(2200);
+  });
+  var fsReloadBtn = $('gnm-fs-reload');
+  if (fsReloadBtn) fsReloadBtn.addEventListener('click', function () {
+    window.reloadCork7();
+    revealFsHud(2200);
+  });
+  var fsExitBtn = $('gnm-fs-exit');
+  if (fsExitBtn) fsExitBtn.addEventListener('click', function () {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { Promise.resolve(document.exitFullscreen()).catch(function () {}); } catch (e) {}
+    }
+  });
+
+  var clearRecentBtn = $('gnmath-clear-recent-btn');
+  if (clearRecentBtn) clearRecentBtn.addEventListener('click', clearRecentHistory);
 
   var tabsEl = $('gnmath-tabs');
   if (tabsEl) {
@@ -13050,18 +14036,8 @@ document.addEventListener('keydown', function (ev) {
   var cancelCreateBtn = $('pm-cancel-create');
 
   function triggerRateBackoff(retryAfterHeader, statusCode) {
-    var sec = parseInt(retryAfterHeader || '', 10);
-    var prevStep = window.__tswRateStep || 0;
-    var waitMs = (Number.isFinite(sec) && sec > 0)
-      ? Math.min(120000, sec * 1000)
-      : Math.min(60000, 15000 * Math.pow(2, Math.min(2, prevStep)));
-    window.__tswRateStep = Math.min(3, prevStep + 1);
-    window.__tswRateLimitUntil = Math.max(window.__tswRateLimitUntil || 0, Date.now() + waitMs);
-    window.__tswLastRateCode = statusCode || 429;
+    if (window.TSWTriggerRateBackoff) window.TSWTriggerRateBackoff(retryAfterHeader, statusCode);
   }
-  window.TSWIsRateLimited = function () {
-    return (window.__tswRateLimitUntil || 0) > Date.now();
-  };
 
   function api(endpoint, method, body) {
     var headers = {
@@ -13085,17 +14061,18 @@ document.addEventListener('keydown', function (ev) {
         if (raw) {
           try { data = JSON.parse(raw); } catch (e) { data = null; }
         }
-        if (res.status === 429) {
+        var isRateMsg = res.status === 429 || (raw && raw.length < 180 && /rate\s*exceeded/i.test(raw));
+        if (isRateMsg) {
           triggerRateBackoff(res.headers.get('retry-after'), 429);
-        } else if (res.ok) {
-          window.__tswRateStep = 0;
+        } else if (res.ok && window.TSWResetRateBackoff) {
+          window.TSWResetRateBackoff();
         }
-        if (!res.ok) {
-          var fallbackMsg = res.status === 429
+        if (!res.ok || isRateMsg) {
+          var fallbackMsg = isRateMsg
             ? 'Rate limit reached. Slowing background checks automatically.'
             : (raw && raw.length < 180 && raw.indexOf('<') === -1 ? raw.trim() : ('API error: ' + res.status));
           var err = new Error((data && data.error) ? data.error : fallbackMsg);
-          err.status = res.status;
+          err.status = isRateMsg ? 429 : res.status;
           throw err;
         }
         return data || {};
@@ -13534,7 +14511,15 @@ document.addEventListener('keydown', function (ev) {
     return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  var authBootProfiles = null;
+  var guestProfileCacheKey = 'tsw.guest_profiles.' + clientId;
+  function invalidateGuestProfileCache() {
+    authBootProfiles = null;
+    if (window.TSWClearCache) window.TSWClearCache(guestProfileCacheKey, false);
+  }
+
   function checkAuth() {
+    authBootProfiles = null;
     if (!authToken) {
       currentUser = null;
       updateAuthUI();
@@ -13543,6 +14528,9 @@ document.addEventListener('keydown', function (ev) {
     return api('/api/auth/me').then(function (res) {
       if (res && res.authenticated && res.user) {
         currentUser = res.user;
+        if (Array.isArray(res.profiles) && res.profiles.length) {
+          authBootProfiles = res.profiles;
+        }
       } else {
         authToken = '';
         store.remove(AUTH_TOKEN_KEY);
@@ -13555,16 +14543,36 @@ document.addEventListener('keydown', function (ev) {
     });
   }
 
-  function loadProfiles() {
+  function applyLoadedProfiles(list) {
+    profiles = list;
+    var savedId = store.get('tsw.active_profile_id', null);
+    var found = profiles.find(function (p) { return p.id === savedId; }) ||
+                profiles.find(function (p) { return p.isDefault; }) ||
+                profiles[0];
+    applyActiveProfile(found);
+    renderModalList();
+  }
+
+  function loadProfiles(forceRefresh) {
+    if (!forceRefresh && Array.isArray(authBootProfiles) && authBootProfiles.length) {
+      var bootList = authBootProfiles;
+      authBootProfiles = null;
+      applyLoadedProfiles(bootList);
+      return Promise.resolve();
+    }
+    if (!forceRefresh && !authToken && window.TSWReadCache) {
+      var cachedGuest = window.TSWReadCache(guestProfileCacheKey, 180000, false);
+      if (Array.isArray(cachedGuest) && cachedGuest.length) {
+        applyLoadedProfiles(cachedGuest);
+        return Promise.resolve();
+      }
+    }
     return api('/api/profiles').then(function (data) {
       if (data && data.success && Array.isArray(data.profiles)) {
-        profiles = data.profiles;
-        var savedId = store.get('tsw.active_profile_id', null);
-        var found = profiles.find(function (p) { return p.id === savedId; }) ||
-                    profiles.find(function (p) { return p.isDefault; }) ||
-                    profiles[0];
-        applyActiveProfile(found);
-        renderModalList();
+        if (!authToken && window.TSWWriteCache) {
+          window.TSWWriteCache(guestProfileCacheKey, data.profiles, false);
+        }
+        applyLoadedProfiles(data.profiles);
       }
     }).catch(function (err) {
       console.error('Failed to load profiles from Cloud SQL:', err);
@@ -13572,6 +14580,7 @@ document.addEventListener('keydown', function (ev) {
   }
 
   function switchProfile(id) {
+    invalidateGuestProfileCache();
     var target = profiles.find(function (p) { return p.id === id; });
     if (!target) return;
     applyActiveProfile(target);
@@ -13581,6 +14590,7 @@ document.addEventListener('keydown', function (ev) {
 
   function saveActiveShortcuts(newList) {
     if (!activeProfile) return;
+    invalidateGuestProfileCache();
     activeProfile.shortcuts = JSON.stringify(newList);
     renderShortcuts(newList);
     api('/api/profiles/' + activeProfile.id, 'PUT', {
@@ -14336,11 +15346,18 @@ document.addEventListener('keydown', function (ev) {
     }
   }
 
+  var aiModelsLastLoaded = 0;
   function loadAiModels() {
-    fetch('/api/ai/models', { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    if (Date.now() - aiModelsLastLoaded < 60000) return;
+    if (window.TSWIsRateLimited && window.TSWIsRateLimited()) return;
+    fetch('/api/ai/models', { cache: 'default' })
+      .then(function (r) {
+        if (r.status === 429 && window.TSWTriggerRateBackoff) window.TSWTriggerRateBackoff(r.headers.get('retry-after'), 429);
+        return r.ok ? r.json() : null;
+      })
       .then(function (data) {
         if (data && data.success && Array.isArray(data.providers) && data.providers.length) {
+          aiModelsLastLoaded = Date.now();
           aiCatalog = data.providers;
           renderAiSwitcher();
         }
@@ -14711,7 +15728,6 @@ document.addEventListener('keydown', function (ev) {
     });
   }
   renderAiSwitcher();
-  loadAiModels();
 
   function tswAiToast(message, kind) {
     var toast = document.getElementById('tsw-ai-toast');
@@ -15030,10 +16046,18 @@ document.addEventListener('keydown', function (ev) {
     $('addlink').hidden = true;
   });
 
-  // Initial load: check auth then load Cloud SQL profiles
-  checkAuth().then(function () {
-    loadProfiles();
-  });
+  // Initial load: check auth (which returns profiles) then apply profiles
+  if (window.TSWScheduleBootWork) {
+    window.TSWScheduleBootWork(function () {
+      checkAuth().then(function () {
+        if (!window.__tswAbRedirecting) loadProfiles();
+      });
+    }, 0);
+  } else {
+    checkAuth().then(function () {
+      loadProfiles();
+    });
+  }
 
   window.TSWProfiles = {
     load: loadProfiles,
@@ -15061,62 +16085,93 @@ document.addEventListener('keydown', function (ev) {
 (function initWeatherAndGeo() {
   var el = $('home-weather');
 
+  function paintWeatherPayload(wData, label) {
+    if (!el || !wData || !wData.current) return false;
+    var temp = Math.round(wData.current.temperature_2m);
+    var code = wData.current.weather_code;
+    var desc = 'Clear';
+    var icon = '☀️';
+    if (code === 0) { desc = 'Clear'; icon = '☀️'; }
+    else if (code <= 3) { desc = 'Partly Cloudy'; icon = '⛅'; }
+    else if (code <= 48) { desc = 'Foggy'; icon = '🌫️'; }
+    else if (code <= 67 || (code >= 80 && code <= 82)) { desc = 'Rain'; icon = '🌧️'; }
+    else if (code <= 77 || (code >= 85 && code <= 86)) { desc = 'Snow'; icon = '❄️'; }
+    else if (code >= 95) { desc = 'Storms'; icon = '⛈️'; }
+    el.innerHTML = '<span style="font-size:1rem;flex:none;">' + icon + '</span> <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + temp + '°F · ' + desc + (label ? ' (' + label + ')' : '') + '</span>';
+    el.style.display = 'inline-flex';
+    return true;
+  }
+
   function fetchWeatherForCoords(lat, lon, label) {
     if (!el) return;
+    var cachedWeather = window.TSWReadCache ? window.TSWReadCache('tsw.weather_cache', 10 * 60 * 1000, true) : null;
+    if (cachedWeather && cachedWeather.data && paintWeatherPayload(cachedWeather.data, cachedWeather.label || label)) {
+      return;
+    }
     fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code&temperature_unit=fahrenheit')
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (data && data.current) {
-          var temp = Math.round(data.current.temperature_2m);
-          var code = data.current.weather_code;
-          var desc = 'Clear';
-          var icon = '☀️';
-          if (code === 0) { desc = 'Clear'; icon = '☀️'; }
-          else if (code <= 3) { desc = 'Partly Cloudy'; icon = '⛅'; }
-          else if (code <= 48) { desc = 'Foggy'; icon = '🌫️'; }
-          else if (code <= 67 || (code >= 80 && code <= 82)) { desc = 'Rain'; icon = '🌧️'; }
-          else if (code <= 77 || (code >= 85 && code <= 86)) { desc = 'Snow'; icon = '❄️'; }
-          else if (code >= 95) { desc = 'Storms'; icon = '⛈️'; }
-          el.innerHTML = '<span style="font-size:1rem;flex:none;">' + icon + '</span> <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + temp + '°F · ' + desc + (label ? ' (' + label + ')' : '') + '</span>';
-          el.style.display = 'inline-flex';
+        if (paintWeatherPayload(data, label) && window.TSWWriteCache) {
+          window.TSWWriteCache('tsw.weather_cache', { data: data, label: label || '' }, true);
         }
       }).catch(function (e) {
         console.warn('Weather fetch warning:', e);
       });
   }
 
-  // Fetch IP-based location and timezone from backend /api/geo
-  fetch('/api/geo')
-    .then(function (r) { return r.json(); })
-    .then(function (geo) {
-      if (geo && geo.success && typeof geo.latitude === 'number' && typeof geo.longitude === 'number') {
-        window.TSWUserGeo = geo;
-        if (window.TSWClockRefresh) window.TSWClockRefresh();
-        var label = geo.city || geo.region || '';
-        fetchWeatherForCoords(geo.latitude, geo.longitude, label);
-      } else {
-        throw new Error('IP geo fallback needed');
-      }
-    })
-    .catch(function () {
-      // If IP lookup is unavailable, ask the browser for the device's actual location.
-      var fallbackTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      window.TSWUserGeo = { timezone: fallbackTz };
+  function loadGeoAndWeather() {
+    var cachedGeo = window.TSWReadCache ? window.TSWReadCache('tsw.geo_cache', 30 * 60 * 1000, true) : null;
+    if (cachedGeo && cachedGeo.success && typeof cachedGeo.latitude === 'number' && typeof cachedGeo.longitude === 'number') {
+      window.TSWUserGeo = cachedGeo;
       if (window.TSWClockRefresh) window.TSWClockRefresh();
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(function (position) {
-          fetchWeatherForCoords(position.coords.latitude, position.coords.longitude, '');
-        }, function () {
-          if (el) {
-            el.textContent = 'Weather unavailable — location access is off';
-            el.style.display = 'inline-flex';
-          }
-        }, { timeout: 7000, maximumAge: 300000 });
-      } else if (el) {
-        el.textContent = 'Weather unavailable for this location';
-        el.style.display = 'inline-flex';
-      }
-    });
+      fetchWeatherForCoords(cachedGeo.latitude, cachedGeo.longitude, cachedGeo.city || cachedGeo.region || '');
+      return;
+    }
+    if (window.TSWIsRateLimited && window.TSWIsRateLimited()) return;
+    fetch('/api/geo')
+      .then(function (r) {
+        if (r.status === 429 && window.TSWTriggerRateBackoff) {
+          window.TSWTriggerRateBackoff(r.headers.get('retry-after'), 429);
+          throw new Error('rate limited');
+        }
+        return r.json();
+      })
+      .then(function (geo) {
+        if (geo && geo.success && typeof geo.latitude === 'number' && typeof geo.longitude === 'number') {
+          if (window.TSWWriteCache) window.TSWWriteCache('tsw.geo_cache', geo, true);
+          window.TSWUserGeo = geo;
+          if (window.TSWClockRefresh) window.TSWClockRefresh();
+          var label = geo.city || geo.region || '';
+          fetchWeatherForCoords(geo.latitude, geo.longitude, label);
+        } else {
+          throw new Error('IP geo fallback needed');
+        }
+      })
+      .catch(function () {
+        var fallbackTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        window.TSWUserGeo = { timezone: fallbackTz };
+        if (window.TSWClockRefresh) window.TSWClockRefresh();
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(function (position) {
+            fetchWeatherForCoords(position.coords.latitude, position.coords.longitude, '');
+          }, function () {
+            if (el) {
+              el.textContent = 'Weather unavailable — location access is off';
+              el.style.display = 'inline-flex';
+            }
+          }, { timeout: 7000, maximumAge: 300000 });
+        } else if (el) {
+          el.textContent = 'Weather unavailable for this location';
+          el.style.display = 'inline-flex';
+        }
+      });
+  }
+
+  if (window.TSWScheduleBootWork) {
+    window.TSWScheduleBootWork(loadGeoAndWeather, 350);
+  } else {
+    loadGeoAndWeather();
+  }
 })();
 
 /* ===================== Guided First-Time Tour ===================== */
@@ -16727,18 +17782,6 @@ document.addEventListener('keydown', function (ev) {
     publicFeedBox.addEventListener('click', function (ev) {
       var reportBtn = ev.target.closest('[data-report-pub]');
       if (reportBtn) { handleLocalMessageReport(reportBtn, 'public'); return; }
-    });
-  }
-  if (chatFeedBox) {
-    chatFeedBox.addEventListener('click', function (ev) {
-      var reportBtn = ev.target.closest('[data-report-dm]');
-      if (reportBtn) { handleLocalMessageReport(reportBtn, 'dm'); return; }
-    });
-  }
-
-  // Public messages actions (Edit & Delete)
-  if (publicFeedBox) {
-    publicFeedBox.addEventListener('click', function (ev) {
       var delBtn = ev.target.closest('[data-del-pub]');
       if (delBtn) {
         var id = parseInt(delBtn.getAttribute('data-del-pub'), 10);
@@ -17273,36 +18316,40 @@ document.addEventListener('keydown', function (ev) {
     });
   }
 
+  function applyUnreadNotificationSummary(res) {
+    if (!res || !res.success) return;
+    var total = res.totalUnread || 0;
+    var bySender = res.bySender || {};
+    var changed = false;
+    if (friends && friends.length > 0) {
+      friends.forEach(function (f) {
+        var c = bySender[f.friendId] || 0;
+        var isUnread = c > 0;
+        if (f.unread !== isUnread || f.unreadCount !== c) {
+          f.unread = isUnread;
+          f.unreadCount = c;
+          changed = true;
+        }
+      });
+      if (changed) {
+        sortFriends();
+        renderFriendsList();
+      }
+    }
+    updateChatAttention(total);
+  }
+  window.TSWApplyUnreadNotifications = applyUnreadNotificationSummary;
+
   function checkLiveNotifications() {
     var user = getCurrentUser();
     if (!user) {
       updateChatAttention(0);
-      return;
+      return Promise.resolve();
     }
-    api('/api/chat/notifications?t=' + Date.now(), 'GET').then(function (res) {
-      if (res && res.success) {
-        var total = res.totalUnread || 0;
-        var bySender = res.bySender || {};
-        var changed = false;
-        if (friends && friends.length > 0) {
-          friends.forEach(function (f) {
-            var c = bySender[f.friendId] || 0;
-            var isUnread = c > 0;
-            if (f.unread !== isUnread || f.unreadCount !== c) {
-              f.unread = isUnread;
-              f.unreadCount = c;
-              changed = true;
-            }
-          });
-          if (changed) {
-            sortFriends();
-            renderFriendsList();
-          }
-        }
-        updateChatAttention(total);
-      }
+    if (window.TSWIsRateLimited && window.TSWIsRateLimited()) return Promise.resolve();
+    return api('/api/chat/notifications?t=' + Date.now(), 'GET').then(function (res) {
+      applyUnreadNotificationSummary(res);
     }).catch(function () {});
-
   }
 
   var currentActiveAlertId = null;
@@ -17699,6 +18746,8 @@ document.addEventListener('keydown', function (ev) {
   // DM actions (Edit & Delete)
   if (chatFeedBox) {
     chatFeedBox.addEventListener('click', function (ev) {
+      var reportBtn = ev.target.closest('[data-report-dm]');
+      if (reportBtn) { handleLocalMessageReport(reportBtn, 'dm'); return; }
       var delBtn = ev.target.closest('[data-del-msg]');
       if (delBtn) {
         var id = parseInt(delBtn.getAttribute('data-del-msg'), 10);
@@ -17730,24 +18779,18 @@ document.addEventListener('keydown', function (ev) {
   }
 
   var pollTickCount = 0;
-  var lastBgNotifCheckAt = 0;
   var pollTickBusy = false;
 
   function runPollCycle(forceImmediate) {
     if (document.hidden || pollTickBusy) return;
     if (window.TSWIsRateLimited && window.TSWIsRateLimited()) return;
-    var now = Date.now();
     var chatOpen = !!(chatModal && !chatModal.hidden);
-
-    // When Chat is closed, check unread badge notifications only every 20s (instead of 2.5s)
     if (!chatOpen) {
-      if (!forceImmediate && now - lastBgNotifCheckAt < 20000) return;
-      lastBgNotifCheckAt = now;
-      checkLiveNotifications();
+      stopPolling();
       return;
     }
 
-    // When Chat is open, poll the active view every 4.5s (deduplicated)
+    // Poll active open Chat view every 4.5s (deduplicated)
     pollTickBusy = true;
     pollTickCount++;
     var tasks = [];
@@ -17777,6 +18820,7 @@ document.addEventListener('keydown', function (ev) {
 
   function startPolling() {
     stopPolling();
+    if (!chatModal || chatModal.hidden) return;
     runPollCycle(true);
     pollTimer = setInterval(function () {
       runPollCycle(false);
@@ -17784,7 +18828,7 @@ document.addEventListener('keydown', function (ev) {
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && pollTimer) {
+    if (!document.hidden && chatModal && !chatModal.hidden && pollTimer) {
       runPollCycle(true);
     }
   });
@@ -18162,7 +19206,6 @@ document.addEventListener('keydown', function (ev) {
     });
     return mentionsLoadPromise;
   }
-  loadMentionsList();
 
   function setupMentionAutocomplete(inputEl) {
     if (!inputEl) return;
@@ -18319,7 +19362,6 @@ document.addEventListener('keydown', function (ev) {
     },
     stopPolling: stopPolling
   };
-  startPolling();
 })();
 
 /* ===================== Cloud Admin & Metrics ===================== */
@@ -19054,80 +20096,106 @@ document.addEventListener('keydown', function (ev) {
 </script>
 
 <script>
-/* Keep signed-in presence and owner alerts working even when Chat is closed. */
+/* Keep signed-in presence, unread DM badge, and owner alerts synced via one lightweight /api/chat/pulse call. */
 (function initGlobalPresenceAndAlerts() {
-  var lastPresence = 0;
-  var alertCheckBusy = false;
+  var lastPulseAt = 0;
+  var pulseBusy = false;
 
   function getProfileApi() {
     return window.TSWProfiles || null;
   }
 
-  function heartbeatAndCheckAlerts() {
-    if (document.hidden) return;
+  function applyCachedPulseSummary() {
+    var cached = window.TSWReadCache ? window.TSWReadCache('tsw.pulse_summary', 45000, true) : null;
+    if (cached && window.TSWApplyUnreadNotifications) {
+      window.TSWApplyUnreadNotifications(cached);
+    }
+  }
+
+  function heartbeatAndCheckAlerts(fromVisibility) {
+    if (document.hidden || pulseBusy) return;
     if (window.TSWIsRateLimited && window.TSWIsRateLimited()) return;
     var profiles = getProfileApi();
     if (!profiles || !profiles.getToken || !profiles.getToken()) return;
 
     var now = Date.now();
+    if (fromVisibility && now - lastPulseAt < 20000) return;
+
+    // Cross-tab lease so multiple open tabs share pulse results instead of multiplying requests
+    if (window.TSWCrossTabLease && !window.TSWCrossTabLease('tsw.lease.pulse', 35000)) {
+      applyCachedPulseSummary();
+      return;
+    }
+
+    lastPulseAt = now;
+    pulseBusy = true;
     var token = profiles.getToken();
     var headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' };
     if (profiles.getClientId) headers['x-client-id'] = profiles.getClientId();
 
-    if (now - lastPresence >= 45000) {
-      lastPresence = now;
-      fetch('/api/chat/presence', {
-        method: 'POST', headers: headers, body: '{}', credentials: 'same-origin', cache: 'no-store'
-      }).then(function (response) {
-        if (response.status === 429) {
-          window.__tswRateLimitUntil = Math.max(window.__tswRateLimitUntil || 0, Date.now() + 20000);
-        }
-        if (!response.ok) throw new Error('Presence update failed: ' + response.status);
-      }).catch(function (error) {
-        lastPresence = 0;
-        console.warn('[TSW] Presence heartbeat failed:', error);
-      });
-    }
-
-    if (alertCheckBusy) return;
-    var popup = document.getElementById('user-alert-popup');
-    if (!popup || !popup.hidden) return;
-    alertCheckBusy = true;
-    fetch('/api/users/me/alerts?t=' + now, {
-      method: 'GET', headers: headers, credentials: 'same-origin', cache: 'no-store'
+    fetch('/api/chat/pulse', {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({ updatePresence: true }),
+      credentials: 'same-origin',
+      cache: 'no-store'
     }).then(function (response) {
-      if (response.status === 429) {
-        window.__tswRateLimitUntil = Math.max(window.__tswRateLimitUntil || 0, Date.now() + 20000);
+      if (response.status === 429 && window.TSWTriggerRateBackoff) {
+        window.TSWTriggerRateBackoff(response.headers.get('retry-after'), 429);
       }
-      if (!response.ok) throw new Error('Alert check failed: ' + response.status);
-      return response.json();
+      return response.text().then(function (raw) {
+        if (raw && raw.length < 180 && /rate\s*exceeded/i.test(raw)) {
+          if (window.TSWTriggerRateBackoff) window.TSWTriggerRateBackoff(response.headers.get('retry-after'), 429);
+          throw new Error('Rate exceeded');
+        }
+        if (!response.ok) throw new Error('Pulse check failed: ' + response.status);
+        try { return JSON.parse(raw); } catch (e) { return null; }
+      });
     }).then(function (res) {
-      if (!res || !res.success || !Array.isArray(res.alerts) || !res.alerts.length || !popup.hidden) return;
-      var alertItem = res.alerts[0];
-      window.__tswCurrentGlobalAlertId = alertItem.id;
-      window.__tswCurrentAlertQueue = res.alerts.slice(1);
-      var body = document.getElementById('user-alert-message-body');
-      var time = document.getElementById('user-alert-time');
-      var title = document.getElementById('user-alert-title');
-      if (body) body.textContent = alertItem.message || '';
-      if (time) {
-        var created = alertItem.createdAt ? new Date(alertItem.createdAt) : new Date();
-        time.textContent = isNaN(created.getTime()) ? 'Just now' : created.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      if (!res || !res.success) return;
+      if (window.TSWWriteCache) {
+        window.TSWWriteCache('tsw.pulse_summary', {
+          success: true,
+          totalUnread: res.totalUnread || 0,
+          bySender: res.bySender || {}
+        }, true);
       }
-      if (title) title.textContent = alertItem.sender ? 'Notice from @' + alertItem.sender : 'Notice from Owner';
-      popup.hidden = false;
-      popup.style.display = 'flex';
+      if (window.TSWApplyUnreadNotifications) {
+        window.TSWApplyUnreadNotifications(res);
+      }
+      var popup = document.getElementById('user-alert-popup');
+      if (popup && popup.hidden && Array.isArray(res.alerts) && res.alerts.length) {
+        var alertItem = res.alerts[0];
+        window.__tswCurrentGlobalAlertId = alertItem.id;
+        window.__tswCurrentAlertQueue = res.alerts.slice(1);
+        var body = document.getElementById('user-alert-message-body');
+        var time = document.getElementById('user-alert-time');
+        var title = document.getElementById('user-alert-title');
+        if (body) body.textContent = alertItem.message || '';
+        if (time) {
+          var created = alertItem.createdAt ? new Date(alertItem.createdAt) : new Date();
+          time.textContent = isNaN(created.getTime()) ? 'Just now' : created.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        }
+        if (title) title.textContent = alertItem.sender ? 'Notice from @' + alertItem.sender : 'Notice from Owner';
+        popup.hidden = false;
+        popup.style.display = 'flex';
+      }
     }).catch(function (error) {
-      console.warn('[TSW] Alert delivery check failed:', error);
+      console.warn('[TSW] Pulse update warning:', error);
     }).finally(function () {
-      alertCheckBusy = false;
+      pulseBusy = false;
     });
   }
 
-  heartbeatAndCheckAlerts();
-  window.setInterval(heartbeatAndCheckAlerts, 20000);
+  applyCachedPulseSummary();
+  if (window.TSWScheduleBootWork) {
+    window.TSWScheduleBootWork(function () { heartbeatAndCheckAlerts(false); }, 2500);
+  } else {
+    setTimeout(function () { heartbeatAndCheckAlerts(false); }, 2500);
+  }
+  window.setInterval(function () { heartbeatAndCheckAlerts(false); }, 45000);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) heartbeatAndCheckAlerts();
+    if (!document.hidden) heartbeatAndCheckAlerts(true);
   });
 })();
 </script>
@@ -19141,8 +20209,14 @@ document.addEventListener('keydown', function (ev) {
   var content=root.querySelector('.settings-content');
   var nav=root.querySelector('.settings-nav');
   if(!content||!nav)return;
+
   var buttons=Array.prototype.slice.call(nav.querySelectorAll('[data-settings-target]'));
-  var sections=buttons.map(function(b){return document.getElementById(b.getAttribute('data-settings-target'));}).filter(Boolean);
+  var sections=Array.prototype.slice.call(content.querySelectorAll('.settings-section[data-section]'));
+  var searchInput=document.getElementById('settings-search');
+  var searchClear=document.getElementById('settings-search-clear');
+  var emptyBox=document.getElementById('settings-search-empty');
+  var emptyQuery=document.getElementById('settings-search-query');
+
   function activate(id){
     buttons.forEach(function(b){
       var on=b.getAttribute('data-settings-target')===id;
@@ -19150,24 +20224,95 @@ document.addEventListener('keydown', function (ev) {
       if(on)b.setAttribute('aria-current','location');else b.removeAttribute('aria-current');
     });
   }
+
   function updateActive(){
-    if(!sections.length)return;
+    var visible=sections.filter(function(s){return !s.hidden;});
+    if(!visible.length)return;
     var box=content.getBoundingClientRect();
-    var current=sections[0];
-    sections.forEach(function(section){
-      if(section.getBoundingClientRect().top<=box.top+Math.min(170,box.height*.28))current=section;
+    var current=visible[0];
+    visible.forEach(function(section){
+      if(section.getBoundingClientRect().top<=box.top+Math.min(180,box.height*.32))current=section;
     });
-    if(content.scrollTop+content.clientHeight>=content.scrollHeight-8)current=sections[sections.length-1];
-    activate(current.id);
+    if(content.scrollTop+content.clientHeight>=content.scrollHeight-8)current=visible[visible.length-1];
+    activate(current.getAttribute('data-section'));
   }
+
+  function applySettingsFilter(){
+    var raw=searchInput?(searchInput.value||''):'';
+    var q=raw.trim().toLowerCase();
+    if(searchClear)searchClear.hidden=!raw;
+    var totalMatched=0;
+    var rainToggle=document.getElementById('set-rain');
+    var rainEnabled=rainToggle?!!rainToggle.checked:false;
+
+    sections.forEach(function(section){
+      var rows=Array.prototype.slice.call(section.querySelectorAll('.setting-row'));
+      var sectionMatch=0;
+      rows.forEach(function(row){
+        if(!q){
+          row.hidden=false;
+          if(row.id==='rain-vol-wrap')row.style.display=rainEnabled?'':'none';
+          sectionMatch++;
+          return;
+        }
+        var hay=((row.getAttribute('data-search')||'')+' '+(row.textContent||'')).toLowerCase();
+        var match=hay.indexOf(q)!==-1;
+        row.hidden=!match;
+        if(row.id==='rain-vol-wrap')row.style.display=(match&&rainEnabled)?'':'none';
+        if(match&&(!rainToggle||row.id!=='rain-vol-wrap'||rainEnabled))sectionMatch++;
+      });
+      section.hidden=sectionMatch===0;
+      totalMatched+=sectionMatch;
+    });
+
+    if(emptyBox)emptyBox.hidden=totalMatched>0||!q;
+    if(emptyQuery)emptyQuery.textContent=raw.trim();
+    updateActive();
+  }
+
   buttons.forEach(function(b){
     b.addEventListener('click',function(){
-      var target=document.getElementById(b.getAttribute('data-settings-target'));
-      if(target){var top=target.getBoundingClientRect().top-content.getBoundingClientRect().top+content.scrollTop-24;content.scrollTo({top:Math.max(0,top),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});activate(target.id);}
+      if(searchInput&&searchInput.value){
+        searchInput.value='';
+        applySettingsFilter();
+      }
+      var targetId=b.getAttribute('data-settings-target');
+      var target=content.querySelector('.settings-section[data-section="'+targetId+'"]')||document.getElementById(targetId);
+      if(target){
+        var top=target.getBoundingClientRect().top-content.getBoundingClientRect().top+content.scrollTop-16;
+        content.scrollTo({top:Math.max(0,top),behavior:(document.documentElement.classList.contains('reduced-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches)?'auto':'smooth'});
+        activate(targetId);
+      }
     });
   });
+
+  if(searchInput){
+    searchInput.addEventListener('input',applySettingsFilter);
+    searchInput.addEventListener('keydown',function(ev){
+      if(ev.key==='Escape'&&searchInput.value){
+        ev.preventDefault();
+        ev.stopPropagation();
+        searchInput.value='';
+        applySettingsFilter();
+      }
+    });
+  }
+  if(searchClear){
+    searchClear.addEventListener('click',function(){
+      if(searchInput){
+        searchInput.value='';
+        searchInput.focus({preventScroll:true});
+      }
+      applySettingsFilter();
+    });
+  }
+
   content.addEventListener('scroll',updateActive,{passive:true});
   window.addEventListener('resize',updateActive,{passive:true});
+  window.TSWRefreshSettingsNav=function(){
+    applySettingsFilter();
+    updateActive();
+  };
   updateActive();
 })();
 </script>
@@ -19213,13 +20358,21 @@ document.addEventListener('keydown', function (ev) {
     screen.classList.toggle('has-player',persistentPlayer.classList.contains('is-visible'));
   }
 
+  var syncRaf = 0;
+  function scheduleSyncPlayerMode() {
+    if (syncRaf) return;
+    syncRaf = requestAnimationFrame(function () {
+      syncRaf = 0;
+      syncPlayerMode();
+    });
+  }
   syncPlayerMode();
   if(window.MutationObserver){
-    var obs=new MutationObserver(syncPlayerMode);
-    obs.observe(screen,{attributes:true,subtree:true,attributeFilter:['hidden','style']});
+    var obs=new MutationObserver(scheduleSyncPlayerMode);
+    obs.observe(screen,{attributes:true,attributeFilter:['hidden','style']});
     var browseEl=document.getElementById('browse'),viewEl=document.getElementById('view');
     if(browseEl)obs.observe(browseEl,{attributes:true,attributeFilter:['hidden']});
-    if(viewEl)obs.observe(viewEl,{childList:true,subtree:true,attributes:true,attributeFilter:['style','hidden']});
+    if(viewEl)obs.observe(viewEl,{childList:true});
   }
 
   function token(){
@@ -21959,11 +23112,22 @@ document.addEventListener('keydown', function (ev) {
   }
 
   async function fetchAndRenderAds() {
+    var cachedAds = window.TSWReadCache ? window.TSWReadCache('tsw.ads_cfg_v1', 120000, false) : null;
+    if (cachedAds && cachedAds.success) {
+      applyAdsConfig(cachedAds);
+      return;
+    }
+    if (window.TSWIsRateLimited && window.TSWIsRateLimited()) return;
     try {
       var res = await fetch('/api/ads/config', { cache: 'default' });
+      if (res.status === 429 && window.TSWTriggerRateBackoff) {
+        window.TSWTriggerRateBackoff(res.headers.get('retry-after'), 429);
+        return;
+      }
       if (!res.ok) return;
       var data = await res.json();
       if (data && data.success) {
+        if (window.TSWWriteCache) window.TSWWriteCache('tsw.ads_cfg_v1', data, false);
         applyAdsConfig(data);
       }
     } catch (e) {}
@@ -21982,7 +23146,11 @@ document.addEventListener('keydown', function (ev) {
     refresh: fetchAndRenderAds
   };
 
-  fetchAndRenderAds();
+  if (window.TSWScheduleBootWork) {
+    window.TSWScheduleBootWork(fetchAndRenderAds, 500);
+  } else {
+    fetchAndRenderAds();
+  }
 
   /* Owner Cloud Admin -> Ads & Revenue Tab Controller */
   var activeProvider = 'adsense';
@@ -22149,6 +23317,7 @@ document.addEventListener('keydown', function (ev) {
       var data = await res.json();
       elSaveBtn.disabled = false;
       if (!data || !data.success) throw new Error((data && data.error) || 'Failed to save ad configuration');
+      if (window.TSWWriteCache) window.TSWWriteCache('tsw.ads_cfg_v1', { success: true, config: data.config }, false);
       populateAdminAdsForm(data.config);
       applyAdsConfig(data.config);
       if (elStatus) {
