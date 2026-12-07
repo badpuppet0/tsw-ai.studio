@@ -21,5 +21,5 @@ async function registerSW() {
 		throw new Error("Your browser doesn't support service workers.");
 	}
 
-	await navigator.serviceWorker.register(responseSW);
+	return navigator.serviceWorker.register(responseSW, { scope: "/", updateViaCache: "none" });
 }
