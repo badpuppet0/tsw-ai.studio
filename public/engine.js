@@ -1,61 +1,129 @@
 "use strict";
+
 /*
-  TSW v2 engine connection.
-  Initializes the server response runtime + bridge with transport over /server-response/stream/.
-  Defines window.TSWEngine, which index.html uses to switch the search bar on.
-*/
+ * TSW browser engine bridge for Scramjet v2.
+ * Keeps the existing window.TSWEngine interface used by the TSW UI.
+ */
 (function () {
-	if (
-		typeof $scramjetLoadController !== "function" ||
-		typeof BareMux === "undefined" ||
-		typeof registerSW !== "function"
-	) {
-		console.error(
-			"TSW v2: engine scripts missing. Need /server-response/runtime.js, /server-response/bridge.js and register-sw.js before engine.js."
-		);
-		return;
+	var controller = null;
+	var frame = null;
+	var loadCb = null;
+	var readyFailed = false;
+	var keepaliveTimer = null;
+
+	function loadScript(src) {
+		return new Promise(function (resolve, reject) {
+			var script = document.createElement("script");
+			script.src = src;
+			script.onload = resolve;
+			script.onerror = function () {
+				reject(new Error("Failed to load " + src));
+			};
+			document.head.appendChild(script);
+		});
 	}
 
-	var ScramjetController = $scramjetLoadController().ScramjetController;
-	var scramjet = new ScramjetController({
-		files: {
-			wasm: "/server-response/runtime.wasm",
-			all: "/server-response/runtime.js",
-			sync: "/server-response/sync.js",
-		},
-	});
-	var initDone = Promise.resolve(scramjet.init());
-	var connection = new BareMux.BareMuxConnection("/server-response/bridge-worker.js");
+	function waitForState(worker) {
+		if (!worker || worker.state === "activated" || worker.state === "redundant") {
+			return Promise.resolve();
+		}
+		return new Promise(function (resolve) {
+			var timeout = setTimeout(resolve, 20000);
+			worker.addEventListener("statechange", function () {
+				if (worker.state === "activated" || worker.state === "redundant") {
+					clearTimeout(timeout);
+					resolve();
+				}
+			});
+		});
+	}
+
+	function waitForController(registration) {
+		if (navigator.serviceWorker.controller === registration.active) {
+			return Promise.resolve(registration.active);
+		}
+		return new Promise(function (resolve, reject) {
+			var timeout = setTimeout(function () {
+				navigator.serviceWorker.removeEventListener("controllerchange", changed);
+				reject(new Error("Scramjet service worker did not take control."));
+			}, 20000);
+			function changed() {
+				var active = navigator.serviceWorker.controller;
+				if (active && active === registration.active) {
+					clearTimeout(timeout);
+					navigator.serviceWorker.removeEventListener("controllerchange", changed);
+					resolve(active);
+				}
+			}
+			navigator.serviceWorker.addEventListener("controllerchange", changed);
+		});
+	}
 
 	async function setup() {
-		await registerSW();
-		await navigator.serviceWorker.ready;
-		await initDone;
-		var streamUrl =
-			(location.protocol === "https:" ? "wss" : "ws") +
-			"://" +
-			location.host +
-			"/server-response/stream/";
-		if ((await connection.getTransport()) !== "/server-response/transport.mjs") {
-			await connection.setTransport("/server-response/transport.mjs", [
-				{ websocket: streamUrl },
-			]);
+		if (typeof registerSW !== "function") {
+			throw new Error("Service worker registration helper is missing.");
 		}
-	}
+		var registration = await registerSW();
+		await navigator.serviceWorker.ready;
 
-	var readyFailed = false;
-	var ready = setup().catch(function (err) {
-		readyFailed = true;
-		console.error("TSW v2 setup failed:", err);
-		throw err;
-	});
+		// Force a version check so an existing v1 worker is replaced by the v2 worker.
+		await registration.update();
+		if (registration.installing) {
+			await waitForState(registration.installing);
+		}
+		if (registration.waiting && registration.waiting.state !== "activated") {
+			await waitForState(registration.waiting);
+		}
+		var serviceworker = navigator.serviceWorker.controller || registration.active;
+		if (!serviceworker || serviceworker.state !== "activated") {
+			serviceworker = await waitForController(registration);
+		}
+		if (navigator.serviceWorker.controller !== serviceworker) {
+			serviceworker = await waitForController(registration);
+		}
+
+		// Scramjet v2 requires core, controller, then utils.
+		await loadScript("/scram/scramjet.js");
+		await loadScript("/controller/controller.api.js");
+		await loadScript("/utils/scramjet-utils.js");
+
+		var api = window.$scramjetController;
+		if (!api || typeof api.Controller !== "function") {
+			throw new Error("Scramjet v2 controller bundle did not load.");
+		}
+		var transportModule = await import("/libcurl/index.mjs");
+		var LibcurlClient = transportModule.default;
+		if (typeof LibcurlClient !== "function") {
+			throw new Error("Scramjet v2 libcurl transport did not load.");
+		}
+		var scheme = location.protocol === "https:" ? "wss:" : "ws:";
+		var transport = new LibcurlClient({
+			wisp: scheme + "//" + location.host + "/server-response/stream/"
+		});
+		controller = new api.Controller({
+			serviceworker: serviceworker,
+			transport: transport,
+			config: {
+				scramjetPath: "/scram/scramjet.js",
+					wasmPath: "/scram/scramjet.wasm",
+					injectPath: "/controller/controller.inject.js"
+			}
+		});
+		await controller.wait();
+
+		// Keep the service worker alive; this is a message, not a network request.
+		if (keepaliveTimer) clearInterval(keepaliveTimer);
+		keepaliveTimer = setInterval(function () {
+			navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage("keepalive");
+		}, 15000);
+	}
 
 	function ensureReady() {
 		if (readyFailed) {
 			readyFailed = false;
 			ready = setup().catch(function (err) {
 				readyFailed = true;
-				console.error("TSW v2 retry setup failed:", err);
+				console.error("TSW Scramjet v2 retry failed:", err);
 				throw err;
 			});
 			window.TSWEngine.ready = ready;
@@ -63,38 +131,49 @@
 		return ready;
 	}
 
-	var frame = null;
-	var loadCb = null;
+	function currentUrl() {
+		try {
+			if (!frame || !frame.element || !frame.prefix) return undefined;
+			var href = frame.element.contentWindow.location.href;
+			var current = new URL(href);
+			var prefixPath = new URL(frame.prefix, location.origin).pathname;
+			var encoded = current.pathname.slice(prefixPath.length);
+			if (!encoded) return undefined;
+			var decoded = decodeURIComponent(encoded);
+			return /^https?:\/\//i.test(decoded) ? decoded : undefined;
+		} catch (e) {
+			return undefined;
+		}
+	}
 
 	function win() {
 		try {
-			return frame && frame.frame.contentWindow;
+			return frame && frame.element && frame.element.contentWindow;
 		} catch (e) {
 			return null;
 		}
 	}
 
-	function currentUrl() {
-		try {
-			var href = frame.frame.contentWindow.location.href;
-			var u = typeof scramjet.decodeUrl === "function" ? scramjet.decodeUrl(href) : "";
-			if (typeof u === "string" && /^https?:/i.test(u) && u.indexOf(location.origin) !== 0) return u;
-		} catch (e) {}
-		return undefined;
-	}
+	var ready = setup().catch(function (err) {
+		readyFailed = true;
+		console.error("TSW Scramjet v2 setup failed:", err);
+		throw err;
+	});
 
 	window.TSWEngine = {
 		ready: ready,
 		ensureReady: ensureReady,
 		open: function (url, container) {
-			if (!frame || frame.frame.parentNode !== container) {
+			if (!controller) throw new Error("Scramjet v2 is not ready.");
+			if (!frame || frame.element.parentNode !== container) {
 				container.innerHTML = "";
-				frame = scramjet.createFrame();
-				frame.frame.id = "sj-frame";
-				frame.frame.addEventListener("load", function () {
+				var iframe = document.createElement("iframe");
+				iframe.id = "sj-frame";
+				frame = controller.createFrame(iframe);
+				frame.element.addEventListener("load", function () {
 					if (loadCb) loadCb(currentUrl());
 				});
-				container.appendChild(frame.frame);
+				container.appendChild(frame.element);
 			}
 			frame.go(url);
 			return frame;
@@ -116,6 +195,6 @@
 		},
 		onload: function (cb) {
 			loadCb = cb;
-		},
+		}
 	};
 })();
