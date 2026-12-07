@@ -6756,10 +6756,10 @@ html[data-theme="light"] .bar .addr {
       <h3 class="made">Built By Alex Dalbey</h3>
       <p class="date">Core Projects & Proxies</p>
       <ul class="credits">
-        <li><a href="https://github.com/MercuryWorkshop/scramjet" target="_blank" rel="noopener noreferrer">Scramjet</a><span>The web proxy engine, by Mercury Workshop. MIT license.</span></li>
+        <li><a href="https://github.com/MercuryWorkshop/scramjet" target="_blank" rel="noopener noreferrer">Scramjet</a><span>The web proxy engine, by Mercury Workshop. AGPL-3.0 license.</span></li>
         <li><a href="https://github.com/MercuryWorkshop/Scramjet-App" target="_blank" rel="noopener noreferrer">Scramjet-App</a><span>The server this site is built on, by Mercury Workshop. AGPL-3.0 license.</span></li>
         <li><a href="https://github.com/MercuryWorkshop/libcurl-transport" target="_blank" rel="noopener noreferrer">libcurl-transport</a><span>Carries proxied traffic, by Mercury Workshop.</span></li>
-        <li><a href="https://www.npmjs.com/package/@mercuryworkshop/bare-mux" target="_blank" rel="noopener noreferrer">bare-mux</a><span>Connects the proxy to its transport, by Mercury Workshop.</span></li>
+        <li><a href="https://www.npmjs.com/package/@mercuryworkshop/proxy-transports" target="_blank" rel="noopener noreferrer">proxy-transports</a><span>Connects Scramjet to its transport, by Mercury Workshop.</span></li>
         <li><a href="https://www.npmjs.com/package/@mercuryworkshop/wisp-js" target="_blank" rel="noopener noreferrer">wisp-js</a><span>The proxy's WebSocket server, by Mercury Workshop.</span></li>
         <li><a href="https://cloud.google.com/sql" target="_blank" rel="noopener noreferrer">Google Cloud SQL</a><span>Managed PostgreSQL database for persistent profiles.</span></li>
         <li><a href="https://cork7.com" target="_blank" rel="noopener noreferrer">Cork7</a><span>Unblocked games platform.</span></li>
@@ -11187,9 +11187,7 @@ html.reduced-motion #mh-nowplaying-modal.is-playing .mh-np-viz span { animation:
   </div>
 </section>
 
-<!-- Server response runtime scripts: order matters. -->
-<script src="/server-response/bridge.js"></script>
-<script src="/server-response/runtime.js"></script>
+<!-- Scramjet v2 boot: the engine loads core, controller, and transport in order. -->
 <script src="/register-sw.js"></script>
 <script src="/engine.js"></script>
 
