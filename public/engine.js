@@ -74,9 +74,13 @@
 		if (registration.waiting && registration.waiting.state !== "activated") {
 			await waitForState(registration.waiting);
 		}
-		var serviceworker = navigator.serviceWorker.controller || registration.active;
+		var serviceworker = registration.active;
 		if (!serviceworker || serviceworker.state !== "activated") {
-			serviceworker = await waitForController(registration);
+			if (registration.installing) await waitForState(registration.installing);
+			serviceworker = registration.active;
+		}
+		if (!serviceworker || serviceworker.state !== "activated") {
+			throw new Error("Scramjet service worker did not activate.");
 		}
 		if (navigator.serviceWorker.controller !== serviceworker) {
 			serviceworker = await waitForController(registration);
