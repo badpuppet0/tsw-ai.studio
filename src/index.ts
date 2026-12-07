@@ -11,10 +11,6 @@ import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 
 import { scramjetPath as responseEnginePath } from "@mercuryworkshop/scramjet/path";
-const require = createRequire(import.meta.url);
-const responseControllerPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-controller"));
-const responseUtilsPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-utils"));
-const responseTransportPath = path.dirname(require.resolve("@mercuryworkshop/libcurl-transport"));
 import {
 	getOrCreateUser,
 	getUserProfiles,
@@ -88,6 +84,11 @@ import { verifyAuth } from "./middleware/auth.ts";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { db } from "./db/index.ts";
 import { sql } from "drizzle-orm";
+
+const require = createRequire(import.meta.url);
+const responseControllerPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-controller"));
+const responseUtilsPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-utils"));
+const responseTransportPath = path.dirname(require.resolve("@mercuryworkshop/libcurl-transport"));
 
 const publicPath = fileURLToPath(new URL("../public/", import.meta.url));
 const SERVER_BOOT_TIME = Date.now();
