@@ -127,7 +127,10 @@ fastify.register(fastifyStatic, {
 	decorateReply: true,
 	etag: true,
 	setHeaders: (res, filePath) => {
-		if (filePath.endsWith(".html")) {
+		if (
+			filePath.endsWith(".html") ||
+			/\\/(?:engine|register-sw|server-response-sw|sw)\\.js$/i.test(filePath)
+		) {
 			res.setHeader("Cache-Control", "no-cache");
 		} else {
 			res.setHeader("Cache-Control", "public, max-age=3600");
