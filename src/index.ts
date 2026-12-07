@@ -2315,7 +2315,7 @@ fastify.setNotFoundHandler((req, reply) => {
 	if (pathname.startsWith("/api/")) {
 		return reply.code(404).type("application/json; charset=utf-8").send({ success: false, error: "Endpoint not found" });
 	}
-	if (pathname.startsWith("/scramjet/")) {
+	if (pathname.startsWith("/scram/") || pathname.startsWith("/controller/") || pathname.startsWith("/utils/") || pathname.startsWith("/libcurl/")) {
 		return reply.code(404).type("text/html; charset=utf-8").sendFile("404.html");
 	}
 	if (/\.(js|mjs|cjs)$/i.test(pathname)) {
