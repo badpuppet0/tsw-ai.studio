@@ -129,7 +129,7 @@ fastify.register(fastifyStatic, {
 	setHeaders: (res, filePath) => {
 		if (
 			filePath.endsWith(".html") ||
-			/\\/(?:engine|register-sw|server-response-sw|sw)\\.js$/i.test(filePath)
+			/\/(?:engine|register-sw|server-response-sw|sw)\.js$/i.test(filePath)
 		) {
 			res.setHeader("Cache-Control", "no-cache");
 		} else {
