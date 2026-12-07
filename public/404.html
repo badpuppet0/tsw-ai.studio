@@ -40,9 +40,7 @@ a.btn.main:hover { background: #7cb5ff; }
   </div>
 </main>
 
-<!-- If this page was reached through a proxied address (the service worker was not active yet), reconnect and retry once. -->
-<script src="/server-response/bridge.js"></script>
-<script src="/server-response/runtime.js"></script>
+<!-- If this page was reached through a proxied address, initialize Scramjet v2 and retry once. -->
 <script src="/register-sw.js"></script>
 <script src="/engine.js"></script>
 <script>
@@ -67,21 +65,16 @@ a.btn.main:hover { background: #7cb5ff; }
   }
   addEventListener('resize', size); size(); requestAnimationFrame(frame);
 
-  if (location.pathname.indexOf('/scramjet/') === 0) {
-    document.getElementById('t').textContent = 'Reconnecting\u2026';
+  if (location.pathname.indexOf('/~/sj/') === 0) {
+    document.getElementById('t').textContent = 'Reconnecting…';
     document.getElementById('d').textContent = 'Getting the proxy ready. If this stays here, go back to TSW v2 and open the site again.';
     var last = 0;
     try { last = +sessionStorage.getItem('tsw404') || 0; } catch (e) {}
-    if (Date.now() - last > 10000 && window.TSWEngine && window.BareMux && navigator.serviceWorker) {
+    if (Date.now() - last > 10000 && window.TSWEngine && navigator.serviceWorker) {
       try { sessionStorage.setItem('tsw404', String(Date.now())); } catch (e) {}
-      /* absolute /server-response-sw.js so reconnect works from nested paths */
-      navigator.serviceWorker.register('/server-response-sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
-        var conn = new BareMux.BareMuxConnection('/server-response/bridge-worker.js');
-        var stream = (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/server-response/stream/';
-        return conn.getTransport().then(function (cur) {
-          if (cur !== '/server-response/transport.mjs') return conn.setTransport('/server-response/transport.mjs', [{ websocket: stream }]);
-        });
-      }).then(function () { location.reload(); }, function () {});
+      Promise.resolve(window.TSWEngine.ready).then(function () {
+        location.reload();
+      }).catch(function () {});
     }
   }
 })();
