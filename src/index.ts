@@ -1,6 +1,7 @@
 // @ts-nocheck
 import "dotenv/config";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "url";
@@ -10,8 +11,10 @@ import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 
 import { scramjetPath as responseEnginePath } from "@mercuryworkshop/scramjet/path";
-import { libcurlPath as responseTransportPath } from "@mercuryworkshop/libcurl-transport";
-import { baremuxPath as responseBridgePath } from "@mercuryworkshop/bare-mux/node";
+const require = createRequire(import.meta.url);
+const responseControllerPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-controller"));
+const responseUtilsPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-utils"));
+const responseTransportPath = path.dirname(require.resolve("@mercuryworkshop/libcurl-transport"));
 import {
 	getOrCreateUser,
 	getUserProfiles,
@@ -151,31 +154,33 @@ function readCachedBinary(dirPath, fileName) {
 	return moduleBinCache.get(fullPath);
 }
 
-// Serve server-response runtime, transport, and bridge modules at neutral paths with long-lived caching
-fastify.get("/server-response/runtime.js", async (_req, reply) => {
-	reply.header("Cache-Control", "public, max-age=86400");
-	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseEnginePath, "scramjet.all.js"));
-});
-fastify.get("/server-response/runtime.wasm", async (_req, reply) => {
-	reply.header("Cache-Control", "public, max-age=86400");
-	return reply.type("application/wasm").send(readCachedBinary(responseEnginePath, "scramjet.wasm.wasm"));
-});
-fastify.get("/server-response/sync.js", async (_req, reply) => {
-	reply.header("Cache-Control", "public, max-age=86400");
-	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseEnginePath, "scramjet.sync.js"));
-});
-fastify.get("/server-response/transport.mjs", async (_req, reply) => {
-	reply.header("Cache-Control", "public, max-age=86400");
-	return reply.type("application/javascript; charset=utf-8").send(readCachedBinary(responseTransportPath, "index.mjs"));
-});
-fastify.get("/server-response/bridge.js", async (_req, reply) => {
-	reply.header("Cache-Control", "public, max-age=86400");
-	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseBridgePath, "index.js"));
-});
-fastify.get("/server-response/bridge-worker.js", async (_req, reply) => {
-	reply.header("Cache-Control", "public, max-age=86400");
-	return reply.type("application/javascript; charset=utf-8").send(readCleanModuleJs(responseBridgePath, "worker.js"));
-});
+// Serve the Scramjet v2 browser bundles and its libcurl transport.
+function sendProxyPackageAsset(rootPath, relativePath, reply) {
+	const root = path.resolve(rootPath);
+	const fullPath = path.resolve(root, String(relativePath || ""));
+	if (!fullPath.startsWith(root + path.sep)) {
+		return reply.code(400).type("text/plain; charset=utf-8").send("Invalid asset path.");
+	}
+	try {
+		const ext = path.extname(fullPath).toLowerCase();
+		const types = {
+			".js": "application/javascript; charset=utf-8",
+			".mjs": "application/javascript; charset=utf-8",
+			".wasm": "application/wasm",
+			".json": "application/json; charset=utf-8",
+			".css": "text/css; charset=utf-8",
+			".map": "application/json; charset=utf-8",
+		};
+		reply.header("Cache-Control", "public, max-age=86400");
+		return reply.type(types[ext] || "application/octet-stream").send(readFileSync(fullPath));
+	} catch {
+		return reply.code(404).type("text/plain; charset=utf-8").send("Proxy asset not found.");
+	}
+}
+fastify.get("/scram/*", async (req, reply) => sendProxyPackageAsset(responseEnginePath, req.params["*"], reply));
+fastify.get("/controller/*", async (req, reply) => sendProxyPackageAsset(responseControllerPath, req.params["*"], reply));
+fastify.get("/utils/*", async (req, reply) => sendProxyPackageAsset(responseUtilsPath, req.params["*"], reply));
+fastify.get("/libcurl/*", async (req, reply) => sendProxyPackageAsset(responseTransportPath, req.params["*"], reply));
 
 let ipCache = { value: null, at: 0 };
 async function serverIp() {
