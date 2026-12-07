@@ -16477,6 +16477,9 @@ document.addEventListener('keydown', function (ev) {
         v.style.display = (v.id === 'view-' + id) ? 'block' : 'none';
         if (v.id === 'view-' + id) animateOnSwitch(v);
       });
+      if (window.TSWEngine && window.TSWEngine.setActiveContainer && tab.viewEl && !tab.isApp) {
+        window.TSWEngine.setActiveContainer(tab.viewEl);
+      }
       animateOnSwitch(browse);
       current = tab.url || '';
       addr.value = tab.isApp ? '' : tab.url;
@@ -16686,27 +16689,35 @@ document.addEventListener('keydown', function (ev) {
     var readyPromise = e.ensureReady ? e.ensureReady() : e.ready;
     Promise.resolve(readyPromise).then(function () {
       if (e.onload) {
-        e.onload(function (u) {
-          loading(false);
-          clearTimeout(slowTimer);
-          clearTimeout(diagTimer);
-          if (u) {
-            current = u;
-            addr.value = u;
-            curTab.url = u;
-            curTab.title = getCleanTitle(u);
+        e.onload(function (u, loadedContainer) {
+          var targetTab = (loadedContainer && tabs.find(function (t) { return t.viewEl === loadedContainer; })) || curTab;
+          var isStillActive = getActiveTab() === targetTab && !targetTab.isHome && !targetTab.isGame && !targetTab.isApp;
+          if (isStillActive) {
+            loading(false);
+            clearTimeout(slowTimer);
+            clearTimeout(diagTimer);
+          }
+          if (u && targetTab) {
+            targetTab.url = u;
+            targetTab.title = getCleanTitle(u);
+            if (isStillActive) {
+              current = u;
+              addr.value = u;
+            }
             renderTabsList();
           }
-          diagTimer = setTimeout(function () {
-            if (getActiveTab() !== curTab || curTab.isHome || curTab.isGame || curTab.isApp) return;
-            var k = diagnose();
-            if (k) {
-              showDiag(k);
-            } else {
-              hideDiag();
-              if (u && window.TSWReportProxySuccess) window.TSWReportProxySuccess();
-            }
-          }, 900);
+          if (isStillActive) {
+            diagTimer = setTimeout(function () {
+              if (getActiveTab() !== targetTab || targetTab.isHome || targetTab.isGame || targetTab.isApp) return;
+              var k = diagnose();
+              if (k) {
+                showDiag(k);
+              } else {
+                hideDiag();
+                if (u && window.TSWReportProxySuccess) window.TSWReportProxySuccess();
+              }
+            }, 900);
+          }
         });
       } else {
         setTimeout(function () { loading(false); }, 1500);

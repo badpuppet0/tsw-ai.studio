@@ -68,6 +68,13 @@ a.btn.main:hover { background: #7cb5ff; }
   if (location.pathname.indexOf('/~/sj/') === 0) {
     document.getElementById('t').textContent = 'Reconnecting…';
     document.getElementById('d').textContent = 'Getting the proxy ready. If this stays here, go back to TSW v2 and open the site again.';
+    var rawRest = location.pathname.replace(/^\/~\/sj\/(?:[^/]+\/)?/, '');
+    var targetUrl = '';
+    try { targetUrl = decodeURIComponent(rawRest); } catch (e) {}
+    if (/^https?:\/\//i.test(targetUrl)) {
+      location.replace('/?go=' + encodeURIComponent(targetUrl));
+      return;
+    }
     var last = 0;
     try { last = +sessionStorage.getItem('tsw404') || 0; } catch (e) {}
     if (Date.now() - last > 10000 && window.TSWEngine && navigator.serviceWorker) {

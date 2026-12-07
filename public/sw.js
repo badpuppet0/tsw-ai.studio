@@ -1,6 +1,11 @@
 importScripts("/controller/controller.sw.js");
 
 self.addEventListener("fetch", (event) => {
+	try {
+		if (new URL(event.request.url).origin !== self.location.origin) return;
+	} catch {
+		return;
+	}
 	if (self.$scramjetController && self.$scramjetController.shouldRoute(event)) {
 		event.respondWith(self.$scramjetController.route(event));
 	}

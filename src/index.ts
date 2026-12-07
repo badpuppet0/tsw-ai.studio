@@ -106,7 +106,6 @@ const fastify = Fastify({
 		return createServer()
 			.on("request", (req, res) => {
 				res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
-				res.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
 				res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
 				handler(req, res);
 			})
@@ -175,8 +174,13 @@ function sendProxyPackageAsset(rootPath, relativePath, reply) {
 			".css": "text/css; charset=utf-8",
 			".map": "application/json; charset=utf-8",
 		};
+		let buf = moduleBinCache.get(fullPath);
+		if (!buf) {
+			buf = readFileSync(fullPath);
+			moduleBinCache.set(fullPath, buf);
+		}
 		reply.header("Cache-Control", "public, max-age=86400");
-		return reply.type(types[ext] || "application/octet-stream").send(readFileSync(fullPath));
+		return reply.type(types[ext] || "application/octet-stream").send(buf);
 	} catch {
 		return reply.code(404).type("text/plain; charset=utf-8").send("Proxy asset not found.");
 	}
@@ -2318,9 +2322,6 @@ fastify.setNotFoundHandler((req, reply) => {
 	} catch {}
 	if (pathname.startsWith("/api/")) {
 		return reply.code(404).type("application/json; charset=utf-8").send({ success: false, error: "Endpoint not found" });
-	}
-	if (pathname.startsWith("/scram/") || pathname.startsWith("/controller/") || pathname.startsWith("/utils/") || pathname.startsWith("/libcurl/")) {
-		return reply.code(404).type("text/html; charset=utf-8").sendFile("404.html");
 	}
 	if (/\.(js|mjs|cjs)$/i.test(pathname)) {
 		return reply.code(404).type("application/javascript; charset=utf-8").send("// Resource not found\n");

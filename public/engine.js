@@ -23,33 +23,49 @@
 		});
 	}
 
-	function waitForState(worker) {
+	function waitForState(worker, msTimeout) {
 		if (!worker || worker.state === "activated" || worker.state === "redundant") {
 			return Promise.resolve();
 		}
 		return new Promise(function (resolve) {
-			var timeout = setTimeout(resolve, 20000);
-			worker.addEventListener("statechange", function () {
+			var timeout = setTimeout(done, msTimeout || 20000);
+			function done() {
+				clearTimeout(timeout);
+				worker.removeEventListener("statechange", onChange);
+				resolve();
+			}
+			function onChange() {
 				if (worker.state === "activated" || worker.state === "redundant") {
-					clearTimeout(timeout);
-					resolve();
+					done();
 				}
-			});
+			}
+			worker.addEventListener("statechange", onChange);
 		});
 	}
 
-	function waitForController(registration) {
-		if (navigator.serviceWorker.controller === registration.active) {
-			return Promise.resolve(registration.active);
+	function waitForController(registration, targetWorker, msTimeout) {
+		var desired = targetWorker || registration.active;
+		if (navigator.serviceWorker.controller && navigator.serviceWorker.controller === desired) {
+			return Promise.resolve(navigator.serviceWorker.controller);
 		}
 		return new Promise(function (resolve, reject) {
 			var timeout = setTimeout(function () {
 				navigator.serviceWorker.removeEventListener("controllerchange", changed);
-				reject(new Error("Scramjet service worker did not take control."));
-			}, 20000);
+				var current = navigator.serviceWorker.controller;
+				if (
+					current &&
+					current.state === "activated" &&
+					/\/(?:server-response-sw|sw)\.js(?:\?|$)/i.test(current.scriptURL || "")
+				) {
+					resolve(current);
+					return;
+				}
+				reject(new Error("Service worker is not controlling this tab yet. Reload the page normally to activate the proxy."));
+			}, msTimeout || 20000);
 			function changed() {
 				var active = navigator.serviceWorker.controller;
-				if (active && active === registration.active) {
+				var target = registration.active || desired;
+				if (active && (active === target || active === desired)) {
 					clearTimeout(timeout);
 					navigator.serviceWorker.removeEventListener("controllerchange", changed);
 					resolve(active);
@@ -59,29 +75,54 @@
 		});
 	}
 
+	async function resolveActivatedWorker(registration) {
+		for (var attempt = 0; attempt < 3; attempt++) {
+			if (registration.installing) {
+				await waitForState(registration.installing, 20000);
+			}
+			if (registration.waiting && registration.waiting.state !== "activated") {
+				await waitForState(registration.waiting, 20000);
+			}
+			if (registration.active && registration.active.state !== "activated" && registration.active.state !== "redundant") {
+				await waitForState(registration.active, 20000);
+			}
+			var readyReg = await Promise.race([
+				navigator.serviceWorker.ready,
+				new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 4000); })
+			]);
+			var candidate =
+				(registration.active && registration.active.state === "activated" && registration.active) ||
+				(readyReg && readyReg.active && readyReg.active.state === "activated" && readyReg.active) ||
+				(navigator.serviceWorker.controller &&
+					navigator.serviceWorker.controller.state === "activated" &&
+					/\/(?:server-response-sw|sw)\.js(?:\?|$)/i.test(navigator.serviceWorker.controller.scriptURL || "") &&
+					navigator.serviceWorker.controller);
+			if (candidate) return candidate;
+			if (navigator.serviceWorker.getRegistration) {
+				var latest = await navigator.serviceWorker.getRegistration("/");
+				if (latest) registration = latest;
+			}
+			await new Promise(function (resolve) { setTimeout(resolve, 250); });
+		}
+		return null;
+	}
+
 	async function setup() {
 		if (typeof registerSW !== "function") {
 			throw new Error("Service worker registration helper is missing.");
 		}
 		var registration = await registerSW();
-		await navigator.serviceWorker.ready;
-
-		if (registration.installing) {
-			await waitForState(registration.installing);
-		}
-		if (registration.waiting && registration.waiting.state !== "activated") {
-			await waitForState(registration.waiting);
-		}
-		var serviceworker = registration.active;
-		if (!serviceworker || serviceworker.state !== "activated") {
-			if (registration.installing) await waitForState(registration.installing);
-			serviceworker = registration.active;
+		var serviceworker = await resolveActivatedWorker(registration);
+		if (!serviceworker) {
+			registration = await registerSW();
+			serviceworker = await resolveActivatedWorker(registration);
 		}
 		if (!serviceworker || serviceworker.state !== "activated") {
 			throw new Error("Scramjet service worker did not activate.");
 		}
 		if (navigator.serviceWorker.controller !== serviceworker) {
-			serviceworker = await waitForController(registration);
+			var alreadyActivated = !registration.installing && !registration.waiting && serviceworker.state === "activated";
+			serviceworker = await waitForController(registration, serviceworker, alreadyActivated ? 4000 : 20000);
 		}
 
 		// Scramjet v2 requires core, controller, then utils.
@@ -102,13 +143,16 @@
 		var transport = new LibcurlClient({
 			wisp: scheme + "//" + location.host + "/server-response/stream/"
 		});
+		if (typeof transport.init === "function") {
+			await transport.init();
+		}
 		controller = new api.Controller({
 			serviceworker: serviceworker,
 			transport: transport,
 			config: {
 				scramjetPath: "/scram/scramjet.js",
-					wasmPath: "/scram/scramjet.wasm",
-					injectPath: "/controller/controller.inject.js"
+				wasmPath: "/scram/scramjet.wasm",
+				injectPath: "/controller/controller.inject.js"
 			}
 		});
 		await controller.wait();
@@ -133,12 +177,21 @@
 		return ready;
 	}
 
-	function currentUrl() {
+	var framesByContainer = new WeakMap();
+	var activeFrame = null;
+
+	function decodeFrameUrl(targetFrame) {
 		try {
-			if (!frame || !frame.element || !frame.prefix) return undefined;
-			var href = frame.element.contentWindow.location.href;
+			if (!targetFrame || !targetFrame.element || !targetFrame.prefix) return undefined;
+			var href = targetFrame.element.contentWindow.location.href;
+			if (!href || href === "about:blank") return undefined;
+			if (window.$scramjet && typeof window.$scramjet.unrewriteUrl === "function" && targetFrame.context) {
+				var unrewritten = window.$scramjet.unrewriteUrl(href, targetFrame.context);
+				if (unrewritten && /^https?:\/\//i.test(unrewritten)) return unrewritten;
+			}
 			var current = new URL(href);
-			var prefixPath = new URL(frame.prefix, location.origin).pathname;
+			var prefixPath = new URL(targetFrame.prefix, location.origin).pathname;
+			if (current.pathname.indexOf(prefixPath) !== 0) return undefined;
 			var encoded = current.pathname.slice(prefixPath.length);
 			if (!encoded) return undefined;
 			var decoded = decodeURIComponent(encoded);
@@ -150,10 +203,18 @@
 
 	function win() {
 		try {
-			return frame && frame.element && frame.element.contentWindow;
+			return activeFrame && activeFrame.element && activeFrame.element.contentWindow;
 		} catch (e) {
 			return null;
 		}
+	}
+
+	function clearContainerContent(container) {
+		Array.from(container.children).forEach(function (child) {
+			if (!child.classList || !child.classList.contains("page-loading-overlay")) {
+				child.remove();
+			}
+		});
 	}
 
 	var ready = setup().catch(function (err) {
@@ -165,33 +226,53 @@
 	window.TSWEngine = {
 		ready: ready,
 		ensureReady: ensureReady,
+		setActiveContainer: function (container) {
+			if (!container) return;
+			var existing = framesByContainer.get(container);
+			if (existing) activeFrame = existing;
+		},
 		open: function (url, container) {
 			if (!controller) throw new Error("Scramjet v2 is not ready.");
-			if (!frame || frame.element.parentNode !== container) {
-				container.innerHTML = "";
+			var tabFrame = framesByContainer.get(container);
+			if (!tabFrame || tabFrame.element.parentNode !== container) {
+				clearContainerContent(container);
 				var iframe = document.createElement("iframe");
-				iframe.id = "sj-frame";
-				frame = controller.createFrame(iframe);
-				frame.element.addEventListener("load", function () {
-					if (loadCb) loadCb(currentUrl());
+				iframe.className = "sj-frame";
+				iframe.style.width = "100%";
+				iframe.style.height = "100%";
+				iframe.style.border = "0";
+				var plugins = [];
+				var utils = window.$scramjetUtils;
+				if (utils && typeof utils.UrlWatcherPlugin === "function") {
+					plugins.push(new utils.UrlWatcherPlugin(function (navUrl) {
+						if (navUrl && /^https?:\/\//i.test(navUrl) && loadCb) {
+							loadCb(navUrl, container);
+						}
+					}));
+				}
+				tabFrame = controller.createFrame(iframe, { plugins: plugins });
+				tabFrame.element.addEventListener("load", function () {
+					if (loadCb) loadCb(decodeFrameUrl(tabFrame), container);
 				});
-				container.appendChild(frame.element);
+				framesByContainer.set(container, tabFrame);
+				container.appendChild(tabFrame.element);
 			}
-			frame.go(url);
-			return frame;
+			activeFrame = tabFrame;
+			tabFrame.go(url);
+			return tabFrame;
 		},
 		back: function () {
-			if (frame && typeof frame.back === "function") return frame.back();
+			if (activeFrame && typeof activeFrame.back === "function") return activeFrame.back();
 			var w = win();
 			if (w) w.history.back();
 		},
 		forward: function () {
-			if (frame && typeof frame.forward === "function") return frame.forward();
+			if (activeFrame && typeof activeFrame.forward === "function") return activeFrame.forward();
 			var w = win();
 			if (w) w.history.forward();
 		},
 		reload: function () {
-			if (frame && typeof frame.reload === "function") return frame.reload();
+			if (activeFrame && typeof activeFrame.reload === "function") return activeFrame.reload();
 			var w = win();
 			if (w) w.location.reload();
 		},
