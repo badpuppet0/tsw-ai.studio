@@ -2,7 +2,8 @@
 import "dotenv/config";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "url";
 import { hostname } from "node:os";
@@ -89,16 +90,18 @@ const require = createRequire(import.meta.url);
 const responseControllerPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-controller"));
 const responseUtilsPath = path.dirname(require.resolve("@mercuryworkshop/scramjet-utils"));
 const responseTransportPath = path.dirname(require.resolve("@mercuryworkshop/libcurl-transport"));
+const responseLibcurlJsPath = path.dirname(require.resolve("libcurl.js"));
 
 const publicPath = fileURLToPath(new URL("../public/", import.meta.url));
 const SERVER_BOOT_TIME = Date.now();
-const APP_VERSION = "1.6.14";
+const APP_VERSION = "1.6.16";
 
 // Server response relay configuration
 
 relayLogging.set_level(relayLogging.NONE);
 Object.assign(responseRelay.options, {
 	allow_udp_streams: false,
+	dns_result_order: "ipv4first",
 });
 
 const fastify = Fastify({
@@ -110,17 +113,79 @@ const fastify = Fastify({
 				handler(req, res);
 			})
 			.on("upgrade", (req, socket, head) => {
+				socket.on("error", () => {});
 				// Match pathname so query parameters from proxies/CDNs do not block valid stream upgrades.
 				let upgradePath = "";
 				try { upgradePath = new URL(req.url || "/", "http://localhost").pathname; } catch (e) {}
 				if (upgradePath === "/server-response/stream/") {
-					responseRelay.routeRequest(req, socket, head);
+					// Normalize URL so wisp-js ServerConnection always matches even if query parameters were appended.
+					req.url = "/server-response/stream/";
+					socket.setKeepAlive(true, 15000);
+					socket.setNoDelay(true);
+					responseRelay.routeRequest(req, socket, head, { ping_interval: 15 });
 				} else {
 					socket.end();
 				}
 			});
 	},
 });
+
+const publicFileCache = new Map();
+function sendPublicCachedAsset(fileName, contentType, cacheControl, req, reply) {
+	const fullPath = path.join(publicPath, fileName);
+	try {
+		const st = statSync(fullPath);
+		let entry = publicFileCache.get(fullPath);
+		if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
+			const buf = readFileSync(fullPath);
+			const gz = buf.length > 1024 ? gzipSync(buf, { level: 6 }) : null;
+			const etag = `W/"${st.size.toString(16)}-${Math.trunc(st.mtimeMs).toString(16)}"`;
+			entry = { mtimeMs: st.mtimeMs, size: st.size, buf, gz, etag };
+			publicFileCache.set(fullPath, entry);
+		}
+		reply.header("Cache-Control", cacheControl);
+		reply.header("ETag", entry.etag);
+		reply.header("Vary", "Accept-Encoding");
+		if (req.headers["if-none-match"] === entry.etag) {
+			return reply.code(304).send();
+		}
+		const acceptEncoding = String(req.headers["accept-encoding"] || "");
+		if (entry.gz && !req.headers.range && /\bgzip\b/i.test(acceptEncoding)) {
+			reply.header("Content-Encoding", "gzip");
+			return reply.type(contentType).send(entry.gz);
+		}
+		return reply.type(contentType).send(entry.buf);
+	} catch {
+		return reply.callNotFound();
+	}
+}
+
+fastify.addHook("onSend", async (req, reply, payload) => {
+	if (req.method !== "GET" || reply.statusCode !== 200 || req.headers.range) return payload;
+	if (reply.getHeader("content-encoding")) return payload;
+	const acceptEncoding = String(req.headers["accept-encoding"] || "");
+	if (!/\bgzip\b/i.test(acceptEncoding)) return payload;
+	const ct = String(reply.getHeader("content-type") || "");
+	if (!/(?:text\/|javascript|json|svg|webmanifest|xml)/i.test(ct)) return payload;
+	if (typeof payload !== "string" && !Buffer.isBuffer(payload)) return payload;
+	const raw = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);
+	if (raw.length < 1024) return payload;
+	reply.header("Content-Encoding", "gzip");
+	reply.header("Vary", "Accept-Encoding");
+	reply.removeHeader("content-length");
+	return gzipSync(raw, { level: 6 });
+});
+
+fastify.get("/", async (req, reply) => sendPublicCachedAsset("index.html", "text/html; charset=utf-8", "no-cache", req, reply));
+fastify.get("/index.html", async (req, reply) => sendPublicCachedAsset("index.html", "text/html; charset=utf-8", "no-cache", req, reply));
+fastify.get("/engine.js", async (req, reply) => sendPublicCachedAsset("engine.js", "application/javascript; charset=utf-8", "no-cache", req, reply));
+fastify.get("/register-sw.js", async (req, reply) => sendPublicCachedAsset("register-sw.js", "application/javascript; charset=utf-8", "no-cache", req, reply));
+fastify.get("/server-response-sw.js", async (req, reply) => sendPublicCachedAsset("server-response-sw.js", "application/javascript; charset=utf-8", "no-cache", req, reply));
+fastify.get("/sw.js", async (req, reply) => sendPublicCachedAsset("sw.js", "application/javascript; charset=utf-8", "no-cache", req, reply));
+fastify.get("/manifest.webmanifest", async (req, reply) => sendPublicCachedAsset("manifest.webmanifest", "application/manifest+json; charset=utf-8", "public, max-age=3600", req, reply));
+fastify.get("/index.css", async (req, reply) => sendPublicCachedAsset("index.css", "text/css; charset=utf-8", "public, max-age=3600", req, reply));
+fastify.get("/config.js", async (req, reply) => sendPublicCachedAsset("config.js", "application/javascript; charset=utf-8", "public, max-age=3600", req, reply));
+fastify.get("/search.js", async (req, reply) => sendPublicCachedAsset("search.js", "application/javascript; charset=utf-8", "public, max-age=3600", req, reply));
 
 fastify.register(fastifyStatic, {
 	root: publicPath,
@@ -138,8 +203,16 @@ fastify.register(fastifyStatic, {
 	},
 });
 
+fastify.get("/workspace.html", async (req, reply) => {
+	const rawUrl = String(req.url || "");
+	const qIdx = rawUrl.indexOf("?");
+	const qs = qIdx >= 0 ? rawUrl.slice(qIdx) : "";
+	return reply.redirect("/" + qs, 302);
+});
+
 const moduleJsCache = new Map();
 const moduleBinCache = new Map();
+const moduleGzipCache = new Map();
 function readCleanModuleJs(dirPath, fileName) {
 	const fullPath = path.join(dirPath, fileName);
 	if (!moduleJsCache.has(fullPath)) {
@@ -158,7 +231,7 @@ function readCachedBinary(dirPath, fileName) {
 }
 
 // Serve the Scramjet v2 browser bundles and its libcurl transport.
-function sendProxyPackageAsset(rootPath, relativePath, reply) {
+function sendProxyPackageAsset(rootPath, relativePath, req, reply) {
 	const root = path.resolve(rootPath);
 	const fullPath = path.resolve(root, String(relativePath || ""));
 	if (!fullPath.startsWith(root + path.sep)) {
@@ -180,15 +253,28 @@ function sendProxyPackageAsset(rootPath, relativePath, reply) {
 			moduleBinCache.set(fullPath, buf);
 		}
 		reply.header("Cache-Control", "public, max-age=86400");
+		reply.header("Vary", "Accept-Encoding");
+		const acceptEncoding = String(req.headers["accept-encoding"] || "");
+		const compressible = ext === ".js" || ext === ".mjs" || ext === ".wasm" || ext === ".json" || ext === ".css";
+		if (compressible && !req.headers.range && /\bgzip\b/i.test(acceptEncoding) && buf.length > 1024) {
+			let gz = moduleGzipCache.get(fullPath);
+			if (!gz) {
+				gz = gzipSync(buf, { level: 6 });
+				moduleGzipCache.set(fullPath, gz);
+			}
+			reply.header("Content-Encoding", "gzip");
+			return reply.type(types[ext] || "application/octet-stream").send(gz);
+		}
 		return reply.type(types[ext] || "application/octet-stream").send(buf);
 	} catch {
 		return reply.code(404).type("text/plain; charset=utf-8").send("Proxy asset not found.");
 	}
 }
-fastify.get("/scram/*", async (req, reply) => sendProxyPackageAsset(responseEnginePath, req.params["*"], reply));
-fastify.get("/controller/*", async (req, reply) => sendProxyPackageAsset(responseControllerPath, req.params["*"], reply));
-fastify.get("/utils/*", async (req, reply) => sendProxyPackageAsset(responseUtilsPath, req.params["*"], reply));
-fastify.get("/libcurl/*", async (req, reply) => sendProxyPackageAsset(responseTransportPath, req.params["*"], reply));
+fastify.get("/scram/*", async (req, reply) => sendProxyPackageAsset(responseEnginePath, req.params["*"], req, reply));
+fastify.get("/controller/*", async (req, reply) => sendProxyPackageAsset(responseControllerPath, req.params["*"], req, reply));
+fastify.get("/utils/*", async (req, reply) => sendProxyPackageAsset(responseUtilsPath, req.params["*"], req, reply));
+fastify.get("/libcurl/*", async (req, reply) => sendProxyPackageAsset(responseTransportPath, req.params["*"], req, reply));
+fastify.get("/libcurl-js/*", async (req, reply) => sendProxyPackageAsset(responseLibcurlJsPath, req.params["*"], req, reply));
 
 let ipCache = { value: null, at: 0 };
 async function serverIp() {
@@ -811,7 +897,7 @@ fastify.post("/api/ai/chat", async (req, reply) => {
       }));
     const turnMessages = [...safeHistory, { role: "user", content: prompt || "Please inspect my shared screen.", ...(imageDataUrl ? { imageDataUrl } : {}) }];
 
-    const systemInstruction = "You are TSW AI, a modern, reliable, and helpful assistant built into TSW v2. Answer clearly, concisely, and accurately. Help with schoolwork, coding, gaming questions, writing, or everyday questions. Give working code examples when asked and explain concepts patiently.";
+    const systemInstruction = "You are TSW AI, a modern, reliable, and helpful assistant built into TSW v2. Answer clearly, concisely, and accurately. Help with schoolwork, coding, trivia questions, writing, or everyday questions. Give working code examples when asked and explain concepts patiently.";
 
     let replyText = "";
     let usedModel = versionEntry.modelName;
@@ -2113,16 +2199,16 @@ fastify.post("/api/owner/ads-config", async (req, reply) => {
   }
 });
 
-// ===================== Game Library (gn-math.github.io-main@1.0.5) =====================
+// ===================== G@me Library (gn-math.github.io-main@1.0.5) =====================
 const GNMATH_PKG_BASE = "https://cdn.jsdelivr.net/npm/gn-math.github.io-main@1.0.5";
-const GAMES_CATALOG_TTL_MS = 60 * 60 * 1000;
-const GAMES_HTML_TTL_MS = 60 * 60 * 1000;
-const MAX_GAMES_HTML_CACHE = 120;
+const GNM_CATALOG_TTL_MS = 60 * 60 * 1000;
+const GNM_HTML_TTL_MS = 60 * 60 * 1000;
+const MAX_GNM_HTML_CACHE = 120;
 
-let gamesCatalogCache: { expiresAt: number; payload: any } | null = null;
-const gamesHtmlCache = new Map<string, { expiresAt: number; html: string }>();
+let gnmCatalogCache: { expiresAt: number; payload: any } | null = null;
+const gnmHtmlCache = new Map<string, { expiresAt: number; html: string }>();
 
-const GAME_MIME_TYPES: Record<string, string> = {
+const GNM_MIME_TYPES: Record<string, string> = {
 	".html": "text/html; charset=utf-8",
 	".htm": "text/html; charset=utf-8",
 	".js": "application/javascript; charset=utf-8",
@@ -2151,29 +2237,29 @@ const GAME_MIME_TYPES: Record<string, string> = {
 	".txt": "text/plain; charset=utf-8",
 };
 
-function getGameAssetMime(filePath: string): string {
+function getGnmAssetMime(filePath: string): string {
 	const clean = String(filePath || "").split("?")[0].split("#")[0].toLowerCase();
 	const dot = clean.lastIndexOf(".");
 	if (dot !== -1) {
 		const ext = clean.slice(dot);
-		if (GAME_MIME_TYPES[ext]) return GAME_MIME_TYPES[ext];
+		if (GNM_MIME_TYPES[ext]) return GNM_MIME_TYPES[ext];
 	}
 	return "application/octet-stream";
 }
 
-function rewriteGameHtmlAssets(rawHtml: string): string {
+function rewriteGnmHtmlAssets(rawHtml: string): string {
 	// Route jsDelivr GitHub repo URLs (which may be 403/rate-limited on /gh/) through our MIME-safe proxy
 	return String(rawHtml || "").replace(
 		/https:\/\/cdn\.jsdelivr\.net\/gh\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(?:@([A-Za-z0-9._-]+))?\//g,
-		(_match, owner, repo, ref) => `/api/games/gh/${owner}/${repo}/${ref || "HEAD"}/`
+		(_match, owner, repo, ref) => `/api/gnm/gh/${owner}/${repo}/${ref || "HEAD"}/`
 	);
 }
 
-fastify.get("/api/games/catalog", async (_req, reply) => {
+fastify.get("/api/gnm/catalog", async (_req, reply) => {
 	reply.header("Cache-Control", "public, max-age=3600");
 	const now = Date.now();
-	if (gamesCatalogCache && gamesCatalogCache.expiresAt > now) {
-		return gamesCatalogCache.payload;
+	if (gnmCatalogCache && gnmCatalogCache.expiresAt > now) {
+		return gnmCatalogCache.payload;
 	}
 	try {
 		const res = await fetch(`${GNMATH_PKG_BASE}/zones.json`, {
@@ -2183,7 +2269,7 @@ fastify.get("/api/games/catalog", async (_req, reply) => {
 			throw new Error(`Catalog upstream HTTP ${res.status}`);
 		}
 		const rawList = await res.json();
-		const games = Array.isArray(rawList)
+		const items = Array.isArray(rawList)
 			? rawList
 					.filter((item) => item && typeof item.id === "number" && item.id >= 0 && typeof item.url === "string" && !item.url.startsWith("http"))
 					.map((item) => {
@@ -2191,7 +2277,7 @@ fastify.get("/api/games/catalog", async (_req, reply) => {
 						const coverFile = String(item.cover || "").replace("{COVER_URL}/", "").replace(/^\/+/, "");
 						return {
 							id: item.id,
-							name: String(item.name || `Game ${item.id}`).trim(),
+							name: String(item.name || `G@me ${item.id}`).trim(),
 							file,
 							coverFile,
 							author: String(item.author || "").trim(),
@@ -2205,32 +2291,32 @@ fastify.get("/api/games/catalog", async (_req, reply) => {
 		const payload = {
 			success: true,
 			version: "1.0.5",
-			count: games.length,
-			games,
+			count: items.length,
+			items,
 		};
-		gamesCatalogCache = {
-			expiresAt: now + GAMES_CATALOG_TTL_MS,
+		gnmCatalogCache = {
+			expiresAt: now + GNM_CATALOG_TTL_MS,
 			payload,
 		};
 		return payload;
 	} catch (err: any) {
-		if (gamesCatalogCache?.payload) {
-			return gamesCatalogCache.payload;
+		if (gnmCatalogCache?.payload) {
+			return gnmCatalogCache.payload;
 		}
 		reply.code(502);
-		return { success: false, error: err?.message || "Failed to load game catalog", games: [] };
+		return { success: false, error: err?.message || "Failed to load g@me catalog", items: [] };
 	}
 });
 
-async function handleServeGameHtml(req: any, reply: any) {
+async function handleServeGnmHtml(req: any, reply: any) {
 	const file = String(req.params?.file || "").trim();
 	if (!/^[a-zA-Z0-9._-]{1,64}\.html$/.test(file)) {
 		reply.code(400);
-		return reply.type("text/plain; charset=utf-8").send("Invalid game identifier.");
+		return reply.type("text/plain; charset=utf-8").send("Invalid g@me identifier.");
 	}
 	reply.header("Cache-Control", "public, max-age=3600");
 	const now = Date.now();
-	const cached = gamesHtmlCache.get(file);
+	const cached = gnmHtmlCache.get(file);
 	if (cached && cached.expiresAt > now) {
 		return reply.type("text/html; charset=utf-8").send(cached.html);
 	}
@@ -2240,29 +2326,29 @@ async function handleServeGameHtml(req: any, reply: any) {
 		});
 		if (!res.ok) {
 			reply.code(res.status === 404 ? 404 : 502);
-			return reply.type("text/plain; charset=utf-8").send("Game file unavailable.");
+			return reply.type("text/plain; charset=utf-8").send("G@me file unavailable.");
 		}
 		const rawHtml = await res.text();
-		const rewritten = rewriteGameHtmlAssets(rawHtml);
-		if (gamesHtmlCache.size >= MAX_GAMES_HTML_CACHE) {
-			const oldestKey = gamesHtmlCache.keys().next().value;
-			if (oldestKey) gamesHtmlCache.delete(oldestKey);
+		const rewritten = rewriteGnmHtmlAssets(rawHtml);
+		if (gnmHtmlCache.size >= MAX_GNM_HTML_CACHE) {
+			const oldestKey = gnmHtmlCache.keys().next().value;
+			if (oldestKey) gnmHtmlCache.delete(oldestKey);
 		}
-		gamesHtmlCache.set(file, {
-			expiresAt: now + GAMES_HTML_TTL_MS,
+		gnmHtmlCache.set(file, {
+			expiresAt: now + GNM_HTML_TTL_MS,
 			html: rewritten,
 		});
 		return reply.type("text/html; charset=utf-8").send(rewritten);
 	} catch {
 		reply.code(502);
-		return reply.type("text/plain; charset=utf-8").send("Could not load game file.");
+		return reply.type("text/plain; charset=utf-8").send("Could not load g@me file.");
 	}
 }
 
-fastify.get("/api/games/play/:file", handleServeGameHtml);
-fastify.get("/api/games/html/:file", handleServeGameHtml);
+fastify.get("/api/gnm/play/:file", handleServeGnmHtml);
+fastify.get("/api/gnm/html/:file", handleServeGnmHtml);
 
-fastify.get("/api/games/gh/:owner/:repo/:ref/*", async (req: any, reply: any) => {
+fastify.get("/api/gnm/gh/:owner/:repo/:ref/*", async (req: any, reply: any) => {
 	const owner = String(req.params?.owner || "").trim();
 	const repo = String(req.params?.repo || "").trim();
 	const ref = String(req.params?.ref || "HEAD").trim();
@@ -2275,7 +2361,7 @@ fastify.get("/api/games/gh/:owner/:repo/:ref/*", async (req: any, reply: any) =>
 		!restRaw
 	) {
 		reply.code(400);
-		return reply.type("text/plain; charset=utf-8").send("Invalid game asset path.");
+		return reply.type("text/plain; charset=utf-8").send("Invalid g@me asset path.");
 	}
 
 	let decodedCheck = restRaw;
@@ -2301,7 +2387,7 @@ fastify.get("/api/games/gh/:owner/:repo/:ref/*", async (req: any, reply: any) =>
 			});
 			if (!res.ok) continue;
 			const buf = Buffer.from(await res.arrayBuffer());
-			const mime = getGameAssetMime(restRaw);
+			const mime = getGnmAssetMime(restRaw);
 			reply.header("Cache-Control", "public, max-age=86400");
 			reply.header("Cross-Origin-Resource-Policy", "cross-origin");
 			reply.header("Access-Control-Allow-Origin", "*");
@@ -2312,7 +2398,7 @@ fastify.get("/api/games/gh/:owner/:repo/:ref/*", async (req: any, reply: any) =>
 	}
 
 	reply.code(404);
-	return reply.type("text/plain; charset=utf-8").send("Game asset not found.");
+	return reply.type("text/plain; charset=utf-8").send("G@me asset not found.");
 });
 
 fastify.setNotFoundHandler((req, reply) => {

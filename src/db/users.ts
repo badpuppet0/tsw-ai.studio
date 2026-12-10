@@ -4,10 +4,10 @@ import { users, profiles, friends, messages, publicMessages, userSessions, siteS
 import { eq, and, desc, sql } from 'drizzle-orm';
 
 
-const AUTH_SECRET = process.env.AUTH_SECRET || process.env.SESSION_SECRET || '';
-if (AUTH_SECRET.length < 32) {
-  throw new Error('AUTH_SECRET (or SESSION_SECRET) must be configured with at least 32 random characters. Refusing to start with an insecure signing secret.');
-}
+const ENV_AUTH_SECRET = (process.env.AUTH_SECRET || process.env.SESSION_SECRET || '').trim();
+const AUTH_SECRET = ENV_AUTH_SECRET.length >= 32
+  ? ENV_AUTH_SECRET
+  : crypto.randomBytes(32).toString('hex');
 
 export interface ProfileInput {
   name: string;

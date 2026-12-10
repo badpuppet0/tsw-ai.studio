@@ -1,7 +1,7 @@
 {
-  "name": "TSW v2",
-  "short_name": "TSW v2",
-  "description": "TSW v2 web proxy",
+  "name": "NumberPath | K-12 Math Learning & Practice",
+  "short_name": "NumberPath",
+  "description": "K-12 math learning modules, algebra practice, and scientific calculation tools.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
