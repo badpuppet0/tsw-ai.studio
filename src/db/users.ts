@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './index.ts';
-import { users, profiles, friends, messages, publicMessages, userSessions, siteSettings } from './schema.ts';
+import { users, profiles, friends, messages, publicMessages, userSessions, siteSettings, userWorkspaceSync } from './schema.ts';
 import { eq, and, desc, sql } from 'drizzle-orm';
 
 
@@ -429,44 +429,44 @@ export async function computeUserBadges(
   const badges: UserBadge[] = [
     {
       id: 'early_member',
-      label: 'Founding Voyager',
-      description: 'Joined TSW v2 during the early launch era',
-      icon: '🚀',
+      label: 'Early Member',
+      description: 'Joined TSW v2 during early release',
+      icon: 'early',
       unlocked: isEarly,
     },
     {
       id: 'verified_email',
       label: 'Verified Email',
-      description: 'Linked an active email address to your account',
-      icon: '✉️',
+      description: 'Linked a personal email address',
+      icon: 'email',
       unlocked: hasEmail,
     },
     {
       id: 'first_message',
-      label: 'First Transmission',
-      description: 'Sent your first message in TSW Chat',
-      icon: '💬',
+      label: 'First Message',
+      description: 'Posted your first message in Chat',
+      icon: 'message',
       unlocked: totalMessages >= 1,
     },
     {
       id: 'chat_regular',
       label: 'Chat Regular',
-      description: 'Sent 15 or more messages across channels or DMs',
-      icon: '⚡',
+      description: 'Sent 15 or more messages in Chat',
+      icon: 'active',
       unlocked: totalMessages >= 15,
     },
     {
       id: 'connected',
       label: 'Connected',
-      description: 'Added at least one friend on TSW',
-      icon: '🤝',
+      description: 'Added a friend on TSW',
+      icon: 'friend',
       unlocked: friendCount >= 1,
     },
     {
       id: 'playlist_curator',
-      label: 'Playlist Curator',
-      description: 'Created a custom playlist in TSW Music',
-      icon: '🎵',
+      label: 'Music Curator',
+      description: 'Created a custom playlist in Music',
+      icon: 'music',
       unlocked: playlistCount >= 1,
     },
   ];
@@ -1097,24 +1097,48 @@ export async function sendDirectMessage(senderId: number, receiverId: number, co
 
 export async function deleteDirectMessage(userId: number, messageId: number, isAdmin: boolean = false) {
   await ensureChatTables();
-  if (isAdmin) {
-    await db.delete(messages).where(eq(messages.id, messageId));
-  } else {
-    await db.delete(messages).where(
-      and(eq(messages.id, messageId), eq(messages.senderId, userId))
-    );
-  }
-  return { success: true };
+  const rows = isAdmin
+    ? await db.delete(messages).where(eq(messages.id, messageId)).returning({
+        id: messages.id,
+        senderId: messages.senderId,
+        receiverId: messages.receiverId,
+      })
+    : await db.delete(messages).where(
+        and(eq(messages.id, messageId), eq(messages.senderId, userId))
+      ).returning({
+        id: messages.id,
+        senderId: messages.senderId,
+        receiverId: messages.receiverId,
+      });
+  const row = rows[0] || null;
+  return {
+    success: true,
+    id: row ? row.id : messageId,
+    senderId: row ? row.senderId : null,
+    receiverId: row ? row.receiverId : null,
+  };
 }
 
 export async function editDirectMessage(userId: number, messageId: number, content: string) {
   await ensureChatTables();
   const clean = filterProfanity(content.trim());
   if (!clean) throw new Error('Content cannot be empty');
-  await db.update(messages).set({ content: clean }).where(
+  const rows = await db.update(messages).set({ content: clean }).where(
     and(eq(messages.id, messageId), eq(messages.senderId, userId))
-  );
-  return { success: true, content: clean };
+  ).returning({
+    id: messages.id,
+    senderId: messages.senderId,
+    receiverId: messages.receiverId,
+    content: messages.content,
+  });
+  const row = rows[0] || null;
+  return {
+    success: true,
+    id: row ? row.id : messageId,
+    senderId: row ? row.senderId : null,
+    receiverId: row ? row.receiverId : null,
+    content: row ? row.content : clean,
+  };
 }
 
 export async function getOrCreateGuestUser(clientId: string, preferredName: string = 'Guest') {
@@ -1261,25 +1285,44 @@ export async function sendPublicMessage(channel: string, userId: number, content
 }
 
 export async function deletePublicMessage(userId: number, messageId: number, isAdmin: boolean) {
-  if (isAdmin) {
-    await db.delete(publicMessages).where(eq(publicMessages.id, messageId));
-  } else {
-    await db.delete(publicMessages).where(
-      and(eq(publicMessages.id, messageId), eq(publicMessages.userId, userId))
-    );
-  }
-  invalidatePublicMessagesCache();
-  return { success: true };
+  const rows = isAdmin
+    ? await db.delete(publicMessages).where(eq(publicMessages.id, messageId)).returning({
+        id: publicMessages.id,
+        channel: publicMessages.channel,
+      })
+    : await db.delete(publicMessages).where(
+        and(eq(publicMessages.id, messageId), eq(publicMessages.userId, userId))
+      ).returning({
+        id: publicMessages.id,
+        channel: publicMessages.channel,
+      });
+  const row = rows[0] || null;
+  invalidatePublicMessagesCache(row?.channel);
+  return {
+    success: true,
+    id: row ? row.id : messageId,
+    channel: row ? row.channel : null,
+  };
 }
 
 export async function editPublicMessage(userId: number, messageId: number, content: string) {
   const clean = filterProfanity((content || '').trim());
   if (!clean) throw new Error('Message content cannot be empty');
-  await db.update(publicMessages).set({ content: clean }).where(
+  const rows = await db.update(publicMessages).set({ content: clean }).where(
     and(eq(publicMessages.id, messageId), eq(publicMessages.userId, userId))
-  );
-  invalidatePublicMessagesCache();
-  return { success: true, content: clean };
+  ).returning({
+    id: publicMessages.id,
+    channel: publicMessages.channel,
+    content: publicMessages.content,
+  });
+  const row = rows[0] || null;
+  invalidatePublicMessagesCache(row?.channel);
+  return {
+    success: true,
+    id: row ? row.id : messageId,
+    channel: row ? row.channel : null,
+    content: row ? row.content : clean,
+  };
 }
 
 export function isUserAdmin(user: { id?: number; username?: string | null; email?: string | null; role?: string | null } | null | undefined): boolean {
@@ -1308,8 +1351,34 @@ export async function getAdminMetrics() {
   let channelStats: Record<string, number> = { 'chat-1': 0, 'announcements': 0, 'general': 0 };
   let roleStats: Record<string, number> = {};
 
-  try {
-    const userCountRes = await db.execute(sql`
+  const safeQuery = async (fn: () => Promise<any>, label?: string) => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (label) console.warn(`${label} error:`, e);
+      return null;
+    }
+  };
+
+  const [
+    userCountRes,
+    profileCountRes,
+    messageCountRes,
+    publicMsgRes,
+    friendRes,
+    alertsRes,
+    reportsRes,
+    logsRes,
+    rxRes,
+    presRes,
+    typeRes,
+    sizeRes,
+    connRes,
+    chanRes,
+    roleRes,
+    recentUsersRes,
+  ] = await Promise.all([
+    safeQuery(() => db.execute(sql`
       SELECT count(*)::int as count 
       FROM users 
       WHERE (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner') 
@@ -1317,14 +1386,8 @@ export async function getAdminMetrics() {
         AND email NOT LIKE '%@guest.tswv2.local' 
         AND uid NOT LIKE 'guest_%' 
         AND uid NOT LIKE 'system_%';
-    `);
-    usersCount = Number((userCountRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {
-    console.warn("userCountRes error:", e);
-  }
-
-  try {
-    const profileCountRes = await db.execute(sql`
+    `), 'userCountRes'),
+    safeQuery(() => db.execute(sql`
       SELECT count(*)::int as count 
       FROM profiles p
       JOIN users u ON p.user_id = u.id
@@ -1333,80 +1396,24 @@ export async function getAdminMetrics() {
         AND u.email NOT LIKE '%@guest.tswv2.local' 
         AND u.uid NOT LIKE 'guest_%' 
         AND u.uid NOT LIKE 'system_%';
-    `);
-    profilesCount = Number((profileCountRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {
-    console.warn("profileCountRes error:", e);
-  }
-
-  try {
-    const messageCountRes = await db.execute(sql`SELECT count(*)::int as count FROM messages;`);
-    messagesCount = Number((messageCountRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const publicMsgRes = await db.execute(sql`SELECT count(*)::int as count FROM public_messages;`);
-    publicMsgCount = Number((publicMsgRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const friendRes = await db.execute(sql`SELECT count(*)::int as count FROM friends;`);
-    friendshipsCount = Number((friendRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const alertsRes = await db.execute(sql`SELECT count(*)::int as count FROM user_alerts;`);
-    userAlertsCount = Number((alertsRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const reportsRes = await db.execute(sql`SELECT count(*)::int as count FROM chat_reports;`);
-    chatReportsCount = Number((reportsRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const logsRes = await db.execute(sql`SELECT count(*)::int as count FROM chat_moderation_logs;`);
-    moderationLogsCount = Number((logsRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const rxRes = await db.execute(sql`SELECT count(*)::int as count FROM chat_message_reactions;`);
-    reactionsCount = Number((rxRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const presRes = await db.execute(sql`SELECT count(*)::int as count FROM chat_presence;`);
-    presenceCount = Number((presRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-
-  try {
-    const typeRes = await db.execute(sql`SELECT count(*)::int as count FROM chat_typing;`);
-    typingCount = Number((typeRes.rows?.[0] as any)?.count || 0);
-  } catch (e) {}
-  
-  try {
-    const sizeRes = await db.execute(sql`SELECT pg_size_pretty(pg_database_size(current_database())) as dbsize;`);
-    if (sizeRes.rows?.[0]) dbSize = String((sizeRes.rows[0] as any).dbsize || '8.2 MB');
-  } catch (e) {}
-
-  try {
-    const connRes = await db.execute(sql`SELECT count(*)::int as connections FROM pg_stat_activity WHERE datname = current_database();`);
-    if (connRes.rows?.[0]) activeConnections = Number((connRes.rows[0] as any).connections || 1);
-  } catch (e) {}
-
-  try {
-    const chanRes = await db.execute(sql`
+    `), 'profileCountRes'),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM messages;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM public_messages;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM friends;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM user_alerts;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM chat_reports;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM chat_moderation_logs;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM chat_message_reactions;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM chat_presence;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as count FROM chat_typing;`)),
+    safeQuery(() => db.execute(sql`SELECT pg_size_pretty(pg_database_size(current_database())) as dbsize;`)),
+    safeQuery(() => db.execute(sql`SELECT count(*)::int as connections FROM pg_stat_activity WHERE datname = current_database();`)),
+    safeQuery(() => db.execute(sql`
       SELECT COALESCE(channel, 'general') as channel, count(*)::int as count 
       FROM public_messages 
       GROUP BY channel;
-    `);
-    (chanRes.rows || []).forEach((row: any) => {
-      channelStats[row.channel] = Number(row.count || 0);
-    });
-  } catch (e) {}
-
-  try {
-    const roleRes = await db.execute(sql`
+    `)),
+    safeQuery(() => db.execute(sql`
       SELECT COALESCE(role, 'TSW User') as role, count(*)::int as count 
       FROM users 
       WHERE (password_hash IS NOT NULL OR COALESCE(role, '') = 'owner')
@@ -1415,14 +1422,8 @@ export async function getAdminMetrics() {
         AND uid NOT LIKE 'guest_%'
         AND uid NOT LIKE 'system_%'
       GROUP BY role;
-    `);
-    (roleRes.rows || []).forEach((row: any) => {
-      roleStats[row.role] = Number(row.count || 0);
-    });
-  } catch (e) {}
-
-  try {
-    const recentUsersRes = await db.execute(sql`
+    `)),
+    safeQuery(() => db.execute(sql`
       SELECT 
         u.id, 
         u.username, 
@@ -1438,19 +1439,37 @@ export async function getAdminMetrics() {
         AND u.uid NOT LIKE 'system_%'
       ORDER BY u.id DESC
       LIMIT 100;
-    `);
-    recentUsers = (recentUsersRes.rows || []).map((r: any) => ({
-      id: r.id,
-      username: r.username || 'User',
-      email: r.email,
-      role: r.role || 'TSW User',
-      roles: parseRoles(r.role),
-      messageCount: Number(r.messageCount || 0),
-      createdAt: r.createdAt
-    }));
-  } catch (e) {
-    console.warn("recentUsersRes error:", e);
-  }
+    `), 'recentUsersRes'),
+  ]);
+
+  usersCount = Number((userCountRes?.rows?.[0] as any)?.count || 0);
+  profilesCount = Number((profileCountRes?.rows?.[0] as any)?.count || 0);
+  messagesCount = Number((messageCountRes?.rows?.[0] as any)?.count || 0);
+  publicMsgCount = Number((publicMsgRes?.rows?.[0] as any)?.count || 0);
+  friendshipsCount = Number((friendRes?.rows?.[0] as any)?.count || 0);
+  userAlertsCount = Number((alertsRes?.rows?.[0] as any)?.count || 0);
+  chatReportsCount = Number((reportsRes?.rows?.[0] as any)?.count || 0);
+  moderationLogsCount = Number((logsRes?.rows?.[0] as any)?.count || 0);
+  reactionsCount = Number((rxRes?.rows?.[0] as any)?.count || 0);
+  presenceCount = Number((presRes?.rows?.[0] as any)?.count || 0);
+  typingCount = Number((typeRes?.rows?.[0] as any)?.count || 0);
+  if (sizeRes?.rows?.[0]) dbSize = String((sizeRes.rows[0] as any).dbsize || '8.2 MB');
+  if (connRes?.rows?.[0]) activeConnections = Number((connRes.rows[0] as any).connections || 1);
+  (chanRes?.rows || []).forEach((row: any) => {
+    channelStats[row.channel] = Number(row.count || 0);
+  });
+  (roleRes?.rows || []).forEach((row: any) => {
+    roleStats[row.role] = Number(row.count || 0);
+  });
+  recentUsers = (recentUsersRes?.rows || []).map((r: any) => ({
+    id: r.id,
+    username: r.username || 'User',
+    email: r.email,
+    role: r.role || 'TSW User',
+    roles: parseRoles(r.role),
+    messageCount: Number(r.messageCount || 0),
+    createdAt: r.createdAt
+  }));
 
   const tableCounts = {
     users: usersCount,
@@ -2233,4 +2252,216 @@ export async function saveAdsConfig(input: Partial<AdsConfig> | Record<string, a
   adsConfigCache = { value: clean, expiresAt: Date.now() + ADS_CONFIG_CACHE_TTL_MS };
   return clean;
 }
+
+export async function getMessageMetaForWs(type: 'dm' | 'public', messageId: number): Promise<{ channel?: string; senderId?: number; receiverId?: number } | null> {
+  await ensureChatTables();
+  if (type === 'public') {
+    const rows = await db.select({ channel: publicMessages.channel }).from(publicMessages).where(eq(publicMessages.id, messageId)).limit(1);
+    return rows[0] ? { channel: rows[0].channel } : null;
+  }
+  const rows = await db.select({ senderId: messages.senderId, receiverId: messages.receiverId }).from(messages).where(eq(messages.id, messageId)).limit(1);
+  return rows[0] ? { senderId: rows[0].senderId, receiverId: rows[0].receiverId } : null;
+}
+
+let workspaceSyncReady = false;
+let workspaceSyncPromise: Promise<void> | null = null;
+
+export async function ensureWorkspaceSyncTable() {
+  if (workspaceSyncReady) return;
+  if (!workspaceSyncPromise) {
+    workspaceSyncPromise = (async () => {
+      try {
+        const chk: any = await db.execute(sql`SELECT to_regclass('public.user_workspace_sync') AS tbl;`);
+        const rows = Array.isArray(chk) ? chk : (chk?.rows || []);
+        if (rows[0]?.tbl) {
+          workspaceSyncReady = true;
+          return;
+        }
+      } catch {}
+      try {
+        await db.execute(sql`
+          CREATE TABLE IF NOT EXISTS user_workspace_sync (
+            user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            notes text NOT NULL DEFAULT '',
+            code_buffers text NOT NULL DEFAULT '{}',
+            pinned_apps text NOT NULL DEFAULT '{}',
+            updated_at timestamptz NOT NULL DEFAULT NOW()
+          );
+        `);
+        workspaceSyncReady = true;
+      } catch {
+        workspaceSyncReady = false;
+      }
+    })().finally(() => {
+      if (!workspaceSyncReady) workspaceSyncPromise = null;
+    });
+  }
+  await workspaceSyncPromise;
+}
+
+export interface WorkspaceSyncPayload {
+  notes?: string;
+  codeBuffers?: Record<string, any> | null;
+  pinnedApps?: Record<string, string> | null;
+}
+
+const ALLOWED_PIN_SLOTS = new Set(['gnm', 'log', 'chat', 'ai', 'music']);
+const ALLOWED_PIN_APPS = new Set(['code-lab', 'notes', 'timer', 'studio', 'screen-cloak', 'vm']);
+const ALLOWED_CODE_LANGS = ['js', 'ts', 'python', 'markdown', 'svg', 'json'] as const;
+
+export function sanitizePinnedApps(raw: unknown): Record<string, string> {
+  let obj: any = raw;
+  if (typeof obj === 'string') {
+    try { obj = JSON.parse(obj); } catch { obj = {}; }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+  const out: Record<string, string> = {};
+  const usedApps = new Set<string>();
+  for (const slot of Object.keys(obj)) {
+    if (!ALLOWED_PIN_SLOTS.has(slot)) continue;
+    const appId = typeof obj[slot] === 'string' ? obj[slot].trim() : '';
+    if (!ALLOWED_PIN_APPS.has(appId) || usedApps.has(appId)) continue;
+    out[slot] = appId;
+    usedApps.add(appId);
+  }
+  return out;
+}
+
+export function sanitizeCodeBuffers(raw: unknown): Record<string, any> | null {
+  let obj: any = raw;
+  if (typeof obj === 'string') {
+    try { obj = JSON.parse(obj); } catch { obj = null; }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const out: Record<string, any> = {};
+  let hasAny = false;
+  if (obj.web && typeof obj.web === 'object' && !Array.isArray(obj.web)) {
+    const webObj: Record<string, string> = {};
+    for (const sub of ['html', 'css', 'js'] as const) {
+      if (typeof obj.web[sub] === 'string') {
+        webObj[sub] = obj.web[sub];
+        hasAny = true;
+      }
+    }
+    if (Object.keys(webObj).length > 0) out.web = webObj;
+  }
+  for (const lang of ALLOWED_CODE_LANGS) {
+    if (typeof obj[lang] === 'string') {
+      out[lang] = obj[lang];
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : {};
+}
+
+export async function getWorkspaceSync(userId: number) {
+  await ensureWorkspaceSyncTable();
+  const rows = await db
+    .select({
+      notes: userWorkspaceSync.notes,
+      codeBuffers: userWorkspaceSync.codeBuffers,
+      pinnedApps: userWorkspaceSync.pinnedApps,
+      updatedAt: userWorkspaceSync.updatedAt,
+    })
+    .from(userWorkspaceSync)
+    .where(eq(userWorkspaceSync.userId, userId))
+    .limit(1);
+  if (!rows.length) {
+    return {
+      hasSaved: false,
+      notes: '',
+      codeBuffers: null,
+      pinnedApps: {},
+      updatedAt: null as string | null,
+    };
+  }
+  const row = rows[0];
+  let parsedBuffers: Record<string, any> | null = null;
+  try {
+    const tmp = JSON.parse(row.codeBuffers || '{}');
+    if (tmp && typeof tmp === 'object' && Object.keys(tmp).length > 0) {
+      parsedBuffers = sanitizeCodeBuffers(tmp);
+    }
+  } catch {}
+  return {
+    hasSaved: true,
+    notes: typeof row.notes === 'string' ? row.notes : '',
+    codeBuffers: parsedBuffers,
+    pinnedApps: sanitizePinnedApps(row.pinnedApps),
+    updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
+  };
+}
+
+export async function saveWorkspaceSync(userId: number, patch: WorkspaceSyncPayload) {
+  await ensureWorkspaceSyncTable();
+  const current = await getWorkspaceSync(userId);
+
+  let nextNotes = current.notes;
+  if (patch.notes !== undefined) {
+    const str = typeof patch.notes === 'string' ? patch.notes : String(patch.notes ?? '');
+    if (str.length > 200_000) {
+      const err: any = new Error('Notes exceed the 200,000 character cloud limit.');
+      err.httpStatus = 413;
+      throw err;
+    }
+    nextNotes = str;
+  }
+
+  let nextCodeBuffersStr = current.codeBuffers ? JSON.stringify(current.codeBuffers) : '{}';
+  let nextCodeBuffersObj = current.codeBuffers;
+  if (patch.codeBuffers !== undefined) {
+    const cleanBuffers = patch.codeBuffers === null ? {} : (sanitizeCodeBuffers(patch.codeBuffers) || {});
+    const serialized = JSON.stringify(cleanBuffers);
+    if (serialized.length > 350_000) {
+      const err: any = new Error('Code Lab buffers exceed the 350 KB cloud limit.');
+      err.httpStatus = 413;
+      throw err;
+    }
+    nextCodeBuffersStr = serialized;
+    nextCodeBuffersObj = Object.keys(cleanBuffers).length > 0 ? cleanBuffers : null;
+  }
+
+  let nextPinnedAppsStr = JSON.stringify(current.pinnedApps || {});
+  let nextPinnedAppsObj = current.pinnedApps || {};
+  if (patch.pinnedApps !== undefined) {
+    const cleanPins = sanitizePinnedApps(patch.pinnedApps || {});
+    const serialized = JSON.stringify(cleanPins);
+    if (serialized.length > 8_000) {
+      const err: any = new Error('Pinned apps configuration is too large.');
+      err.httpStatus = 413;
+      throw err;
+    }
+    nextPinnedAppsStr = serialized;
+    nextPinnedAppsObj = cleanPins;
+  }
+
+  const now = new Date();
+  await db
+    .insert(userWorkspaceSync)
+    .values({
+      userId,
+      notes: nextNotes,
+      codeBuffers: nextCodeBuffersStr,
+      pinnedApps: nextPinnedAppsStr,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: userWorkspaceSync.userId,
+      set: {
+        notes: nextNotes,
+        codeBuffers: nextCodeBuffersStr,
+        pinnedApps: nextPinnedAppsStr,
+        updatedAt: now,
+      },
+    });
+
+  return {
+    hasSaved: true,
+    notes: nextNotes,
+    codeBuffers: nextCodeBuffersObj,
+    pinnedApps: nextPinnedAppsObj,
+    updatedAt: now.toISOString(),
+  };
+}
+
 

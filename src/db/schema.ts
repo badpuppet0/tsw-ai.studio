@@ -135,6 +135,15 @@ export const siteSettings = pgTable('site_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Define the 'user_workspace_sync' table for cloud-synced notes, Code Lab buffers, and pinned apps
+export const userWorkspaceSync = pgTable('user_workspace_sync', {
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }).primaryKey(),
+  notes: text('notes').default('').notNull(),
+  codeBuffers: text('code_buffers').default('{}').notNull(),
+  pinnedApps: text('pinned_apps').default('{}').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   profiles: many(profiles),

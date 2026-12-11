@@ -10,6 +10,7 @@ import { hostname } from "node:os";
 import { server as responseRelay, logging as relayLogging } from "@mercuryworkshop/wisp-js/server";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
+import { WebSocketServer, WebSocket } from "ws";
 
 import { scramjetPath as responseEnginePath } from "@mercuryworkshop/scramjet/path";
 import {
@@ -79,7 +80,11 @@ import {
 	getDatabaseTableRecords,
 	ensureSiteSettingsTable,
 	getAdsConfig,
-	saveAdsConfig
+	saveAdsConfig,
+	getMessageMetaForWs,
+	ensureWorkspaceSyncTable,
+	getWorkspaceSync,
+	saveWorkspaceSync
 } from "./db/users.ts";
 import { verifyAuth } from "./middleware/auth.ts";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
@@ -104,12 +109,352 @@ Object.assign(responseRelay.options, {
 	dns_result_order: "ipv4first",
 });
 
+const VALID_PUBLIC_CHANNELS = new Set(["chat-1", "chat-2", "announcements"]);
+const chatWss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
+
+type WsClientState = {
+	ws: WebSocket;
+	userId: number | null;
+	username: string;
+	channel: string;
+	dmFriendId: number | null;
+	alive: boolean;
+	typingSentAt: number;
+	authSeq: number;
+};
+
+const wsClients = new Set<WsClientState>();
+const wsUserSockets = new Map<number, Set<WsClientState>>();
+const wsTypingMap = new Map<string, { userId: number; username: string; type: "public" | "dm"; contextId: string; expiresAt: number }>();
+
+function wsSend(ws: WebSocket, payload: Record<string, any>) {
+	if (!ws || ws.readyState !== WebSocket.OPEN) return;
+	try {
+		ws.send(JSON.stringify(payload));
+	} catch {}
+}
+
+function wsSendToUser(userId: number, payload: Record<string, any>, excludeState?: WsClientState) {
+	const set = wsUserSockets.get(Number(userId));
+	if (!set || set.size === 0) return;
+	for (const client of set) {
+		if (excludeState && client === excludeState) continue;
+		wsSend(client.ws, payload);
+	}
+}
+
+function wsSendToUsers(userIds: number[], payload: Record<string, any>) {
+	const seen = new Set<number>();
+	for (const rawId of userIds) {
+		const uid = Number(rawId);
+		if (!Number.isInteger(uid) || uid <= 0 || seen.has(uid)) continue;
+		seen.add(uid);
+		wsSendToUser(uid, payload);
+	}
+}
+
+function wsBroadcastPublic(channel: string, payload: Record<string, any>) {
+	const clean = VALID_PUBLIC_CHANNELS.has(channel) ? channel : "chat-1";
+	for (const client of wsClients) {
+		if (client.channel === clean) {
+			wsSend(client.ws, payload);
+		}
+	}
+}
+
+function parseDmContextIds(contextId: string): [number, number] | null {
+	const m = /^(\d+)-(\d+)$/.exec(String(contextId || ""));
+	if (!m) return null;
+	const a = Number(m[1]), b = Number(m[2]);
+	if (!Number.isInteger(a) || !Number.isInteger(b) || a <= 0 || b <= 0) return null;
+	return [a, b];
+}
+
+function getActiveTypingUsers(type: "public" | "dm", contextId: string) {
+	const now = Date.now();
+	const usersList: Array<{ id: number; username: string }> = [];
+	for (const [k, entry] of wsTypingMap.entries()) {
+		if (entry.expiresAt <= now) {
+			wsTypingMap.delete(k);
+			continue;
+		}
+		if (entry.type === type && entry.contextId === contextId) {
+			usersList.push({ id: entry.userId, username: entry.username });
+		}
+	}
+	return usersList;
+}
+
+function wsBroadcastTypingContext(type: "public" | "dm", contextId: string) {
+	const usersList = getActiveTypingUsers(type, contextId);
+	const payload = { type: "chat:typing", chatType: type, contextId, users: usersList };
+	if (type === "public") {
+		wsBroadcastPublic(contextId, payload);
+	} else {
+		const pair = parseDmContextIds(contextId);
+		if (pair) wsSendToUsers(pair, payload);
+	}
+}
+
+function wsClearUserTypingInContext(userId: number | null, type: "public" | "dm", contextId: string) {
+	if (!userId) return;
+	const key = `${type}:${contextId}:${userId}`;
+	if (wsTypingMap.delete(key)) {
+		wsBroadcastTypingContext(type, contextId);
+	}
+}
+
+async function wsNotifyFriendsPresence(userId: number, isOnline: boolean) {
+	try {
+		const list = await getFriendsList(userId);
+		const friendIds = (list || []).map((f: any) => Number(f.friendId)).filter((id: number) => Number.isInteger(id) && id > 0);
+		if (friendIds.length) {
+			wsSendToUsers(friendIds, {
+				type: "chat:presence",
+				userId,
+				isOnline,
+				lastSeen: new Date().toISOString(),
+			});
+		}
+	} catch {}
+}
+
+function wsDetachUser(state: WsClientState) {
+	const prevUid = state.userId;
+	if (!prevUid) return;
+	state.userId = null;
+	state.username = "";
+	const set = wsUserSockets.get(prevUid);
+	if (set) {
+		set.delete(state);
+		if (set.size === 0) {
+			wsUserSockets.delete(prevUid);
+			const touched = new Set<string>();
+			for (const [k, entry] of wsTypingMap.entries()) {
+				if (entry.userId === prevUid) {
+					wsTypingMap.delete(k);
+					touched.add(`${entry.type}|${entry.contextId}`);
+				}
+			}
+			for (const item of touched) {
+				const sep = item.indexOf("|");
+				wsBroadcastTypingContext(item.slice(0, sep) as "public" | "dm", item.slice(sep + 1));
+			}
+			wsNotifyFriendsPresence(prevUid, false);
+		}
+	}
+}
+
+chatWss.on("connection", (ws) => {
+	const state: WsClientState = {
+		ws,
+		userId: null,
+		username: "",
+		channel: "chat-1",
+		dmFriendId: null,
+		alive: true,
+		typingSentAt: 0,
+		authSeq: 0,
+	};
+	wsClients.add(state);
+
+	ws.on("pong", () => { state.alive = true; });
+	ws.on("error", () => {});
+
+	ws.on("message", async (raw) => {
+		let msg: any = null;
+		try {
+			msg = JSON.parse(String(raw || ""));
+		} catch {
+			return;
+		}
+		if (!msg || typeof msg !== "object") return;
+		const kind = String(msg.type || "");
+
+		if (kind === "ping") {
+			wsSend(ws, { type: "pong" });
+			return;
+		}
+
+		if (kind === "subscribe") {
+			if (typeof msg.channel === "string") {
+				const ch = msg.channel.trim().toLowerCase();
+				if (VALID_PUBLIC_CHANNELS.has(ch)) state.channel = ch;
+			}
+			if (msg.dmFriendId !== undefined) {
+				const fid = Number(msg.dmFriendId);
+				state.dmFriendId = Number.isInteger(fid) && fid > 0 ? fid : null;
+			}
+			wsSend(ws, {
+				type: "chat:typing",
+				chatType: "public",
+				contextId: state.channel,
+				users: getActiveTypingUsers("public", state.channel),
+			});
+			if (state.userId && state.dmFriendId) {
+				const ctx = `${Math.min(state.userId, state.dmFriendId)}-${Math.max(state.userId, state.dmFriendId)}`;
+				wsSend(ws, {
+					type: "chat:typing",
+					chatType: "dm",
+					contextId: ctx,
+					users: getActiveTypingUsers("dm", ctx),
+				});
+			}
+			return;
+		}
+
+		if (kind === "auth") {
+			const seq = ++state.authSeq;
+			if (typeof msg.channel === "string") {
+				const ch = msg.channel.trim().toLowerCase();
+				if (VALID_PUBLIC_CHANNELS.has(ch)) state.channel = ch;
+			}
+			const rawFid = Number(msg.dmFriendId);
+			state.dmFriendId = Number.isInteger(rawFid) && rawFid > 0 ? rawFid : null;
+
+			const token = typeof msg.token === "string" ? msg.token.trim() : "";
+			if (!token) {
+				wsDetachUser(state);
+				wsSend(ws, { type: "auth:ok", authenticated: false });
+				return;
+			}
+
+			try {
+				const session = await validateSessionToken(token);
+				if (state.authSeq !== seq || !wsClients.has(state)) return;
+				if (!session || !session.userId) {
+					wsDetachUser(state);
+					wsSend(ws, { type: "auth:ok", authenticated: false });
+					return;
+				}
+				const moderation = await getUserModerationState(session.userId);
+				if (state.authSeq !== seq || !wsClients.has(state)) return;
+				if (moderation.banned) {
+					wsDetachUser(state);
+					wsSend(ws, { type: "auth:ok", authenticated: false, banned: true });
+					return;
+				}
+				if (state.userId && state.userId !== session.userId) {
+					wsDetachUser(state);
+				}
+				const wasAttached = state.userId === session.userId;
+				const firstSocketForUser = !wsUserSockets.has(session.userId) || wsUserSockets.get(session.userId)!.size === 0;
+				state.userId = session.userId;
+				state.username = session.username || "Member";
+				if (!wsUserSockets.has(session.userId)) wsUserSockets.set(session.userId, new Set());
+				wsUserSockets.get(session.userId)!.add(state);
+
+				wsSend(ws, {
+					type: "auth:ok",
+					authenticated: true,
+					userId: session.userId,
+					username: state.username,
+				});
+				wsSend(ws, {
+					type: "chat:typing",
+					chatType: "public",
+					contextId: state.channel,
+					users: getActiveTypingUsers("public", state.channel),
+				});
+
+				touchChatPresenceThrottled(session.userId).catch(() => {});
+				if (!wasAttached && firstSocketForUser) {
+					wsNotifyFriendsPresence(session.userId, true);
+				}
+				Promise.all([
+					getUnreadNotifications(session.userId).catch(() => null),
+					getPendingUserAlerts(session.userId).catch(() => []),
+				]).then(([notifs, alerts]) => {
+					if (!wsClients.has(state) || state.userId !== session.userId) return;
+					if (notifs) wsSend(ws, { type: "chat:notifications", success: true, ...notifs });
+					if (Array.isArray(alerts) && alerts.length > 0) {
+						wsSend(ws, { type: "user:alert", alert: alerts[0], alerts });
+					}
+				});
+			} catch {
+				if (state.authSeq === seq) {
+					wsDetachUser(state);
+					wsSend(ws, { type: "auth:ok", authenticated: false });
+				}
+			}
+			return;
+		}
+
+		if (kind === "typing") {
+			if (!state.userId) return;
+			const now = Date.now();
+			const isTyping = Boolean(msg.isTyping);
+			if (isTyping && now - state.typingSentAt < 180) return;
+			state.typingSentAt = now;
+
+			const chatType = msg.chatType === "dm" ? "dm" : msg.chatType === "public" ? "public" : null;
+			const contextId = String(msg.contextId || "").trim().slice(0, 80);
+			if (!chatType || !contextId) return;
+
+			if (chatType === "public") {
+				if (!VALID_PUBLIC_CHANNELS.has(contextId)) return;
+			} else {
+				const pair = parseDmContextIds(contextId);
+				if (!pair || (pair[0] !== state.userId && pair[1] !== state.userId)) return;
+			}
+
+			const key = `${chatType}:${contextId}:${state.userId}`;
+			if (isTyping) {
+				wsTypingMap.set(key, {
+					userId: state.userId,
+					username: state.username || "Member",
+					type: chatType,
+					contextId,
+					expiresAt: now + 4500,
+				});
+			} else {
+				wsTypingMap.delete(key);
+			}
+			wsBroadcastTypingContext(chatType, contextId);
+		}
+	});
+
+	ws.on("close", () => {
+		wsClients.delete(state);
+		wsDetachUser(state);
+	});
+});
+
+const wsSweepTimer = setInterval(() => {
+	const now = Date.now();
+	for (const client of wsClients) {
+		if (!client.alive) {
+			try { client.ws.terminate(); } catch {}
+			wsClients.delete(client);
+			wsDetachUser(client);
+			continue;
+		}
+		client.alive = false;
+		try {
+			if (client.ws.readyState === WebSocket.OPEN) client.ws.ping();
+		} catch {}
+	}
+	const expiredContexts = new Set<string>();
+	for (const [k, entry] of wsTypingMap.entries()) {
+		if (entry.expiresAt <= now) {
+			wsTypingMap.delete(k);
+			expiredContexts.add(`${entry.type}|${entry.contextId}`);
+		}
+	}
+	for (const item of expiredContexts) {
+		const sep = item.indexOf("|");
+		wsBroadcastTypingContext(item.slice(0, sep) as "public" | "dm", item.slice(sep + 1));
+	}
+}, 25000);
+if (wsSweepTimer.unref) wsSweepTimer.unref();
+
 const fastify = Fastify({
 	serverFactory: (handler) => {
 		return createServer()
 			.on("request", (req, res) => {
 				res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
 				res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+				res.setHeader("X-Content-Type-Options", "nosniff");
 				handler(req, res);
 			})
 			.on("upgrade", (req, socket, head) => {
@@ -123,6 +468,12 @@ const fastify = Fastify({
 					socket.setKeepAlive(true, 15000);
 					socket.setNoDelay(true);
 					responseRelay.routeRequest(req, socket, head, { ping_interval: 15 });
+				} else if (upgradePath === "/api/ws") {
+					socket.setKeepAlive(true, 15000);
+					socket.setNoDelay(true);
+					chatWss.handleUpgrade(req, socket, head, (ws) => {
+						chatWss.emit("connection", ws, req);
+					});
 				} else {
 					socket.end();
 				}
@@ -403,9 +754,50 @@ async function resolveUserId(req) {
 	return u.id;
 }
 
+function authErrorStatus(err, reply, fallback = 400) {
+	if (reply?.statusCode >= 400) return reply.statusCode;
+	const msg = String(err?.message || "");
+	if (/Authentication|Session expired/i.test(msg)) return 401;
+	if (/banned|Access denied|Only the Owner|Owner access/i.test(msg)) return 403;
+	return fallback;
+}
+
+const routeRateBuckets = new Map();
+function checkRouteRateLimit(key, maxHits, windowMs) {
+	const now = Date.now();
+	if (routeRateBuckets.size > 4000) {
+		for (const [k, v] of routeRateBuckets.entries()) {
+			if (v.resetAt <= now) routeRateBuckets.delete(k);
+		}
+	}
+	let bucket = routeRateBuckets.get(key);
+	if (!bucket || bucket.resetAt <= now) {
+		bucket = { count: 1, resetAt: now + windowMs };
+		routeRateBuckets.set(key, bucket);
+		return { ok: true, retryAfterSec: 0 };
+	}
+	bucket.count += 1;
+	if (bucket.count > maxHits) {
+		return { ok: false, retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
+	}
+	return { ok: true, retryAfterSec: 0 };
+}
+
+function getClientIpKey(req) {
+	const forwarded = req.headers["x-forwarded-for"];
+	const raw = forwarded ? String(forwarded).split(",")[0].trim() : req.ip;
+	return String(raw || "unknown").replace(/^::ffff:/, "");
+}
+
 // Authentication API (Sign Up, Login, Logout, Me)
 fastify.post("/api/auth/signup", async (req, reply) => {
 	try {
+		const rl = checkRouteRateLimit(`signup:${getClientIpKey(req)}`, 10, 60_000);
+		if (!rl.ok) {
+			reply.header("Retry-After", String(rl.retryAfterSec));
+			reply.code(429);
+			return { success: false, error: "Too many sign-up attempts. Please wait a minute and try again." };
+		}
 		const body = req.body || {};
 		const username = (body.username || "").trim();
 		const password = body.password || "";
@@ -437,6 +829,12 @@ fastify.post("/api/auth/signup", async (req, reply) => {
 
 fastify.post("/api/auth/login", async (req, reply) => {
 	try {
+		const rl = checkRouteRateLimit(`login:${getClientIpKey(req)}`, 15, 60_000);
+		if (!rl.ok) {
+			reply.header("Retry-After", String(rl.retryAfterSec));
+			reply.code(429);
+			return { success: false, error: "Too many sign-in attempts. Please wait a minute and try again." };
+		}
 		const body = req.body || {};
 		const username = (body.username || "").trim();
 		const password = body.password || "";
@@ -833,6 +1231,12 @@ fastify.post("/api/ai/chat", async (req, reply) => {
   try {
     // AI is account-only so users cannot reset limits by changing browser IDs or storage.
     const userId = await getAuthUserId(req, reply);
+    const aiRl = checkRouteRateLimit(`ai:${userId}`, 20, 60_000);
+    if (!aiRl.ok) {
+      reply.header("Retry-After", String(aiRl.retryAfterSec));
+      reply.code(429);
+      return { success: false, error: "Too many AI requests. Please wait a few seconds before sending another message." };
+    }
 
     const body = req.body || {};
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
@@ -1053,7 +1457,7 @@ fastify.get("/api/users/search", async (req, reply) => {
 		const results = await searchUsers(q, userId);
 		return { success: true, users: results };
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1129,7 +1533,7 @@ fastify.put("/api/users/me/bio", async (req, reply) => {
 		const res = await updateUserBio(userId, bio);
 		return { success: true, bio: res.bio };
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message || "Failed to update bio" };
 	}
 });
@@ -1240,7 +1644,7 @@ fastify.get("/api/friends/requests", async (req, reply) => {
 		const requests = await getIncomingFriendRequests(userId);
 		return { success: true, requests };
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1255,6 +1659,7 @@ fastify.post("/api/friends/accept/:requesterId", async (req, reply) => {
 			return { success: false, error: "Invalid requester ID" };
 		}
 		const result = await acceptFriendRequest(userId, requesterId);
+		wsSendToUsers([userId, requesterId], { type: "chat:friends:changed" });
 		return { success: true, friend: result.friend };
 	} catch (err) {
 		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
@@ -1272,6 +1677,7 @@ fastify.post("/api/friends/decline/:requesterId", async (req, reply) => {
 			return { success: false, error: "Invalid requester ID" };
 		}
 		await declineFriendRequest(userId, requesterId);
+		wsSendToUsers([userId, requesterId], { type: "chat:friends:changed" });
 		return { success: true };
 	} catch (err) {
 		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
@@ -1286,7 +1692,7 @@ fastify.get("/api/friends", async (req, reply) => {
 		const list = await getFriendsList(userId);
 		return { success: true, friends: list };
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1301,6 +1707,9 @@ fastify.post("/api/friends", async (req, reply) => {
 			return { success: false, error: "Please enter a username to add" };
 		}
 		const friend = await addFriend(userId, username);
+		if (friend && friend.friendId) {
+			wsSendToUsers([userId, Number(friend.friendId)], { type: "chat:friends:changed" });
+		}
 		return { success: true, friend };
 	} catch (err) {
 		const code = reply.statusCode >= 400 ? reply.statusCode : (err.message.includes("not found") ? 404 : 400);
@@ -1318,6 +1727,7 @@ fastify.delete("/api/friends/:friendId", async (req, reply) => {
 			return { success: false, error: "Invalid friend ID" };
 		}
 		await removeFriend(userId, friendId);
+		wsSendToUsers([userId, friendId], { type: "chat:friends:changed" });
 		return { success: true };
 	} catch (err) {
 		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
@@ -1335,6 +1745,9 @@ fastify.get("/api/messages/:friendId", async (req, reply) => {
 			return { success: false, error: "Invalid friend ID" };
 		}
 		const messages = await getDirectMessages(userId, friendId);
+		getUnreadNotifications(userId).then((notifs) => {
+			wsSendToUser(userId, { type: "chat:notifications", success: true, ...notifs });
+		}).catch(() => {});
 		return { success: true, messages };
 	} catch (err) {
 		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
@@ -1345,9 +1758,15 @@ fastify.get("/api/messages/:friendId", async (req, reply) => {
 fastify.post("/api/messages/:friendId", async (req, reply) => {
 	try {
 		const userId = await getAuthUserId(req, reply);
+		const dmRl = checkRouteRateLimit(`dm:${userId}`, 30, 60_000);
+		if (!dmRl.ok) {
+			reply.header("Retry-After", String(dmRl.retryAfterSec));
+			reply.code(429);
+			return { success: false, error: "You're sending messages too quickly. Please wait a moment." };
+		}
 		const friendId = parseInt(req.params.friendId, 10);
 		const body = req.body || {};
-		const content = (body.content || "").trim();
+		const content = (body.content || "").toString().trim();
 		if (isNaN(friendId)) {
 			reply.code(400);
 			return { success: false, error: "Invalid friend ID" };
@@ -1356,10 +1775,25 @@ fastify.post("/api/messages/:friendId", async (req, reply) => {
 			reply.code(400);
 			return { success: false, error: "Message cannot be empty" };
 		}
+		if (content.length > 4000) {
+			reply.code(413);
+			return { success: false, error: "Message is too long (max 4,000 characters)" };
+		}
 		const message = await sendDirectMessage(userId, friendId, content);
+		const dmCtx = `${Math.min(userId, friendId)}-${Math.max(userId, friendId)}`;
+		wsClearUserTypingInContext(userId, "dm", dmCtx);
+		wsSendToUsers([userId, friendId], {
+			type: "chat:dm:message",
+			senderId: userId,
+			receiverId: friendId,
+			message,
+		});
+		getUnreadNotifications(friendId).then((notifs) => {
+			wsSendToUser(friendId, { type: "chat:notifications", success: true, ...notifs });
+		}).catch(() => {});
 		return { success: true, message };
 	} catch (err) {
-		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1380,6 +1814,12 @@ fastify.get("/api/public-messages/:channel", async (req, reply) => {
 
 fastify.post("/api/public-messages/:channel", async (req, reply) => {
 	try {
+		const pubRl = checkRouteRateLimit(`pub:${getClientIpKey(req)}`, 30, 60_000);
+		if (!pubRl.ok) {
+			reply.header("Retry-After", String(pubRl.retryAfterSec));
+			reply.code(429);
+			return { success: false, error: "Slow down! Please wait a moment before sending another message." };
+		}
 		const rawChannel = (req.params.channel || "chat-1").toString().trim().toLowerCase();
 		const channel = ["chat-1", "chat-2", "announcements"].includes(rawChannel) ? rawChannel : "chat-1";
 		let userId = null;
@@ -1407,15 +1847,25 @@ fastify.post("/api/public-messages/:channel", async (req, reply) => {
 		}
 
 		const body = req.body || {};
-		const content = (body.content || "").trim();
+		const content = (body.content || "").toString().trim();
 		if (!content) {
 			reply.code(400);
 			return { success: false, error: "Message cannot be empty" };
 		}
+		if (content.length > 4000) {
+			reply.code(413);
+			return { success: false, error: "Message is too long (max 4,000 characters)" };
+		}
 		const message = await sendPublicMessage(channel, userId, content);
+		wsClearUserTypingInContext(userId, "public", channel);
+		wsBroadcastPublic(channel, {
+			type: "chat:public:message",
+			channel,
+			message,
+		});
 		return { success: true, message };
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1432,9 +1882,17 @@ fastify.post("/api/chat/reactions/:type/:id", async (req, reply) => {
       return { success: false, error: "Invalid message" };
     }
     const reactions = await toggleMessageReaction(userId, type, messageId, emoji);
+    getMessageMetaForWs(type, messageId).then((meta) => {
+      if (!meta) return;
+      if (type === "public" && meta.channel) {
+        wsBroadcastPublic(meta.channel, { type: "chat:reaction", messageType: "public", messageId, channel: meta.channel });
+      } else if (type === "dm" && meta.senderId && meta.receiverId) {
+        wsSendToUsers([meta.senderId, meta.receiverId], { type: "chat:reaction", messageType: "dm", messageId, senderId: meta.senderId, receiverId: meta.receiverId });
+      }
+    }).catch(() => {});
     return { success: true, reactions };
   } catch (err) {
-    reply.code(400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message || "Could not update reaction" };
   }
 });
@@ -1455,8 +1913,8 @@ fastify.post("/api/chat/presence", async (req, reply) => {
     await touchChatPresenceThrottled(userId);
     return { success: true };
   } catch (err) {
-    reply.code(401);
-    return { success: false, error: "Sign in to update presence" };
+    reply.code(authErrorStatus(err, reply, 401));
+    return { success: false, error: err.message || "Sign in to update presence" };
   }
 });
 
@@ -1507,10 +1965,18 @@ fastify.post("/api/chat/typing", async (req, reply) => {
       return { success: false, error: "Invalid typing context" };
     }
     await updateChatTyping(userId, type, contextId, !!body.isTyping);
+    const user = await getUserById(userId).catch(() => null);
+    const key = `${type}:${contextId}:${userId}`;
+    if (body.isTyping) {
+      wsTypingMap.set(key, { userId, username: user?.username || "Member", type, contextId, expiresAt: Date.now() + 4500 });
+    } else {
+      wsTypingMap.delete(key);
+    }
+    wsBroadcastTypingContext(type, contextId);
     return { success: true };
   } catch (err) {
-    reply.code(401);
-    return { success: false, error: "Sign in to update typing status" };
+    reply.code(authErrorStatus(err, reply, 401));
+    return { success: false, error: err.message || "Sign in to update typing status" };
   }
 });
 
@@ -1526,8 +1992,8 @@ fastify.get("/api/chat/typing/:type/:contextId", async (req, reply) => {
     const users = await getChatTyping(userId, type, req.params.contextId);
     return { success: true, users };
   } catch (err) {
-    reply.code(401);
-    return { success: false, error: "Sign in to check typing status" };
+    reply.code(authErrorStatus(err, reply, 401));
+    return { success: false, error: err.message || "Sign in to check typing status" };
   }
 });
 
@@ -1560,7 +2026,7 @@ fastify.post("/api/reports", async (req, reply) => {
     await db.execute(sql`INSERT INTO chat_reports (reporter_id,reported_user_id,message_type,message_id,reason) VALUES (${reporterId},${targetUserId},${type},${messageId},${reason})`);
     return { success: true };
   } catch (err) {
-    reply.code(400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message || "Could not submit report." };
   }
 });
@@ -1573,7 +2039,7 @@ fastify.get("/api/owner/chat-reports", async (req, reply) => {
     await ensureChatTables();
     const result = await db.execute(sql`SELECT r.id,r.message_type AS "messageType",r.message_id AS "messageId",r.reason,r.details,r.status,r.created_at AS "createdAt",u.username AS "reporter",t.username AS "reportedUser" FROM chat_reports r JOIN users u ON u.id=r.reporter_id LEFT JOIN users t ON t.id=r.reported_user_id ORDER BY r.created_at DESC LIMIT 200`);
     return { success: true, reports: result.rows || [] };
-  } catch (err) { reply.code(400); return { success: false, error: err.message }; }
+  } catch (err) { reply.code(authErrorStatus(err, reply)); return { success: false, error: err.message }; }
 });
 
 // Owner Commands & System Controls (Only account with Owner role can execute)
@@ -1597,6 +2063,11 @@ fastify.post("/api/chat/command", async (req, reply) => {
 		if (lower === "/discord") {
 			// TSW Official posts: "join our discord now!"
 			const botMsg = await sendOfficialBotMessage(channel, "join our discord now! https://discord.gg/Wmq7D9gh6e");
+			wsBroadcastPublic(botMsg.channel || channel, {
+				type: "chat:public:message",
+				channel: botMsg.channel || channel,
+				message: botMsg,
+			});
 			return {
 				success: true,
 				command: "/discord",
@@ -1627,6 +2098,11 @@ fastify.post("/api/chat/command", async (req, reply) => {
 				const targetId = parseInt(body.targetUserId, 10);
 				const updated = await updateUserRole(targetId, roleParam);
 				const botMsg = await sendOfficialBotMessage(channel, `👑 @${updated.username} was granted roles [${updated.roles.join(', ')}] by Owner Alex Dalbey.`);
+				wsBroadcastPublic(botMsg.channel || channel, {
+					type: "chat:public:message",
+					channel: botMsg.channel || channel,
+					message: botMsg,
+				});
 				return {
 					success: true,
 					command: "/give role",
@@ -1649,7 +2125,7 @@ fastify.post("/api/chat/command", async (req, reply) => {
 			error: `Unknown command "${rawCmd}". Type /commands or /comands to list all working commands.`
 		};
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1670,7 +2146,7 @@ fastify.get("/api/owner/users", async (req, reply) => {
 		const usersList = await getAllUsersForOwner();
 		return { success: true, users: usersList };
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1718,7 +2194,7 @@ fastify.post("/api/owner/moderate-user", async (req, reply) => {
     await logChatModeration(ownerId, targetUserId, action, String(body.reason || ''));
     return { success: true, target: { id: target.id, username: target.username }, moderation };
   } catch (err) {
-    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message || "Moderation action failed." };
   }
 });
@@ -1748,6 +2224,11 @@ fastify.post("/api/owner/give-role", async (req, reply) => {
 		const updatedUser = await updateUserRole(targetUserId, rolesParam);
 		const rolesListStr = updatedUser.roles.join(', ');
 		const botMsg = await sendOfficialBotMessage(channel, `👑 @${updatedUser.username} was granted roles [${rolesListStr}] by Owner Alex Dalbey.`);
+		wsBroadcastPublic(botMsg.channel || channel, {
+			type: "chat:public:message",
+			channel: botMsg.channel || channel,
+			message: botMsg,
+		});
 
 		return {
 			success: true,
@@ -1756,7 +2237,7 @@ fastify.post("/api/owner/give-role", async (req, reply) => {
 			message: `Successfully updated @${updatedUser.username} to ${rolesListStr}`
 		};
 	} catch (err) {
-		reply.code(err.message.includes("Authentication") ? 401 : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1773,9 +2254,17 @@ fastify.delete("/api/messages/:id", async (req, reply) => {
 		const user = await getUserById(userId);
 		const isAdmin = isUserAdmin(user);
 		const result = await deleteDirectMessage(userId, messageId, isAdmin);
+		if (result.senderId && result.receiverId) {
+			wsSendToUsers([result.senderId, result.receiverId], {
+				type: "chat:dm:delete",
+				id: result.id,
+				senderId: result.senderId,
+				receiverId: result.receiverId,
+			});
+		}
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1785,15 +2274,28 @@ fastify.put("/api/messages/:id", async (req, reply) => {
 		const userId = await getAuthUserId(req, reply);
 		const messageId = parseInt(req.params.id, 10);
 		const body = req.body || {};
-		const content = (body.content || "").trim();
+		const content = (body.content || "").toString().trim();
 		if (isNaN(messageId) || !content) {
 			reply.code(400);
 			return { success: false, error: "Invalid message ID or empty content" };
 		}
+		if (content.length > 4000) {
+			reply.code(413);
+			return { success: false, error: "Message is too long (max 4,000 characters)" };
+		}
 		const result = await editDirectMessage(userId, messageId, content);
+		if (result.senderId && result.receiverId) {
+			wsSendToUsers([result.senderId, result.receiverId], {
+				type: "chat:dm:update",
+				id: result.id,
+				senderId: result.senderId,
+				receiverId: result.receiverId,
+				content: result.content,
+			});
+		}
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1810,9 +2312,16 @@ fastify.delete("/api/public-messages/:id", async (req, reply) => {
 		const user = await getUserById(userId);
 		const isAdmin = isUserAdmin(user);
 		const result = await deletePublicMessage(userId, messageId, isAdmin);
+		if (result.channel) {
+			wsBroadcastPublic(result.channel, {
+				type: "chat:public:delete",
+				id: result.id,
+				channel: result.channel,
+			});
+		}
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1822,15 +2331,27 @@ fastify.put("/api/public-messages/:id", async (req, reply) => {
 		const userId = await getAuthUserId(req, reply);
 		const messageId = parseInt(req.params.id, 10);
 		const body = req.body || {};
-		const content = (body.content || "").trim();
+		const content = (body.content || "").toString().trim();
 		if (isNaN(messageId) || !content) {
 			reply.code(400);
 			return { success: false, error: "Invalid message ID or empty content" };
 		}
+		if (content.length > 4000) {
+			reply.code(413);
+			return { success: false, error: "Message is too long (max 4,000 characters)" };
+		}
 		const result = await editPublicMessage(userId, messageId, content);
+		if (result.channel) {
+			wsBroadcastPublic(result.channel, {
+				type: "chat:public:update",
+				id: result.id,
+				channel: result.channel,
+				content: result.content,
+			});
+		}
 		return { success: true, ...result };
 	} catch (err) {
-		reply.code(reply.statusCode >= 400 ? reply.statusCode : 400);
+		reply.code(authErrorStatus(err, reply));
 		return { success: false, error: err.message };
 	}
 });
@@ -1974,7 +2495,7 @@ fastify.get("/api/friends/mutual/:id", async (req, reply) => {
     }
     return { success: true, friends: await getMutualFriends(uid, id) };
   } catch (err) {
-    reply.code(400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
   }
 });
@@ -1988,7 +2509,7 @@ fastify.get("/api/owner/chat-logs", async (req, reply) => {
     }
     return { success: true, logs: await getChatModerationLogs() };
   } catch (err) {
-    reply.code(400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
   }
 });
@@ -2009,7 +2530,7 @@ fastify.patch("/api/owner/chat-reports/:id", async (req, reply) => {
     await setChatReportStatus(id, status);
     return { success: true };
   } catch (err) {
-    reply.code(400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
   }
 });
@@ -2027,7 +2548,7 @@ fastify.get("/api/owner/active-users", async (req, reply) => {
     const users = await getActiveUsersForOwner();
     return { success: true, users };
   } catch (err) {
-    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
   }
 });
@@ -2044,7 +2565,7 @@ fastify.post("/api/owner/send-alert", async (req, reply) => {
     }
     const body = req.body || {};
     const targetUserId = parseInt(body.targetUserId, 10);
-    const message = String(body.message || "").trim();
+    const message = String(body.message || "").trim().slice(0, 1000);
     if (!Number.isInteger(targetUserId) || targetUserId < 1) {
       reply.code(400);
       return { success: false, error: "Please select an active member." };
@@ -2058,10 +2579,62 @@ fastify.post("/api/owner/send-alert", async (req, reply) => {
       reply.code(400);
       return result;
     }
+    wsSendToUser(targetUserId, {
+      type: "user:alert",
+      alert: {
+        id: result.alertId,
+        message,
+        sender: user?.username || "Owner",
+        createdAt: result.createdAt || new Date().toISOString(),
+      },
+    });
     return result;
   } catch (err) {
-    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
+  }
+});
+
+// Authenticated User: Cloud-Synced Workspace (Notes, Code Lab buffers, Pinned Apps)
+fastify.get("/api/workspace/sync", async (req, reply) => {
+  reply.header("Cache-Control", "no-store");
+  try {
+    const uid = await getAuthUserId(req, reply);
+    const data = await getWorkspaceSync(uid);
+    return { success: true, ...data };
+  } catch (err) {
+    reply.code(authErrorStatus(err, reply, 401));
+    return { success: false, error: err.message || "Could not load synced workspace." };
+  }
+});
+
+fastify.put("/api/workspace/sync", async (req, reply) => {
+  reply.header("Cache-Control", "no-store");
+  try {
+    const uid = await getAuthUserId(req, reply);
+    const rl = checkRouteRateLimit(`wsync:${uid}`, 60, 60_000);
+    if (!rl.ok) {
+      reply.header("Retry-After", String(rl.retryAfterSec));
+      reply.code(429);
+      return { success: false, error: "Saving too fast. Waiting a moment before syncing again." };
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const patch: Record<string, any> = {};
+    if (body.notes !== undefined) patch.notes = body.notes;
+    if (body.codeBuffers !== undefined) patch.codeBuffers = body.codeBuffers;
+    if (body.pinnedApps !== undefined) patch.pinnedApps = body.pinnedApps;
+    const saved = await saveWorkspaceSync(uid, patch);
+    const sourceClientId = String(req.headers["x-client-id"] || body.clientId || "").slice(0, 64);
+    wsSendToUser(uid, {
+      type: "workspace:sync",
+      updatedAt: saved.updatedAt,
+      sourceClientId,
+    });
+    return { success: true, ...saved };
+  } catch (err: any) {
+    const code = err?.httpStatus === 413 ? 413 : authErrorStatus(err, reply, 400);
+    reply.code(code);
+    return { success: false, error: err.message || "Could not save synced workspace." };
   }
 });
 
@@ -2073,7 +2646,7 @@ fastify.get("/api/users/me/alerts", async (req, reply) => {
     const alerts = await getPendingUserAlerts(uid);
     return { success: true, alerts };
   } catch (err) {
-    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, alerts: [] };
   }
 });
@@ -2091,7 +2664,7 @@ fastify.post("/api/users/me/alerts/:id/dismiss", async (req, reply) => {
     await dismissUserAlert(uid, alertId);
     return { success: true };
   } catch (err) {
-    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
   }
 });
@@ -2175,7 +2748,7 @@ fastify.get("/api/owner/ads-config", async (req, reply) => {
     adsConfigCache = { expiresAt: Date.now() + 30000, value: config };
     return { success: true, config };
   } catch (err) {
-    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
   }
 });
@@ -2194,7 +2767,7 @@ fastify.post("/api/owner/ads-config", async (req, reply) => {
     adsConfigCache = { expiresAt: Date.now() + 30000, value: config };
     return { success: true, config };
   } catch (err) {
-    reply.code(err.message.includes("Authentication") ? 401 : 400);
+    reply.code(authErrorStatus(err, reply));
     return { success: false, error: err.message };
   }
 });
@@ -2429,6 +3002,9 @@ fastify.server.on("listening", () => {
 	});
 	ensureSiteSettingsTable().catch((err) => {
 		console.warn("Could not pre-create site_settings table:", err?.message || err);
+	});
+	ensureWorkspaceSyncTable().catch((err) => {
+		console.warn("Could not pre-create user_workspace_sync table:", err?.message || err);
 	});
 });
 
