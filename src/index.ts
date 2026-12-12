@@ -1,9 +1,11 @@
 // @ts-nocheck
 import "dotenv/config";
 import { createServer } from "node:http";
+import net from "node:net";
+import { promises as dnsPromises } from "node:dns";
 import { createRequire } from "node:module";
 import { readFileSync, statSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { gzipSync, brotliCompressSync, constants as zlibConstants } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "url";
 import { hostname } from "node:os";
@@ -101,13 +103,211 @@ const publicPath = fileURLToPath(new URL("../public/", import.meta.url));
 const SERVER_BOOT_TIME = Date.now();
 const APP_VERSION = "1.6.16";
 
-// Server response relay configuration
+// Server response relay configuration (tuned for low-latency streaming & high throughput)
 
 relayLogging.set_level(relayLogging.NONE);
 Object.assign(responseRelay.options, {
 	allow_udp_streams: false,
 	dns_result_order: "ipv4first",
+	dns_ttl: 300_000, // wisp-js compares Date.now() ms against dns_ttl (default 120ms caused constant DNS re-lookups)
+	allow_private_ips: false,
+	allow_loopback_ips: false,
 });
+if (responseRelay.ServerStream) {
+	responseRelay.ServerStream.buffer_size = 512;
+}
+
+const FAST_DNS_TTL_MS = 300_000;
+const fastDnsCache = new Map<string, { address: string; expiresAt: number }>();
+const fastDnsInFlight = new Map<string, Promise<string>>();
+
+function isBlockedRelayIp(ip: string): boolean {
+	if (!ip) return true;
+	const clean = ip.replace(/^::ffff:/i, "").toLowerCase();
+	if (clean === "::1" || clean === "::" || clean.startsWith("fe80:") || clean.startsWith("fc") || clean.startsWith("fd")) return true;
+	const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(clean);
+	if (!m) return false;
+	const a = Number(m[1]), b = Number(m[2]);
+	if (a === 0 || a === 10 || a === 127) return true;
+	if (a === 169 && b === 254) return true;
+	if (a === 172 && b >= 16 && b <= 31) return true;
+	if (a === 192 && b === 168) return true;
+	if (a === 100 && b >= 64 && b <= 127) return true;
+	return false;
+}
+
+async function resolveRelayHostFast(host: string): Promise<string> {
+	const ipVer = net.isIP(host);
+	if (ipVer === 4 || ipVer === 6) return host;
+	const key = host.toLowerCase();
+	const now = Date.now();
+	const cached = fastDnsCache.get(key);
+	if (cached && cached.expiresAt > now) return cached.address;
+	const pending = fastDnsInFlight.get(key);
+	if (pending) return pending;
+
+	const lookupPromise = (async () => {
+		try {
+			const res = await dnsPromises.lookup(host, { family: 4, verbatim: false }).catch(() =>
+				dnsPromises.lookup(host, { verbatim: false })
+			);
+			const addr = res?.address || host;
+			if (fastDnsCache.size > 2000) {
+				const oldest = fastDnsCache.keys().next().value;
+				if (oldest) fastDnsCache.delete(oldest);
+			}
+			fastDnsCache.set(key, { address: addr, expiresAt: Date.now() + FAST_DNS_TTL_MS });
+			return addr;
+		} finally {
+			fastDnsInFlight.delete(key);
+		}
+	})();
+	fastDnsInFlight.set(key, lookupPromise);
+	return lookupPromise;
+}
+
+class FastAsyncQueue {
+	items: any[] = [];
+	waiters: Array<(val: any) => void> = [];
+	closed = false;
+	max_size: number;
+	constructor(maxSize = 512) {
+		this.max_size = maxSize;
+	}
+	get size() {
+		return this.items.length;
+	}
+	put(item: any) {
+		if (this.closed) return;
+		const waiter = this.waiters.shift();
+		if (waiter) {
+			waiter(item);
+		} else {
+			this.items.push(item);
+		}
+	}
+	get() {
+		if (this.items.length > 0) return Promise.resolve(this.items.shift());
+		if (this.closed) return Promise.resolve(null);
+		return new Promise((resolve) => {
+			this.waiters.push(resolve);
+		});
+	}
+	close() {
+		if (this.closed) return;
+		this.closed = true;
+		while (this.waiters.length > 0) {
+			const waiter = this.waiters.shift();
+			if (waiter) waiter(null);
+		}
+	}
+}
+
+class FastTCPSocket {
+	hostname: string;
+	port: number;
+	recv_buffer_size = 512;
+	socket: net.Socket | null = null;
+	paused = false;
+	connected = false;
+	data_queue = new FastAsyncQueue(512);
+
+	constructor(host: string, port: number) {
+		this.hostname = host;
+		this.port = port;
+	}
+	async connect() {
+		const ip = await resolveRelayHostFast(this.hostname);
+		if (isBlockedRelayIp(ip)) {
+			throw new Error("Blocked destination address");
+		}
+		await new Promise<void>((resolve, reject) => {
+			let settled = false;
+			const sock = new net.Socket({ readableHighWaterMark: 256 * 1024, writableHighWaterMark: 256 * 1024 });
+			this.socket = sock;
+			sock.setNoDelay(true);
+			sock.setKeepAlive(true, 15_000);
+			sock.setTimeout(30_000);
+			sock.on("timeout", () => {
+				if (!this.connected) {
+					sock.destroy(new Error("Upstream TCP connect timeout"));
+				}
+			});
+			sock.on("connect", () => {
+				this.connected = true;
+				sock.setTimeout(0);
+				if (!settled) {
+					settled = true;
+					resolve();
+				}
+			});
+			sock.on("data", (chunk) => {
+				this.data_queue.put(chunk);
+				if (this.data_queue.size >= this.recv_buffer_size && !this.paused) {
+					sock.pause();
+					this.paused = true;
+				}
+			});
+			sock.on("close", (hadError) => {
+				this.socket = null;
+				if (!settled && (!this.connected || hadError)) {
+					settled = true;
+					reject(new Error("Upstream TCP connection closed"));
+				}
+				this.data_queue.close();
+			});
+			sock.on("error", (err) => {
+				if (!settled && !this.connected) {
+					settled = true;
+					reject(err);
+				}
+			});
+			sock.on("end", () => {
+				if (this.socket) {
+					this.socket.destroy();
+					this.socket = null;
+				}
+			});
+			sock.connect({ host: ip, port: this.port, autoSelectFamily: false });
+		});
+	}
+	async recv() {
+		return await this.data_queue.get();
+	}
+	async send(data: Uint8Array) {
+		const sock = this.socket;
+		if (!sock || sock.destroyed) return;
+		if (sock.write(data)) return;
+		await new Promise<void>((resolve) => {
+			const done = () => {
+				sock.off("drain", done);
+				sock.off("close", done);
+				sock.off("error", done);
+				resolve();
+			};
+			sock.once("drain", done);
+			sock.once("close", done);
+			sock.once("error", done);
+		});
+	}
+	async close() {
+		if (!this.socket) return;
+		try { this.socket.end(); } catch {}
+		this.socket = null;
+	}
+	pause() {
+		if (this.socket && this.data_queue.size >= this.recv_buffer_size && !this.paused) {
+			this.socket.pause();
+			this.paused = true;
+		}
+	}
+	resume() {
+		if (this.socket && this.paused && this.data_queue.size < this.recv_buffer_size / 2) {
+			this.socket.resume();
+			this.paused = false;
+		}
+	}
+}
 
 const VALID_PUBLIC_CHANNELS = new Set(["chat-1", "chat-2", "announcements"]);
 const chatWss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
@@ -449,8 +649,17 @@ const wsSweepTimer = setInterval(() => {
 if (wsSweepTimer.unref) wsSweepTimer.unref();
 
 const fastify = Fastify({
+	bodyLimit: 6 * 1024 * 1024, // Support high-clarity AI screen share snapshots up to 6MB
 	serverFactory: (handler) => {
-		return createServer()
+		const srv = createServer();
+		srv.keepAliveTimeout = 65_000;
+		srv.headersTimeout = 66_000;
+		srv.requestTimeout = 0;
+		return srv
+			.on("connection", (socket) => {
+				socket.setNoDelay(true);
+				socket.setKeepAlive(true, 15_000);
+			})
 			.on("request", (req, res) => {
 				res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
 				res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
@@ -465,11 +674,14 @@ const fastify = Fastify({
 				if (upgradePath === "/server-response/stream/") {
 					// Normalize URL so wisp-js ServerConnection always matches even if query parameters were appended.
 					req.url = "/server-response/stream/";
-					socket.setKeepAlive(true, 15000);
+					socket.setKeepAlive(true, 15_000);
 					socket.setNoDelay(true);
-					responseRelay.routeRequest(req, socket, head, { ping_interval: 15 });
+					responseRelay.routeRequest(req, socket, head, {
+						ping_interval: 15,
+						TCPSocket: FastTCPSocket,
+					});
 				} else if (upgradePath === "/api/ws") {
-					socket.setKeepAlive(true, 15000);
+					socket.setKeepAlive(true, 15_000);
 					socket.setNoDelay(true);
 					chatWss.handleUpgrade(req, socket, head, (ws) => {
 						chatWss.emit("connection", ws, req);
@@ -481,6 +693,12 @@ const fastify = Fastify({
 	},
 });
 
+const BROTLI_FAST_OPTS = {
+	params: {
+		[zlibConstants.BROTLI_PARAM_QUALITY]: 4,
+	},
+};
+
 const publicFileCache = new Map();
 function sendPublicCachedAsset(fileName, contentType, cacheControl, req, reply) {
 	const fullPath = path.join(publicPath, fileName);
@@ -490,8 +708,9 @@ function sendPublicCachedAsset(fileName, contentType, cacheControl, req, reply) 
 		if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
 			const buf = readFileSync(fullPath);
 			const gz = buf.length > 1024 ? gzipSync(buf, { level: 6 }) : null;
+			const br = buf.length > 1024 ? brotliCompressSync(buf, BROTLI_FAST_OPTS) : null;
 			const etag = `W/"${st.size.toString(16)}-${Math.trunc(st.mtimeMs).toString(16)}"`;
-			entry = { mtimeMs: st.mtimeMs, size: st.size, buf, gz, etag };
+			entry = { mtimeMs: st.mtimeMs, size: st.size, buf, gz, br, etag };
 			publicFileCache.set(fullPath, entry);
 		}
 		reply.header("Cache-Control", cacheControl);
@@ -501,9 +720,15 @@ function sendPublicCachedAsset(fileName, contentType, cacheControl, req, reply) 
 			return reply.code(304).send();
 		}
 		const acceptEncoding = String(req.headers["accept-encoding"] || "");
-		if (entry.gz && !req.headers.range && /\bgzip\b/i.test(acceptEncoding)) {
-			reply.header("Content-Encoding", "gzip");
-			return reply.type(contentType).send(entry.gz);
+		if (!req.headers.range) {
+			if (entry.br && /\bbr\b/i.test(acceptEncoding)) {
+				reply.header("Content-Encoding", "br");
+				return reply.type(contentType).send(entry.br);
+			}
+			if (entry.gz && /\bgzip\b/i.test(acceptEncoding)) {
+				reply.header("Content-Encoding", "gzip");
+				return reply.type(contentType).send(entry.gz);
+			}
 		}
 		return reply.type(contentType).send(entry.buf);
 	} catch {
@@ -515,15 +740,21 @@ fastify.addHook("onSend", async (req, reply, payload) => {
 	if (req.method !== "GET" || reply.statusCode !== 200 || req.headers.range) return payload;
 	if (reply.getHeader("content-encoding")) return payload;
 	const acceptEncoding = String(req.headers["accept-encoding"] || "");
-	if (!/\bgzip\b/i.test(acceptEncoding)) return payload;
+	const wantsBr = /\bbr\b/i.test(acceptEncoding);
+	const wantsGzip = /\bgzip\b/i.test(acceptEncoding);
+	if (!wantsBr && !wantsGzip) return payload;
 	const ct = String(reply.getHeader("content-type") || "");
 	if (!/(?:text\/|javascript|json|svg|webmanifest|xml)/i.test(ct)) return payload;
 	if (typeof payload !== "string" && !Buffer.isBuffer(payload)) return payload;
 	const raw = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);
 	if (raw.length < 1024) return payload;
-	reply.header("Content-Encoding", "gzip");
 	reply.header("Vary", "Accept-Encoding");
 	reply.removeHeader("content-length");
+	if (wantsBr) {
+		reply.header("Content-Encoding", "br");
+		return brotliCompressSync(raw, BROTLI_FAST_OPTS);
+	}
+	reply.header("Content-Encoding", "gzip");
 	return gzipSync(raw, { level: 6 });
 });
 
@@ -564,6 +795,8 @@ fastify.get("/workspace.html", async (req, reply) => {
 const moduleJsCache = new Map();
 const moduleBinCache = new Map();
 const moduleGzipCache = new Map();
+const moduleBrotliCache = new Map();
+const moduleEtagCache = new Map();
 function readCleanModuleJs(dirPath, fileName) {
 	const fullPath = path.join(dirPath, fileName);
 	if (!moduleJsCache.has(fullPath)) {
@@ -581,7 +814,35 @@ function readCachedBinary(dirPath, fileName) {
 	return moduleBinCache.get(fullPath);
 }
 
-// Serve the Scramjet v2 browser bundles and its libcurl transport.
+function warmProxyAssetEntry(rootPath: string, relativePath: string) {
+	try {
+		const root = path.resolve(rootPath);
+		const fullPath = path.resolve(root, relativePath);
+		if (!fullPath.startsWith(root + path.sep)) return;
+		const st = statSync(fullPath);
+		if (!st.isFile()) return;
+		let buf = moduleBinCache.get(fullPath);
+		if (!buf) {
+			buf = readFileSync(fullPath);
+			moduleBinCache.set(fullPath, buf);
+		}
+		if (!moduleEtagCache.has(fullPath)) {
+			moduleEtagCache.set(fullPath, `W/"${st.size.toString(16)}-${Math.trunc(st.mtimeMs).toString(16)}"`);
+		}
+		const ext = path.extname(fullPath).toLowerCase();
+		const compressible = ext === ".js" || ext === ".mjs" || ext === ".wasm" || ext === ".json" || ext === ".css";
+		if (compressible && buf.length > 1024) {
+			if (!moduleBrotliCache.has(fullPath)) {
+				moduleBrotliCache.set(fullPath, brotliCompressSync(buf, BROTLI_FAST_OPTS));
+			}
+			if (!moduleGzipCache.has(fullPath)) {
+				moduleGzipCache.set(fullPath, gzipSync(buf, { level: 6 }));
+			}
+		}
+	} catch {}
+}
+
+// Serve the Scramjet v2 browser bundles and its libcurl transport with Brotli/Gzip + ETag caching.
 function sendProxyPackageAsset(rootPath, relativePath, req, reply) {
 	const root = path.resolve(rootPath);
 	const fullPath = path.resolve(root, String(relativePath || ""));
@@ -599,22 +860,41 @@ function sendProxyPackageAsset(rootPath, relativePath, req, reply) {
 			".map": "application/json; charset=utf-8",
 		};
 		let buf = moduleBinCache.get(fullPath);
-		if (!buf) {
+		let etag = moduleEtagCache.get(fullPath);
+		if (!buf || !etag) {
+			const st = statSync(fullPath);
 			buf = readFileSync(fullPath);
+			etag = `W/"${st.size.toString(16)}-${Math.trunc(st.mtimeMs).toString(16)}"`;
 			moduleBinCache.set(fullPath, buf);
+			moduleEtagCache.set(fullPath, etag);
 		}
-		reply.header("Cache-Control", "public, max-age=86400");
+		reply.header("Cache-Control", "public, max-age=604800, immutable");
+		reply.header("ETag", etag);
 		reply.header("Vary", "Accept-Encoding");
+		if (req.headers["if-none-match"] === etag) {
+			return reply.code(304).send();
+		}
 		const acceptEncoding = String(req.headers["accept-encoding"] || "");
 		const compressible = ext === ".js" || ext === ".mjs" || ext === ".wasm" || ext === ".json" || ext === ".css";
-		if (compressible && !req.headers.range && /\bgzip\b/i.test(acceptEncoding) && buf.length > 1024) {
-			let gz = moduleGzipCache.get(fullPath);
-			if (!gz) {
-				gz = gzipSync(buf, { level: 6 });
-				moduleGzipCache.set(fullPath, gz);
+		if (compressible && !req.headers.range && buf.length > 1024) {
+			if (/\bbr\b/i.test(acceptEncoding)) {
+				let br = moduleBrotliCache.get(fullPath);
+				if (!br) {
+					br = brotliCompressSync(buf, BROTLI_FAST_OPTS);
+					moduleBrotliCache.set(fullPath, br);
+				}
+				reply.header("Content-Encoding", "br");
+				return reply.type(types[ext] || "application/octet-stream").send(br);
 			}
-			reply.header("Content-Encoding", "gzip");
-			return reply.type(types[ext] || "application/octet-stream").send(gz);
+			if (/\bgzip\b/i.test(acceptEncoding)) {
+				let gz = moduleGzipCache.get(fullPath);
+				if (!gz) {
+					gz = gzipSync(buf, { level: 6 });
+					moduleGzipCache.set(fullPath, gz);
+				}
+				reply.header("Content-Encoding", "gzip");
+				return reply.type(types[ext] || "application/octet-stream").send(gz);
+			}
 		}
 		return reply.type(types[ext] || "application/octet-stream").send(buf);
 	} catch {
@@ -627,28 +907,11 @@ fastify.get("/utils/*", async (req, reply) => sendProxyPackageAsset(responseUtil
 fastify.get("/libcurl/*", async (req, reply) => sendProxyPackageAsset(responseTransportPath, req.params["*"], req, reply));
 fastify.get("/libcurl-js/*", async (req, reply) => sendProxyPackageAsset(responseLibcurlJsPath, req.params["*"], req, reply));
 
-let ipCache = { value: null, at: 0 };
-async function serverIp() {
-	if (ipCache.value && Date.now() - ipCache.at < 10 * 60 * 1000) return ipCache.value;
-	try {
-		const r = await fetch("https://api.ipify.org?format=json", {
-			signal: AbortSignal.timeout(4000),
-		});
-		const j = await r.json();
-		if (j && typeof j.ip === "string") {
-			ipCache = { value: j.ip, at: Date.now() };
-			return j.ip;
-		}
-	} catch (e) {}
-	return ipCache.value;
-}
-
 fastify.get("/api/info", async (req, reply) => {
 	reply.header("Cache-Control", "no-store");
 	return {
 		time: Date.now(),
 		uptime: Math.round(process.uptime()),
-		ip: await serverIp(),
 	};
 });
 
@@ -1068,19 +1331,80 @@ const AI_CATALOG = [
   {
     id: "gemini",
     label: "Gemini",
+    engine: "gemini",
+    builtIn: true,
     envKeyName: "GEMINI_API_KEY",
     noticeName: "Google Gemini",
     isAvailable: () => Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
     versions: [
-      { id: "gemini-4-hydrogen", label: "4 Hydrogen", badge: "Balanced", modelName: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.MEDIUM, isDefault: true },
-      { id: "gemini-4-hydrogen:low", label: "4 Hydrogen · Fast", badge: "Low Latency", modelName: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
+      { id: "gemini-3.5-flash-lite", label: "3.5 Flash Lite", badge: "Fast", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.LOW, isDefault: true },
+      { id: "gemini-4-hydrogen", label: "4 Hydrogen", badge: "Balanced", modelName: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.MEDIUM },
       { id: "gemini-4-hydrogen:high", label: "4 Hydrogen · Deep", badge: "Reasoning", modelName: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.HIGH },
-      { id: "gemini-3.1-flash-lite", label: "3.1 Flash Lite", badge: "Instant", modelName: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL },
+    ],
+  },
+  {
+    id: "coder",
+    label: "Code & STEM",
+    engine: "gemini",
+    builtIn: true,
+    envKeyName: "GEMINI_API_KEY",
+    noticeName: "Google Gemini",
+    systemPrompt: "You are TSW Code & STEM AI, a senior software engineer and STEM specialist built into TSW v2. Deliver clean, bug-free, copy-paste-ready code, pinpoint root causes when debugging errors or screenshots of code, and show clear step-by-step math or science reasoning without fluff.",
+    isAvailable: () => Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+    versions: [
+      { id: "coder-deep", label: "Deep Debug", badge: "Reasoning", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.HIGH, isDefault: true },
+      { id: "coder-fast", label: "Fast Code", badge: "Instant", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.LOW },
+      { id: "coder-math", label: "Math & Proofs", badge: "Step-by-Step", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.HIGH, systemPromptExtra: "Focus on rigorous step-by-step mathematical and scientific derivations, clearly showing each transformation and final boxed answer." },
+    ],
+  },
+  {
+    id: "tutor",
+    label: "Study Tutor",
+    engine: "gemini",
+    builtIn: true,
+    envKeyName: "GEMINI_API_KEY",
+    noticeName: "Google Gemini",
+    systemPrompt: "You are TSW Study Tutor, a patient, encouraging tutor built into TSW v2. Break down homework, readings, and concepts into clear, easy-to-follow steps, highlight key definitions, and explain the 'why' behind answers so the student actually understands.",
+    isAvailable: () => Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+    versions: [
+      { id: "tutor-step", label: "Step-by-Step", badge: "Homework", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.MEDIUM, isDefault: true },
+      { id: "tutor-summary", label: "Quick Notes", badge: "Concise", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.LOW, systemPromptExtra: "Keep explanations tight and scannable with bullet-point takeaways and key terms." },
+      { id: "tutor-quiz", label: "Quiz & Practice", badge: "Practice", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.MEDIUM, systemPromptExtra: "Turn topics or notes into helpful practice questions, flashcards, and self-checks with clear answer explanations." },
+    ],
+  },
+  {
+    id: "web",
+    label: "Web Reader",
+    engine: "gemini",
+    builtIn: true,
+    envKeyName: "GEMINI_API_KEY",
+    noticeName: "Google Gemini",
+    systemPrompt: "You are TSW Web Reader, a research and link-reading assistant built into TSW v2. When the user includes any webpage URL, read the linked page carefully and summarize, extract facts, or answer questions grounded directly in its content. Keep responses crisp, structured, and factual.",
+    isAvailable: () => Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+    versions: [
+      { id: "web-reader", label: "Link Reader", badge: "Reads URLs", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.LOW, useUrlContext: true, isDefault: true },
+      { id: "web-research", label: "Deep Brief", badge: "Detailed", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.HIGH, useUrlContext: true },
+    ],
+  },
+  {
+    id: "creative",
+    label: "Creative",
+    engine: "gemini",
+    builtIn: true,
+    envKeyName: "GEMINI_API_KEY",
+    noticeName: "Google Gemini",
+    systemPrompt: "You are TSW Creative Studio, an imaginative writer, brainstormer, and editor built into TSW v2. Craft vivid stories, catchy titles, essays, scripts, and sharp rewrites with natural voice and zero generic filler.",
+    isAvailable: () => Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+    versions: [
+      { id: "creative-write", label: "Writer", badge: "Stories", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.MEDIUM, isDefault: true },
+      { id: "creative-ideas", label: "Brainstorm", badge: "Fast Ideas", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.LOW, systemPromptExtra: "Generate varied, original, concrete options instead of generic clichés." },
+      { id: "creative-edit", label: "Polish & Edit", badge: "Rewriter", modelName: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.MEDIUM, systemPromptExtra: "Improve clarity, flow, grammar, and tone while preserving the user's authentic voice." },
     ],
   },
   {
     id: "groq",
     label: "Groq · Llama",
+    external: true,
     envKeyName: "GROQ_API_KEY",
     noticeName: "Groq Cloud",
     isAvailable: () => Boolean(process.env.GROQ_API_KEY),
@@ -1092,7 +1416,8 @@ const AI_CATALOG = [
   },
   {
     id: "openrouter",
-    label: "OpenRouter · Free",
+    label: "OpenRouter",
+    external: true,
     envKeyName: "OPENROUTER_API_KEY",
     noticeName: "OpenRouter Free Models",
     isAvailable: () => Boolean(process.env.OPENROUTER_API_KEY),
@@ -1106,6 +1431,7 @@ const AI_CATALOG = [
   {
     id: "deepseek",
     label: "DeepSeek",
+    external: true,
     envKeyName: "DEEPSEEK_API_KEY",
     noticeName: "DeepSeek",
     isAvailable: () => Boolean(process.env.DEEPSEEK_API_KEY || process.env.OPENROUTER_API_KEY),
@@ -1117,6 +1443,7 @@ const AI_CATALOG = [
   {
     id: "chatgpt",
     label: "ChatGPT",
+    external: true,
     envKeyName: "OPENAI_API_KEY",
     noticeName: "OpenAI",
     isAvailable: () => Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
@@ -1128,6 +1455,7 @@ const AI_CATALOG = [
   {
     id: "venice",
     label: "Unfiltered AI",
+    external: true,
     envKeyName: "VENICE_API_KEY",
     noticeName: "Venice AI",
     isAvailable: () => Boolean(process.env.VENICE_API_KEY || process.env.VENICE_INFERENCE_KEY),
@@ -1144,6 +1472,8 @@ function getPublicAiCatalog() {
   return AI_CATALOG.map((p) => ({
     id: p.id,
     label: p.label,
+    builtIn: Boolean(p.builtIn),
+    external: Boolean(p.external),
     envKeyName: p.envKeyName,
     noticeName: p.noticeName,
     available: p.isAvailable(),
@@ -1156,9 +1486,14 @@ function getPublicAiCatalog() {
   }));
 }
 
+function isDailyQuotaError(err) {
+  const msg = String(err?.message || err || "");
+  return /PerDay|GenerateRequestsPerDay|daily/i.test(msg);
+}
+
 function isTransientAiError(err) {
   const msg = String(err?.message || err || "");
-  return /\b(503|429|UNAVAILABLE|overloaded|high demand|ECONNRESET|ETIMEDOUT|timeout)\b/i.test(msg);
+  return /\b(503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|ECONNRESET|ETIMEDOUT|timeout)\b/i.test(msg);
 }
 
 function isKeyConfigError(err) {
@@ -1180,7 +1515,7 @@ async function generateGeminiWithRetry(ai, modelName, contents, config) {
       return res;
     } catch (err) {
       lastErr = err;
-      if (isKeyConfigError(err) || !isTransientAiError(err)) throw err;
+      if (isKeyConfigError(err) || isDailyQuotaError(err) || !isTransientAiError(err)) throw err;
     }
   }
   throw lastErr;
@@ -1266,7 +1601,9 @@ fastify.post("/api/ai/chat", async (req, reply) => {
     const openAiKey = process.env.OPENAI_API_KEY || "";
     const veniceKey = process.env.VENICE_API_KEY || process.env.VENICE_INFERENCE_KEY || "";
 
-    if (provider.id === "gemini" && !geminiClient) {
+    const isGeminiBacked = provider.id === "gemini" || provider.engine === "gemini";
+
+    if (isGeminiBacked && !geminiClient) {
       reply.code(503);
       return { success: false, error: "Gemini isn't configured yet. Add GEMINI_API_KEY in Settings > Secrets." };
     }
@@ -1291,6 +1628,10 @@ fastify.post("/api/ai/chat", async (req, reply) => {
       return { success: false, error: "Unfiltered AI isn't configured yet. Add VENICE_API_KEY in Settings > Secrets." };
     }
 
+    const imageMatch = imageDataUrl ? imageDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/) : null;
+    const imageMimeType = imageMatch ? imageMatch[1] : "image/jpeg";
+    const imageBase64 = imageMatch ? imageMatch[2] : "";
+
     // Sanitize multi-turn conversation history (optional)
     const rawHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
     const safeHistory = rawHistory
@@ -1299,44 +1640,82 @@ fastify.post("/api/ai/chat", async (req, reply) => {
         role: h.role === "user" ? "user" : "assistant",
         content: h.content.trim().slice(0, 4000),
       }));
-    const turnMessages = [...safeHistory, { role: "user", content: prompt || "Please inspect my shared screen.", ...(imageDataUrl ? { imageDataUrl } : {}) }];
+    const turnMessages = [
+      ...safeHistory,
+      {
+        role: "user",
+        content: prompt || "Inspect this image and help with what is shown.",
+        ...(imageDataUrl ? { imageDataUrl, imageMimeType, imageBase64 } : {}),
+      },
+    ];
 
-    const systemInstruction = "You are TSW AI, a modern, reliable, and helpful assistant built into TSW v2. Answer clearly, concisely, and accurately. Help with schoolwork, coding, trivia questions, writing, or everyday questions. Give working code examples when asked and explain concepts patiently.";
+    const baseInstruction = [
+      provider.systemPrompt ||
+        "You are TSW AI, a modern, reliable, and helpful assistant built into TSW v2. Answer clearly, concisely, and accurately. Help with schoolwork, coding, trivia questions, writing, or everyday questions. Give working code examples when asked and explain concepts patiently.",
+      versionEntry.systemPromptExtra || "",
+      imageDataUrl
+        ? "An image or screen capture is attached. Carefully read any visible text, code, math equations, errors, UI elements, or diagrams in the image, and answer clearly based on what you see."
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const systemInstruction = baseInstruction;
 
     let replyText = "";
     let usedModel = versionEntry.modelName;
     let usedLabel = `${provider.label} · ${versionEntry.label}`;
 
-    if (provider.id === "gemini") {
+    // Route screen-vision requests through Gemini when the selected provider is text-only and Gemini is available
+    const providerSupportsNativeVision =
+      isGeminiBacked ||
+      (provider.id === "chatgpt" && Boolean(openAiKey));
+    const routeVisionViaGemini = Boolean(imageDataUrl && !providerSupportsNativeVision && geminiClient);
+
+    if (isGeminiBacked || routeVisionViaGemini) {
+      const targetModelName = routeVisionViaGemini ? "gemini-3.5-flash-lite" : versionEntry.modelName;
+      const targetThinkingLevel = routeVisionViaGemini ? ThinkingLevel.MEDIUM : (versionEntry.thinkingLevel || ThinkingLevel.LOW);
+      if (routeVisionViaGemini) {
+        usedModel = targetModelName;
+        usedLabel = "Gemini · 3.5 Flash Lite (Vision)";
+      }
       const geminiContents = turnMessages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
-        parts: m.imageDataUrl ? [{ text: m.content || "Please inspect this shared screen." }, { inlineData: { mimeType: "image/jpeg", data: m.imageDataUrl.split(",")[1] } }] : [{ text: m.content }],
+        parts: m.imageBase64
+          ? [
+              { text: m.content || "Inspect this image and help with what is shown." },
+              { inlineData: { mimeType: m.imageMimeType || "image/jpeg", data: m.imageBase64 } },
+            ]
+          : [{ text: m.content }],
       }));
       const primaryConfig = {
         systemInstruction,
-        thinkingConfig: { thinkingLevel: versionEntry.thinkingLevel || ThinkingLevel.MEDIUM },
+        thinkingConfig: { thinkingLevel: targetThinkingLevel },
+        ...(versionEntry.useUrlContext ? { tools: [{ urlContext: {} }] } : {}),
       };
       try {
-        const res = await generateGeminiWithRetry(geminiClient, versionEntry.modelName, geminiContents, primaryConfig);
+        const res = await generateGeminiWithRetry(geminiClient, targetModelName, geminiContents, primaryConfig);
         replyText = res.text || "";
       } catch (primaryErr) {
         if (isKeyConfigError(primaryErr)) {
           reply.code(403);
           throw new Error("Gemini API key check failed. Please check GEMINI_API_KEY in Settings > Secrets.");
         }
-        // Fallback between free-tier Gemini models on transient 503 overload
-        const fallbackAlt = versionEntry.modelName === "gemini-4-hydrogen"
-          ? { modelName: "gemini-3.1-flash-lite", label: "3.1 Flash Lite", thinkingLevel: ThinkingLevel.MINIMAL }
-          : { modelName: "gemini-4-hydrogen", label: "4 Hydrogen", thinkingLevel: ThinkingLevel.LOW };
-        req.log.warn({ err: primaryErr.message }, `Gemini ${versionEntry.modelName} unavailable, trying ${fallbackAlt.modelName}`);
+        // Fallback between free-tier Gemini models on quota exhaustion or transient 503 overload
+        const fallbackAlt = targetModelName === "gemini-3.5-flash-lite"
+          ? { modelName: "gemini-4-hydrogen", label: "4 Hydrogen", thinkingLevel: ThinkingLevel.LOW }
+          : { modelName: "gemini-3.5-flash-lite", label: "3.5 Flash Lite", thinkingLevel: ThinkingLevel.LOW };
+        req.log.warn({ err: primaryErr.message }, `Gemini ${targetModelName} unavailable, trying ${fallbackAlt.modelName}`);
         try {
           const fallbackRes = await generateGeminiWithRetry(geminiClient, fallbackAlt.modelName, geminiContents, {
             systemInstruction,
             thinkingConfig: { thinkingLevel: fallbackAlt.thinkingLevel },
+            ...(versionEntry.useUrlContext ? { tools: [{ urlContext: {} }] } : {}),
           });
           replyText = fallbackRes.text || "";
           usedModel = fallbackRes ? fallbackAlt.modelName : usedModel;
-          usedLabel = `Gemini · ${fallbackAlt.label} (Fallback)`;
+          usedLabel = routeVisionViaGemini
+            ? `Gemini · ${fallbackAlt.label} (Vision)`
+            : `${provider.label} · ${fallbackAlt.label}`;
         } catch (fallbackErr) {
           if (isKeyConfigError(fallbackErr)) {
             reply.code(403);
@@ -1445,6 +1824,119 @@ fastify.post("/api/ai/chat", async (req, reply) => {
     req.log.error(err, "TSW AI chat error");
     if (!reply.statusCode || reply.statusCode < 400) reply.code(500);
     return { success: false, error: err.message || "AI is temporarily unavailable. Please try again later." };
+  }
+});
+
+// Music Lyrics Lookup Route (cached, allowlisted LRCLIB upstream)
+const lyricsCache = new Map<string, { data: any; expiresAt: number }>();
+function cleanTrackQuery(raw: string): string {
+  return String(raw || "")
+    .replace(/\s*[\(\[](?:official|audio|video|lyric|lyrics|visualizer|explicit|clean|prod\.?[^\)\]]*|feat\.?[^\)\]]*|ft\.?[^\)\]]*|remaster(?:ed)?|hq|hd|slowed|reverb|sped up)[^\)\]]*[\)\]]/gi, " ")
+    .replace(/\s+(?:feat\.|ft\.)\s+.+$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
+}
+fastify.get("/api/music/lyrics", async (req, reply) => {
+  reply.header("Cache-Control", "public, max-age=300");
+  try {
+    const q = (req.query || {}) as Record<string, any>;
+    const rawTitle = String(q.title || "").trim().slice(0, 160);
+    const rawArtist = String(q.artist || "").trim().slice(0, 140);
+    const durationNum = Number(q.duration);
+    const duration = Number.isFinite(durationNum) && durationNum > 0 && durationNum < 36000 ? Math.round(durationNum) : 0;
+
+    if (!rawTitle) {
+      reply.code(400);
+      return { success: false, found: false, error: "Track title is required." };
+    }
+
+    const cleanTitle = cleanTrackQuery(rawTitle) || rawTitle;
+    const cleanArtist = cleanTrackQuery(rawArtist) || rawArtist;
+    const cacheKey = `${cleanTitle.toLowerCase()}::${cleanArtist.toLowerCase()}::${duration}`;
+    const now = Date.now();
+    const cached = lyricsCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return cached.data;
+    }
+
+    const fetchLrc = async (endpoint: "/api/get" | "/api/search", params: Record<string, string>) => {
+      const qs = new URLSearchParams(params);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5500);
+      try {
+        const res = await fetch(`https://lrclib.net${endpoint}?${qs.toString()}`, {
+          headers: { "User-Agent": "TSW-Music/2.0", Accept: "application/json" },
+          signal: controller.signal,
+        });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    let match: any = null;
+    if (cleanArtist) {
+      const exactParams: Record<string, string> = { track_name: cleanTitle, artist_name: cleanArtist };
+      if (duration) exactParams.duration = String(duration);
+      match = await fetchLrc("/api/get", exactParams);
+    }
+
+    if (!match || (!match.syncedLyrics && !match.plainLyrics && !match.instrumental)) {
+      const searchParams: Record<string, string> = { track_name: cleanTitle };
+      if (cleanArtist) searchParams.artist_name = cleanArtist;
+      let list = await fetchLrc("/api/search", searchParams);
+      if ((!Array.isArray(list) || !list.length) && cleanTitle) {
+        list = await fetchLrc("/api/search", { q: cleanArtist ? `${cleanTitle} ${cleanArtist}` : cleanTitle });
+      }
+      if (Array.isArray(list) && list.length) {
+        const scored = list
+          .filter((item: any) => item && (item.syncedLyrics || item.plainLyrics || item.instrumental))
+          .sort((a: any, b: any) => {
+            const aSync = a.syncedLyrics ? 2 : a.plainLyrics ? 1 : 0;
+            const bSync = b.syncedLyrics ? 2 : b.plainLyrics ? 1 : 0;
+            if (bSync !== aSync) return bSync - aSync;
+            if (duration) {
+              const aDiff = Math.abs((Number(a.duration) || duration) - duration);
+              const bDiff = Math.abs((Number(b.duration) || duration) - duration);
+              return aDiff - bDiff;
+            }
+            return 0;
+          });
+        match = scored[0] || null;
+      }
+    }
+
+    const result = match && (match.syncedLyrics || match.plainLyrics || match.instrumental)
+      ? {
+          success: true,
+          found: true,
+          instrumental: !!match.instrumental,
+          syncedLyrics: typeof match.syncedLyrics === "string" && match.syncedLyrics.trim() ? match.syncedLyrics : null,
+          plainLyrics: typeof match.plainLyrics === "string" && match.plainLyrics.trim() ? match.plainLyrics : null,
+          trackName: typeof match.trackName === "string" ? match.trackName : cleanTitle,
+          artistName: typeof match.artistName === "string" ? match.artistName : cleanArtist,
+        }
+      : {
+          success: true,
+          found: false,
+          instrumental: false,
+          syncedLyrics: null,
+          plainLyrics: null,
+        };
+
+    if (lyricsCache.size > 200) {
+      const oldestKey = lyricsCache.keys().next().value;
+      if (oldestKey) lyricsCache.delete(oldestKey);
+    }
+    lyricsCache.set(cacheKey, { data: result, expiresAt: now + (result.found ? 15 * 60 * 1000 : 3 * 60 * 1000) });
+    return result;
+  } catch (err) {
+    req.log.error(err, "Music lyrics lookup failed");
+    return { success: true, found: false, instrumental: false, syncedLyrics: null, plainLyrics: null };
   }
 });
 
@@ -2877,7 +3369,7 @@ fastify.get("/api/gnm/catalog", async (_req, reply) => {
 			return gnmCatalogCache.payload;
 		}
 		reply.code(502);
-		return { success: false, error: err?.message || "Failed to load g@me catalog", items: [] };
+		return { success: false, error: err?.message || "Failed to load G@mes catalog", items: [] };
 	}
 });
 
@@ -2885,7 +3377,7 @@ async function handleServeGnmHtml(req: any, reply: any) {
 	const file = String(req.params?.file || "").trim();
 	if (!/^[a-zA-Z0-9._-]{1,64}\.html$/.test(file)) {
 		reply.code(400);
-		return reply.type("text/plain; charset=utf-8").send("Invalid g@me identifier.");
+		return reply.type("text/plain; charset=utf-8").send("Invalid G@me identifier.");
 	}
 	reply.header("Cache-Control", "public, max-age=3600");
 	const now = Date.now();
@@ -2914,12 +3406,17 @@ async function handleServeGnmHtml(req: any, reply: any) {
 		return reply.type("text/html; charset=utf-8").send(rewritten);
 	} catch {
 		reply.code(502);
-		return reply.type("text/plain; charset=utf-8").send("Could not load g@me file.");
+		return reply.type("text/plain; charset=utf-8").send("Could not load G@me file.");
 	}
 }
 
 fastify.get("/api/gnm/play/:file", handleServeGnmHtml);
 fastify.get("/api/gnm/html/:file", handleServeGnmHtml);
+
+const gnmAssetCache = new Map<string, { buf: Buffer; mime: string; expiresAt: number }>();
+const MAX_GNM_ASSET_CACHE = 150;
+const MAX_GNM_CACHED_BYTES = 512 * 1024;
+const GNM_ASSET_TTL_MS = 15 * 60 * 1000;
 
 fastify.get("/api/gnm/gh/:owner/:repo/:ref/*", async (req: any, reply: any) => {
 	const owner = String(req.params?.owner || "").trim();
@@ -2934,7 +3431,7 @@ fastify.get("/api/gnm/gh/:owner/:repo/:ref/*", async (req: any, reply: any) => {
 		!restRaw
 	) {
 		reply.code(400);
-		return reply.type("text/plain; charset=utf-8").send("Invalid g@me asset path.");
+		return reply.type("text/plain; charset=utf-8").send("Invalid G@me asset path.");
 	}
 
 	let decodedCheck = restRaw;
@@ -2942,6 +3439,16 @@ fastify.get("/api/gnm/gh/:owner/:repo/:ref/*", async (req: any, reply: any) => {
 	if (decodedCheck.includes("..") || decodedCheck.includes("\\")) {
 		reply.code(400);
 		return reply.type("text/plain; charset=utf-8").send("Invalid path.");
+	}
+
+	const cacheKey = `${owner}/${repo}@${ref}/${restRaw}`;
+	const now = Date.now();
+	const cachedAsset = gnmAssetCache.get(cacheKey);
+	if (cachedAsset && cachedAsset.expiresAt > now) {
+		reply.header("Cache-Control", "public, max-age=86400");
+		reply.header("Cross-Origin-Resource-Policy", "cross-origin");
+		reply.header("Access-Control-Allow-Origin", "*");
+		return reply.type(cachedAsset.mime).send(cachedAsset.buf);
 	}
 
 	const mappedRef = ref.toLowerCase() === "latest" ? "HEAD" : ref;
@@ -2956,11 +3463,18 @@ fastify.get("/api/gnm/gh/:owner/:repo/:ref/*", async (req: any, reply: any) => {
 	for (const targetUrl of candidates) {
 		try {
 			const res = await fetch(targetUrl, {
-				signal: AbortSignal.timeout(15000),
+				signal: AbortSignal.timeout(12000),
 			});
 			if (!res.ok) continue;
 			const buf = Buffer.from(await res.arrayBuffer());
 			const mime = getGnmAssetMime(restRaw);
+			if (buf.length <= MAX_GNM_CACHED_BYTES) {
+				if (gnmAssetCache.size >= MAX_GNM_ASSET_CACHE) {
+					const oldestKey = gnmAssetCache.keys().next().value;
+					if (oldestKey) gnmAssetCache.delete(oldestKey);
+				}
+				gnmAssetCache.set(cacheKey, { buf, mime, expiresAt: now + GNM_ASSET_TTL_MS });
+			}
 			reply.header("Cache-Control", "public, max-age=86400");
 			reply.header("Cross-Origin-Resource-Policy", "cross-origin");
 			reply.header("Access-Control-Allow-Origin", "*");
@@ -2997,6 +3511,17 @@ fastify.setNotFoundHandler((req, reply) => {
 fastify.server.on("listening", () => {
 	const address = fastify.server.address();
 	console.log(`Scramjet proxy listening on http://0.0.0.0:${address.port}`);
+	// Pre-warm core Scramjet & libcurl bundles into RAM (raw + Brotli + Gzip) for instant first load
+	setTimeout(() => {
+		warmProxyAssetEntry(responseEnginePath, "scramjet.js");
+		warmProxyAssetEntry(responseEnginePath, "scramjet.wasm");
+		warmProxyAssetEntry(responseControllerPath, "controller.api.js");
+		warmProxyAssetEntry(responseControllerPath, "controller.sw.js");
+		warmProxyAssetEntry(responseControllerPath, "controller.inject.js");
+		warmProxyAssetEntry(responseUtilsPath, "scramjet-utils.js");
+		warmProxyAssetEntry(responseLibcurlJsPath, "libcurl.mjs");
+		warmProxyAssetEntry(responseLibcurlJsPath, "libcurl.wasm");
+	}, 150);
 	ensureUserSessionsTable().catch((err) => {
 		console.warn("Could not pre-create user_sessions table:", err?.message || err);
 	});

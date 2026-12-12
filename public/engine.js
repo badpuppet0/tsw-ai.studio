@@ -239,7 +239,7 @@
 					var SessionCtor = prevSession.constructor;
 					var freshSession = new SessionCtor({ proxy: transport.proxy });
 					if (typeof freshSession.set_connections === "function") {
-						freshSession.set_connections(50, 20, 4);
+						freshSession.set_connections(80, 32, 6);
 					}
 					transport.session = freshSession;
 					setTimeout(function () {
@@ -303,13 +303,13 @@
 		libcurl.set_websocket(wispUrl);
 		var session = new libcurl.HTTPSession({});
 		if (typeof session.set_connections === "function") {
-			session.set_connections(50, 20, 4);
+			session.set_connections(80, 32, 6);
 		}
 		return attachTransientRetry({
 			session: session,
 			wisp: wispUrl,
 			transport: "wisp",
-			connections: [50, 20, 4],
+			connections: [80, 32, 6],
 			ready: true,
 			init: function () { return Promise.resolve(); },
 			meta: function () { return Promise.resolve(); },
@@ -362,7 +362,7 @@
 			}
 			var transport = new LibcurlClient({
 				wisp: wispUrl,
-				connections: [50, 20, 4]
+				connections: [80, 32, 6]
 			});
 			if (abortErr) throw abortErr;
 			if (typeof transport.init === "function") {
@@ -426,6 +426,8 @@
 		var wispUrl = scheme + "//" + location.host + "/server-response/stream/";
 
 		preloadAsset("/libcurl-js/libcurl.wasm", "fetch", true);
+		preloadAsset("/controller/controller.api.js", "script", false);
+		preloadAsset("/libcurl-js/libcurl.mjs", "script", true);
 
 		var results = await Promise.all([
 			ensureServiceWorkerReady(isRetry),
@@ -460,7 +462,7 @@
 					controller.setupMessagePort();
 				} catch (e) {}
 			}
-		}, 2000);
+		}, 900);
 		try {
 			await withTimeout(controller.wait(), 15000, "Service worker controller handshake timed out.");
 			waitResolved = true;
