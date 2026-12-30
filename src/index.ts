@@ -32,6 +32,13 @@ import {
 	revokeOtherSessions,
 	updateUserEmail,
 	updateUserPassword,
+	scheduleAccountDeletion,
+	purgeExpiredAccountDeletions,
+	getUserDataSummary,
+	resetUserDataKeepProfile,
+	recordUserBrowsingActivity,
+	getOwnerBrowsingActivity,
+	clearAllBrowsingActivity,
 	computeUserBadges,
 	isRealEmailAddress,
 	ensureAuthSecret,
@@ -771,14 +778,14 @@ fastify.addHook("onSend", async (req, reply, payload) => {
 	return gzipSync(raw, { level: 6 });
 });
 
-fastify.get("/", async (req, reply) => sendPublicCachedAsset("index.html", "text/html; charset=utf-8", "public, max-age=120, s-maxage=1800, stale-while-revalidate=86400", req, reply));
+fastify.get("/", async (req, reply) => sendPublicCachedAsset("index.html", "text/html; charset=utf-8", "no-cache, must-revalidate", req, reply));
 fastify.get("/index.html", async (req, reply) => {
 	const rawUrl = String(req.url || "");
 	const qIdx = rawUrl.indexOf("?");
 	const qs = qIdx >= 0 ? rawUrl.slice(qIdx) : "";
 	return reply.redirect("/" + qs, 301);
 });
-fastify.get("/app/runtime.js", async (req, reply) => sendPublicCachedAsset("app/runtime.js", "application/javascript; charset=utf-8", "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400", req, reply));
+fastify.get("/app/runtime.js", async (req, reply) => sendPublicCachedAsset("app/runtime.js", "application/javascript; charset=utf-8", "no-cache, must-revalidate", req, reply));
 fastify.get("/app/boot.js", async (req, reply) => sendPublicCachedAsset("app/boot.js", "application/javascript; charset=utf-8", "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400", req, reply));
 fastify.get("/app/worker.js", async (req, reply) => {
 	reply.header("Service-Worker-Allowed", "/");
@@ -1276,14 +1283,13 @@ fastify.post("/api/auth/signup", async (req, reply) => {
 		const body = req.body || {};
 		const username = typeof body.username === "string" ? body.username.trim() : "";
 		const password = typeof body.password === "string" ? body.password : "";
-		const email = typeof body.email === "string" ? body.email.trim() : "";
 
 		if (!username || !password) {
 			reply.code(400);
 			return { success: false, error: "Username and password are required" };
 		}
 
-		const result = await signUpUser(username, password, email, getSessionContext(req));
+		const result = await signUpUser(username, password, undefined, getSessionContext(req));
 		const isOwner = isUserAdmin(result.user);
 		return {
 			success: true,
@@ -2346,6 +2352,82 @@ fastify.post("/api/users/me/sessions/revoke-others", async (req, reply) => {
 	}
 });
 
+fastify.delete("/api/users/me", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		const res = await scheduleAccountDeletion(session.userId);
+		return {
+			success: true,
+			requestedAt: res.requestedAt,
+			deleteAfter: res.deleteAfter,
+			message: "Profile scheduled for permanent deletion. All data will be erased after 7 days and cannot be recovered.",
+		};
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to delete profile" };
+	}
+});
+
+fastify.get("/api/users/me/data-summary", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		const summary = await getUserDataSummary(session.userId);
+		return { success: true, summary };
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to load data summary" };
+	}
+});
+
+fastify.post("/api/users/me/reset-data", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const session = await getAuthSession(req, reply);
+		const res = await resetUserDataKeepProfile(session.userId);
+		return {
+			success: true,
+			profiles: res.profiles,
+			message: "All saved data has been cleared and reset to default. Your profile was kept intact.",
+		};
+	} catch (err) {
+		if (!reply.statusCode || reply.statusCode < 400) {
+			reply.code(err.message.includes("Authentication") || err.message.includes("Session") ? 401 : 400);
+		}
+		return { success: false, error: err.message || "Failed to reset data" };
+	}
+});
+
+// Log proxy/search lookup for signed-in accounts only (visible to Owner in Admin Console)
+fastify.post("/api/browsing/log", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		if (!token) return { success: true, logged: false };
+		const session = await validateSessionToken(token);
+		if (!session || !session.userId) return { success: true, logged: false };
+		const body = req.body || {};
+		const query = typeof body.query === "string" ? body.query.trim() : "";
+		const url = typeof body.url === "string" ? body.url.trim() : "";
+		const blockedVip = !!body.blockedVip;
+		if (!query && !url) return { success: true, logged: false };
+		await recordUserBrowsingActivity(session.userId, session.username || "Voyager", query, url, blockedVip);
+		return { success: true, logged: true };
+	} catch (err) {
+		req.log.error(err);
+		return { success: false };
+	}
+});
+
+// Periodically purge accounts whose 7-day deletion window has elapsed
+setTimeout(() => { purgeExpiredAccountDeletions().catch(() => {}); }, 8000);
+setInterval(() => { purgeExpiredAccountDeletions().catch(() => {}); }, 6 * 60 * 60 * 1000).unref();
+
 // Check unread DM notifications for active user
 fastify.get("/api/chat/notifications", async (req, reply) => {
 	reply.header("Cache-Control", "no-store");
@@ -3393,6 +3475,54 @@ fastify.get("/api/admin/database-records", async (req, reply) => {
 		req.log.error(err, "Failed to load database records");
 		reply.code(500);
 		return { success: false, error: err.message || "Failed to load database records" };
+	}
+});
+
+// Owner-Only Account Browsing / Search Lookup Log
+fastify.get("/api/admin/browsing-activity", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		let currentUser = null;
+		if (token) {
+			const session = await validateSessionToken(token);
+			if (session && session.userId) currentUser = await getUserById(session.userId);
+		}
+		if (!isUserAdmin(currentUser)) {
+			reply.code(403);
+			return { success: false, error: "Access denied. Owner only." };
+		}
+		const query = req.query || {};
+		const search = typeof query.search === "string" ? query.search : "";
+		const limit = parseInt(query.limit, 10) || 150;
+		const data = await getOwnerBrowsingActivity(search, limit);
+		return { success: true, total: data.total, entries: data.entries };
+	} catch (err) {
+		req.log.error(err);
+		reply.code(500);
+		return { success: false, error: "Failed to load browsing activity" };
+	}
+});
+
+fastify.delete("/api/admin/browsing-activity", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		let currentUser = null;
+		if (token) {
+			const session = await validateSessionToken(token);
+			if (session && session.userId) currentUser = await getUserById(session.userId);
+		}
+		if (!isUserAdmin(currentUser)) {
+			reply.code(403);
+			return { success: false, error: "Access denied. Owner only." };
+		}
+		await clearAllBrowsingActivity();
+		return { success: true };
+	} catch (err) {
+		req.log.error(err);
+		reply.code(500);
+		return { success: false, error: "Failed to clear browsing activity" };
 	}
 });
 

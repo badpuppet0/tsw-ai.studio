@@ -247,6 +247,7 @@ export async function validateSessionToken(token: string): Promise<{ userId: num
   const secret = await ensureAuthSecret();
   const parsed = verifySessionToken(token, secret);
   if (!parsed) return null;
+  if (await isUserScheduledForDeletion(parsed.userId)) return null;
   if (!parsed.jti) {
     // Legacy token before session table rollout: still valid while non-expired
     return parsed;
@@ -408,6 +409,102 @@ export async function updateUserPassword(userId: number, currentPassword: string
   return { success: true };
 }
 
+const PENDING_DELETIONS_SETTING_KEY = 'pending_account_deletions';
+const ACCOUNT_DELETION_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+type PendingDeletionEntry = { requestedAt: string; deleteAfter: string };
+let pendingDeletionsCache: { map: Record<string, PendingDeletionEntry>; loadedAt: number } | null = null;
+const PENDING_DELETIONS_CACHE_TTL_MS = 30000;
+
+async function loadPendingDeletionsMap(forceFresh = false): Promise<Record<string, PendingDeletionEntry>> {
+  const now = Date.now();
+  if (!forceFresh && pendingDeletionsCache && now - pendingDeletionsCache.loadedAt < PENDING_DELETIONS_CACHE_TTL_MS) {
+    return pendingDeletionsCache.map;
+  }
+  try {
+    await ensureSiteSettingsTable();
+    const rows = await db
+      .select({ value: siteSettings.value })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, PENDING_DELETIONS_SETTING_KEY))
+      .limit(1);
+    const raw = rows[0]?.value;
+    const parsed = raw ? JSON.parse(raw) : {};
+    const map: Record<string, PendingDeletionEntry> = parsed && typeof parsed === 'object' ? parsed : {};
+    pendingDeletionsCache = { map, loadedAt: now };
+    return map;
+  } catch (err) {
+    console.error('Failed to load pending account deletions:', err);
+    return pendingDeletionsCache ? pendingDeletionsCache.map : {};
+  }
+}
+
+async function savePendingDeletionsMap(map: Record<string, PendingDeletionEntry>) {
+  await ensureSiteSettingsTable();
+  const serialized = JSON.stringify(map);
+  await db.execute(sql`
+    INSERT INTO site_settings (key, value, updated_at)
+    VALUES (${PENDING_DELETIONS_SETTING_KEY}, ${serialized}, NOW())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
+  `);
+  pendingDeletionsCache = { map, loadedAt: Date.now() };
+}
+
+export async function isUserScheduledForDeletion(userId: number): Promise<PendingDeletionEntry | null> {
+  const map = await loadPendingDeletionsMap();
+  return map[String(userId)] || null;
+}
+
+export async function purgeExpiredAccountDeletions(): Promise<{ purgedCount: number }> {
+  const map = await loadPendingDeletionsMap(true);
+  const now = Date.now();
+  let changed = false;
+  let purgedCount = 0;
+
+  for (const [uidStr, entry] of Object.entries(map)) {
+    const deleteAfterMs = entry && entry.deleteAfter ? Date.parse(entry.deleteAfter) : 0;
+    if (!deleteAfterMs || deleteAfterMs <= now) {
+      const uid = Number(uidStr);
+      if (Number.isInteger(uid) && uid > 0) {
+        try {
+          await db.delete(users).where(eq(users.id, uid));
+          invalidateSessionCacheForUser(uid);
+          purgedCount++;
+        } catch (err) {
+          console.error(`Failed to purge scheduled user deletion (${uid}):`, err);
+          continue;
+        }
+      }
+      delete map[uidStr];
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    await savePendingDeletionsMap(map);
+  }
+  return { purgedCount };
+}
+
+export async function scheduleAccountDeletion(userId: number) {
+  const existing = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
+  if (existing.length === 0) {
+    throw new Error('Account not found.');
+  }
+
+  const now = Date.now();
+  const requestedAt = new Date(now).toISOString();
+  const deleteAfter = new Date(now + ACCOUNT_DELETION_GRACE_MS).toISOString();
+
+  const map = await loadPendingDeletionsMap(true);
+  map[String(userId)] = { requestedAt, deleteAfter };
+  await savePendingDeletionsMap(map);
+
+  // Revoke all sessions immediately so the deleted profile cannot stay active
+  await revokeOtherSessions(userId, null);
+  await clearUserBrowsingActivity(userId).catch(() => {});
+  return { success: true, requestedAt, deleteAfter };
+}
+
 export interface UserBadge {
   id: string;
   label: string;
@@ -450,7 +547,6 @@ export async function computeUserBadges(
   const totalMessages = pubCount + dmCount;
   const createdMs = u?.createdAt ? new Date(u.createdAt).getTime() : Date.now();
   const isEarly = (u?.id ? Number(u.id) <= 100 : false) || isUserAdmin(u) || createdMs < new Date('2027-01-01T00:00:00Z').getTime();
-  const hasEmail = isRealEmailAddress(u?.email);
 
   const badges: UserBadge[] = [
     {
@@ -459,13 +555,6 @@ export async function computeUserBadges(
       description: 'Joined TSW v2 during early release',
       icon: 'early',
       unlocked: isEarly,
-    },
-    {
-      id: 'verified_email',
-      label: 'Verified Email',
-      description: 'Linked a personal email address',
-      icon: 'email',
-      unlocked: hasEmail,
     },
     {
       id: 'first_message',
@@ -535,22 +624,8 @@ export async function signUpUser(username: string, password: string, email?: str
     throw new Error('Username is already taken. Please choose another.');
   }
 
-  const cleanEmailInput = String(email || '').trim();
-  if (cleanEmailInput && !isValidEmailFormat(cleanEmailInput)) {
-    throw new Error('Please enter a valid email address or leave email blank.');
-  }
-  if (cleanEmailInput) {
-    const existingEmail = await withDbRetry(() => db.select({ id: users.id })
-      .from(users)
-      .where(sql`lower(${users.email}) = lower(${cleanEmailInput}) AND (${users.passwordHash} IS NOT NULL OR lower(COALESCE(${users.role}, '')) IN ('owner', 'admin', 'moderator'))`)
-      .limit(1));
-    if (existingEmail.length > 0) {
-      throw new Error('An account with that email already exists.');
-    }
-  }
-
   const uid = 'usr_' + crypto.randomBytes(8).toString('hex');
-  const userEmail = cleanEmailInput || `${uid}@tswv2.local`;
+  const userEmail = `${uid}@tswv2.local`;
   const passwordHash = hashPassword(password);
   // Never grant privileged roles based on user-controlled signup fields.
   const role = 'TSW User';
@@ -636,6 +711,16 @@ export async function loginUser(username: string, password: string, sessionCtx?:
   const user = candidates.find(candidate => candidate.passwordHash && verifyPassword(password, candidate.passwordHash));
   if (!user) {
     throw new Error('Invalid username or password');
+  }
+
+  const pendingDeletion = await isUserScheduledForDeletion(user.id);
+  if (pendingDeletion) {
+    const deleteAfterMs = Date.parse(pendingDeletion.deleteAfter || '');
+    if (deleteAfterMs && deleteAfterMs <= Date.now()) {
+      await purgeExpiredAccountDeletions();
+      throw new Error('This profile has been permanently deleted and cannot be recovered.');
+    }
+    throw new Error('This profile was deleted and all of its data will be permanently erased after 7 days.');
   }
 
   let userProfiles = await getUserProfiles(user.id);
@@ -2800,5 +2885,204 @@ export async function saveWorkspaceSync(userId: number, patch: WorkspaceSyncPayl
     updatedAt: now.toISOString(),
   };
 }
+
+const BROWSING_ACTIVITY_SETTING_KEY = 'account_browsing_activity';
+const MAX_BROWSING_ACTIVITY_ENTRIES = 250;
+export interface BrowsingActivityEntry {
+  id: string;
+  userId: number;
+  username: string;
+  query: string;
+  url: string;
+  blockedVip: boolean;
+  at: string;
+}
+
+async function loadBrowsingActivityList(): Promise<BrowsingActivityEntry[]> {
+  try {
+    await ensureSiteSettingsTable();
+    const rows = await db
+      .select({ value: siteSettings.value })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, BROWSING_ACTIVITY_SETTING_KEY))
+      .limit(1);
+    const raw = rows[0]?.value;
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    console.error('Failed to load browsing activity:', err);
+    return [];
+  }
+}
+
+async function saveBrowsingActivityList(entries: BrowsingActivityEntry[]) {
+  await ensureSiteSettingsTable();
+  const trimmed = entries.slice(0, MAX_BROWSING_ACTIVITY_ENTRIES);
+  const serialized = JSON.stringify(trimmed);
+  await db.execute(sql`
+    INSERT INTO site_settings (key, value, updated_at)
+    VALUES (${BROWSING_ACTIVITY_SETTING_KEY}, ${serialized}, NOW())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
+  `);
+}
+
+export async function recordUserBrowsingActivity(
+  userId: number,
+  username: string,
+  query: string,
+  url: string,
+  blockedVip = false
+) {
+  const cleanQuery = String(query || '').trim().slice(0, 220);
+  const cleanUrl = String(url || '').trim().slice(0, 320);
+  if (!cleanQuery && !cleanUrl) return;
+  const list = await loadBrowsingActivityList();
+  // Deduplicate immediate identical consecutive hit by same user within 5 seconds
+  const head = list[0];
+  if (
+    head &&
+    head.userId === userId &&
+    head.url === cleanUrl &&
+    head.query === cleanQuery &&
+    Date.now() - Date.parse(head.at) < 5000
+  ) {
+    return;
+  }
+  list.unshift({
+    id: crypto.randomBytes(6).toString('hex'),
+    userId,
+    username: String(username || 'Voyager').slice(0, 40),
+    query: cleanQuery || cleanUrl,
+    url: cleanUrl || cleanQuery,
+    blockedVip: !!blockedVip,
+    at: new Date().toISOString(),
+  });
+  await saveBrowsingActivityList(list);
+}
+
+export async function getOwnerBrowsingActivity(search = '', limit = 150) {
+  const list = await loadBrowsingActivityList();
+  const q = String(search || '').trim().toLowerCase();
+  const filtered = q
+    ? list.filter((e) =>
+        (e.username || '').toLowerCase().includes(q) ||
+        (e.query || '').toLowerCase().includes(q) ||
+        (e.url || '').toLowerCase().includes(q)
+      )
+    : list;
+  const cap = Math.max(1, Math.min(250, Number(limit) || 150));
+  return { total: list.length, entries: filtered.slice(0, cap) };
+}
+
+export async function clearUserBrowsingActivity(userId: number) {
+  const list = await loadBrowsingActivityList();
+  const next = list.filter((e) => Number(e.userId) !== Number(userId));
+  if (next.length !== list.length) {
+    await saveBrowsingActivityList(next);
+  }
+}
+
+export async function clearAllBrowsingActivity() {
+  await saveBrowsingActivityList([]);
+  return { success: true };
+}
+
+export async function getUserDataSummary(userId: number) {
+  const [userRows, userProfiles, workspace, activityList] = await Promise.all([
+    db.select({ id: users.id, username: users.username, role: users.role, createdAt: users.createdAt })
+      .from(users).where(eq(users.id, userId)).limit(1),
+    getUserProfiles(userId),
+    getWorkspaceSync(userId).catch(() => ({ hasSaved: false, notes: '', codeBuffers: null, pinnedApps: {}, updatedAt: null })),
+    loadBrowsingActivityList().catch(() => []),
+  ]);
+
+  const u = userRows[0];
+  if (!u) throw new Error('Account not found.');
+
+  const active = userProfiles.find(p => p.isDefault) || userProfiles[0] || null;
+  let shortcutsCount = 0;
+  let hasCustomAvatar = false;
+  let hasCustomBanner = false;
+  if (active) {
+    try {
+      const sc = typeof active.shortcuts === 'string' ? JSON.parse(active.shortcuts) : active.shortcuts;
+      if (Array.isArray(sc)) shortcutsCount = sc.length;
+    } catch {}
+    try {
+      const prefs = typeof active.preferences === 'string' ? JSON.parse(active.preferences) : (active.preferences || {});
+      hasCustomAvatar = !!(prefs && typeof prefs.profilePicture === 'string' && prefs.profilePicture.length > 0);
+      hasCustomBanner = !!(prefs && typeof prefs.profileBanner === 'string' && prefs.profileBanner.length > 0);
+    } catch {}
+  }
+
+  const codeBufferCount = workspace.codeBuffers ? Object.keys(workspace.codeBuffers).length : 0;
+  const pinnedAppsCount = workspace.pinnedApps ? Object.values(workspace.pinnedApps).filter(Boolean).length : 0;
+  const recentLookupsCount = activityList.filter((e) => Number(e.userId) === Number(userId)).length;
+
+  return {
+    account: {
+      username: u.username || 'Voyager',
+      role: u.role || 'TSW User',
+      createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : null,
+    },
+    profile: {
+      displayName: active?.name || u.username || 'Voyager',
+      shortcutsCount,
+      hasCustomAvatar,
+      hasCustomBanner,
+    },
+    workspace: {
+      notesChars: workspace.notes ? workspace.notes.length : 0,
+      codeBufferCount,
+      pinnedAppsCount,
+    },
+    recentLookupsCount,
+  };
+}
+
+export async function resetUserDataKeepProfile(userId: number) {
+  const userRows = await db.select({ id: users.id, username: users.username, role: users.role })
+    .from(users).where(eq(users.id, userId)).limit(1);
+  const u = userRows[0];
+  if (!u) throw new Error('Account not found.');
+
+  const starterShortcuts = [
+    { name: 'YouTube', url: 'https://www.youtube.com' },
+    { name: 'TikTok', url: 'https://www.tiktok.com' },
+    { name: 'Geforce Now', url: 'https://play.geforcenow.com' },
+    { name: 'Roblox', url: 'https://www.roblox.com' },
+    { name: 'Twitch', url: 'https://www.twitch.tv' },
+    { name: 'Snapchat', url: 'https://www.snapchat.com' },
+    { name: 'Instagram', url: 'https://www.instagram.com' },
+    { name: 'Discord', url: 'https://discord.com/app' },
+    { name: 'GTA 5', url: 'gta5://options' },
+    { name: 'Movies', url: 'https://sflix.to' },
+  ];
+
+  await db.update(profiles)
+    .set({
+      name: u.username || 'Voyager',
+      avatar: 'astronaut',
+      themeColor: '#5aa2ff',
+      bio: '',
+      shortcuts: JSON.stringify(starterShortcuts),
+      preferences: '{}',
+      updatedAt: new Date(),
+    })
+    .where(eq(profiles.userId, userId));
+
+  try {
+    await ensureWorkspaceSyncTable();
+    await db.delete(userWorkspaceSync).where(eq(userWorkspaceSync.userId, userId));
+  } catch (err) {
+    console.error('Failed to clear workspace sync during data reset:', err);
+  }
+
+  await clearUserBrowsingActivity(userId).catch(() => {});
+  invalidatePublicMessagesCache();
+  const freshProfiles = await getUserProfiles(userId);
+  return { success: true, profiles: freshProfiles };
+}
+
 
 

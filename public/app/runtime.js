@@ -442,35 +442,284 @@
 		return pairs;
 	}
 
+	var wasmGloballyBroken = false;
+
+	function isWasmFatalError(err) {
+		if (!err) return false;
+		if (typeof WebAssembly !== "undefined" && typeof WebAssembly.RuntimeError === "function" && err instanceof WebAssembly.RuntimeError) {
+			return true;
+		}
+		var name = String((err && err.name) || "");
+		var msg = String((err && err.message) || err || "");
+		if (name === "RuntimeError") return true;
+		return /(memory access out of bounds|unreachable|table index is out of bounds|null function|function signature mismatch|wasm-function|libcurl\.wasm|out of memory)/i.test(msg);
+	}
+
+	function stopSessionLoop(sess) {
+		if (!sess) return;
+		if (sess.event_loop != null) {
+			try { clearInterval(sess.event_loop); } catch (e) {}
+			sess.event_loop = null;
+		}
+	}
+
+	function patchLibcurlSessionProto(SessionCtor, onWasmCrash) {
+		if (typeof SessionCtor !== "function" || !SessionCtor.prototype) return;
+		var httpProto = SessionCtor.prototype;
+		var baseProto = Object.getPrototypeOf(httpProto);
+		var targetProto =
+			baseProto && baseProto !== Object.prototype && typeof baseProto.event_loop_func === "function"
+				? baseProto
+				: httpProto;
+
+		if (!targetProto.__tswCrashHandlers) {
+			targetProto.__tswCrashHandlers = [];
+		}
+		if (typeof onWasmCrash === "function" && targetProto.__tswCrashHandlers.indexOf(onWasmCrash) === -1) {
+			targetProto.__tswCrashHandlers.push(onWasmCrash);
+		}
+
+		if (targetProto.__tswWasmPatched) return;
+		targetProto.__tswWasmPatched = true;
+
+		function handleSessionCrash(sess, err) {
+			stopSessionLoop(sess);
+			wasmGloballyBroken = true;
+			if (sess) {
+				sess.__tswWasmBroken = true;
+				sess.session_ptr = null;
+				sess.active_requests = 0;
+				if (Array.isArray(sess.requests_list)) sess.requests_list.length = 0;
+			}
+			console.warn("[TSW] Libcurl WASM error detected; switching to server HTTP relay:", err && err.message ? err.message : err);
+			var handlers = targetProto.__tswCrashHandlers ? targetProto.__tswCrashHandlers.slice() : [];
+			for (var i = 0; i < handlers.length; i++) {
+				try { handlers[i](err); } catch (e) {}
+			}
+		}
+
+		if (typeof targetProto.event_loop_func === "function") {
+			var origEventLoopFunc = targetProto.event_loop_func;
+			targetProto.event_loop_func = function () {
+				if (wasmGloballyBroken || this.__tswWasmBroken || !this.session_ptr) {
+					stopSessionLoop(this);
+					return;
+				}
+				try {
+					return origEventLoopFunc.call(this);
+				} catch (err) {
+					if (isWasmFatalError(err)) {
+						handleSessionCrash(this, err);
+						return;
+					}
+					stopSessionLoop(this);
+					console.warn("[TSW] Libcurl event loop error:", err && err.message ? err.message : err);
+				}
+			};
+		}
+
+		if (typeof targetProto.remove_request_now === "function") {
+			var origRemoveRequestNow = targetProto.remove_request_now;
+			targetProto.remove_request_now = function (request_ptr) {
+				if (!request_ptr || wasmGloballyBroken || this.__tswWasmBroken) return;
+				// Note: WASM malloc reuses request_ptr addresses across requests, so never
+				// blacklist numeric pointers permanently; requests_list is the exact active set.
+				if (Array.isArray(this.requests_list) && this.requests_list.indexOf(request_ptr) === -1) {
+					return;
+				}
+				try {
+					return origRemoveRequestNow.call(this, request_ptr);
+				} catch (err) {
+					if (isWasmFatalError(err)) {
+						handleSessionCrash(this, err);
+						return;
+					}
+				}
+			};
+		}
+
+		if (typeof targetProto.remove_request === "function") {
+			var origRemoveRequest = targetProto.remove_request;
+			targetProto.remove_request = function (request_ptr) {
+				if (!request_ptr || wasmGloballyBroken || this.__tswWasmBroken || !this.session_ptr) return;
+				try {
+					return origRemoveRequest.call(this, request_ptr);
+				} catch (err) {
+					if (isWasmFatalError(err)) {
+						handleSessionCrash(this, err);
+					}
+				}
+			};
+		}
+
+		if (typeof targetProto.start_request === "function") {
+			var origStartRequest = targetProto.start_request;
+			targetProto.start_request = function (request_ptr) {
+				if (wasmGloballyBroken || this.__tswWasmBroken || !this.session_ptr) {
+					throw new Error("Libcurl WASM session is unavailable.");
+				}
+				try {
+					return origStartRequest.call(this, request_ptr);
+				} catch (err) {
+					if (isWasmFatalError(err)) {
+						handleSessionCrash(this, err);
+					}
+					throw err;
+				}
+			};
+		}
+
+		if (typeof targetProto.close_now === "function") {
+			var origCloseNow = targetProto.close_now;
+			targetProto.close_now = function () {
+				stopSessionLoop(this);
+				if (wasmGloballyBroken || this.__tswWasmBroken || !this.session_ptr) {
+					this.session_ptr = null;
+					if (Array.isArray(this.requests_list)) this.requests_list.length = 0;
+					return;
+				}
+				try {
+					if (Array.isArray(this.requests_list) && this.requests_list.length) {
+						var snapshot = this.requests_list.slice();
+						for (var i = 0; i < snapshot.length; i++) {
+							if (typeof this.remove_request_now === "function") {
+								this.remove_request_now(snapshot[i]);
+							}
+						}
+					}
+					return origCloseNow.call(this);
+				} catch (err) {
+					if (isWasmFatalError(err)) {
+						handleSessionCrash(this, err);
+						return;
+					}
+				} finally {
+					stopSessionLoop(this);
+					this.session_ptr = null;
+				}
+			};
+		}
+
+		if (typeof httpProto.close === "function" && !httpProto.__tswClosePatched) {
+			httpProto.__tswClosePatched = true;
+			var origHttpClose = httpProto.close;
+			httpProto.close = function () {
+				stopSessionLoop(this);
+				if (wasmGloballyBroken || this.__tswWasmBroken || !this.session_ptr) {
+					this.session_ptr = null;
+					return;
+				}
+				try {
+					return origHttpClose.call(this);
+				} catch (err) {
+					if (isWasmFatalError(err)) {
+						handleSessionCrash(this, err);
+					}
+				}
+			};
+		} else if (typeof targetProto.close === "function" && !targetProto.__tswClosePatched) {
+			targetProto.__tswClosePatched = true;
+			var origBaseClose = targetProto.close;
+			targetProto.close = function () {
+				stopSessionLoop(this);
+				if (wasmGloballyBroken || this.__tswWasmBroken || !this.session_ptr) {
+					this.session_ptr = null;
+					return;
+				}
+				try {
+					return origBaseClose.call(this);
+				} catch (err) {
+					if (isWasmFatalError(err)) {
+						handleSessionCrash(this, err);
+					}
+				}
+			};
+		}
+	}
+
 	function attachTransientRetry(transport, proxyCfg) {
 		if (!transport || transport.__tswRetryWrapped || typeof transport.request !== "function") {
-			return transport;
+			return attachAdultNetworkGuard(transport);
 		}
 		if (proxyCfg && proxyCfg.autoRetry === false) {
-			return transport;
+			return attachAdultNetworkGuard(transport);
 		}
 		transport.__tswRetryWrapped = true;
 		var connLimits = (proxyCfg && proxyCfg.connections) || [80, 32, 6];
 		var origTransportRequest = transport.request.bind(transport);
 		var resetSessionPromise = null;
+		var bareFallbackTransport = null;
+		var bareFallbackPromise = null;
+
+		var activateBareFallback = function () {
+			if (bareFallbackTransport) return Promise.resolve(bareFallbackTransport);
+			if (bareFallbackPromise) return bareFallbackPromise;
+			var wispUrl = transport.wisp || (proxyCfg && proxyCfg.wispUrl) || defaultWispUrl();
+			bareFallbackPromise = initBareTransport(wispUrl, proxyCfg)
+				.then(function (bare) {
+					bareFallbackTransport = bare;
+					cachedTransport = bare;
+					return bare;
+				})
+				.catch(function (err) {
+					bareFallbackPromise = null;
+					throw err;
+				});
+			return bareFallbackPromise;
+		};
+
+		if (transport.session && typeof transport.session.constructor === "function") {
+			patchLibcurlSessionProto(transport.session.constructor, function () {
+				activateBareFallback().catch(function () {});
+			});
+		}
+
+		var scheduleSafeClose = function (prevSession, triesLeft) {
+			setTimeout(function () {
+				try {
+					if (!prevSession || wasmGloballyBroken || prevSession.__tswWasmBroken || !prevSession.session_ptr) {
+						stopSessionLoop(prevSession);
+						return;
+					}
+					var stillBusy =
+						(prevSession.active_requests && prevSession.active_requests > 0) ||
+						(Array.isArray(prevSession.requests_list) && prevSession.requests_list.length > 0);
+					if (stillBusy && triesLeft > 0) {
+						scheduleSafeClose(prevSession, triesLeft - 1);
+						return;
+					}
+					if (!stillBusy && typeof prevSession.close === "function") {
+						stopSessionLoop(prevSession);
+						prevSession.close();
+					}
+				} catch (e) {}
+			}, 8000);
+		};
+
 		var resetLibcurlSession = function () {
+			if (wasmGloballyBroken || (transport.session && transport.session.__tswWasmBroken)) {
+				return activateBareFallback().catch(function () {});
+			}
 			if (resetSessionPromise) return resetSessionPromise;
 			resetSessionPromise = Promise.resolve().then(function () {
+				if (wasmGloballyBroken) return;
 				if (transport.session && typeof transport.session.constructor === "function") {
 					var prevSession = transport.session;
 					var SessionCtor = prevSession.constructor;
+					patchLibcurlSessionProto(SessionCtor, function () {
+						activateBareFallback().catch(function () {});
+					});
 					var freshSession = new SessionCtor({ proxy: transport.proxy });
 					if (typeof freshSession.set_connections === "function") {
 						freshSession.set_connections(connLimits[0], connLimits[1], connLimits[2]);
 					}
 					transport.session = freshSession;
-					setTimeout(function () {
-						try {
-							if (prevSession && typeof prevSession.close === "function") {
-								prevSession.close();
-							}
-						} catch (e) {}
-					}, 5000);
+					scheduleSafeClose(prevSession, 3);
+				}
+			}).catch(function (err) {
+				if (isWasmFatalError(err)) {
+					wasmGloballyBroken = true;
+					return activateBareFallback().catch(function () {});
 				}
 			}).finally(function () {
 				setTimeout(function () {
@@ -480,13 +729,19 @@
 			return resetSessionPromise;
 		};
 
+		var callBareRequest = async function (targetRemote, method, body, headers, signal) {
+			var bare = await activateBareFallback();
+			var fn = bare.__tswRawRequest || bare.request.bind(bare);
+			return await fn(targetRemote, method, body, headers, signal);
+		};
+
 		transport.request = async function (remote, method, body, headers, signal) {
 			var replayableBody =
 				body == null ||
 				typeof body === "string" ||
 				body instanceof ArrayBuffer ||
 				ArrayBuffer.isView(body);
-			var maxAttempts = replayableBody ? 3 : 1;
+			var maxAttempts = replayableBody ? 2 : 1;
 			var lastErr;
 			var targetRemote = remote;
 			var triedHttpsUpgrade = false;
@@ -496,15 +751,36 @@
 				targetRemote &&
 				targetRemote.protocol === "http:" &&
 				!/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(targetRemote.hostname || "");
+			var reqTimeoutMs = (upperMethod === "GET" || upperMethod === "HEAD") ? 12000 : 18000;
+
+			if (bareFallbackTransport || wasmGloballyBroken || (transport.session && transport.session.__tswWasmBroken)) {
+				return await callBareRequest(targetRemote, method, body, headers, signal);
+			}
 
 			for (var attempt = 1; attempt <= maxAttempts; attempt++) {
 				try {
-					return await origTransportRequest(targetRemote, method, body, headers, signal);
+					return await withTimeout(
+						origTransportRequest(targetRemote, method, body, headers, signal),
+						reqTimeoutMs,
+						"Upstream proxy request timed out."
+					);
 				} catch (err) {
 					lastErr = err;
+					if (signal && signal.aborted) {
+						throw err;
+					}
+					if (isWasmFatalError(err) || wasmGloballyBroken || (transport.session && transport.session.__tswWasmBroken)) {
+						wasmGloballyBroken = true;
+						if (transport.session) {
+							stopSessionLoop(transport.session);
+							transport.session.__tswWasmBroken = true;
+						}
+						return await callBareRequest(targetRemote, method, body, headers, signal);
+					}
 					var msg = String((err && err.message) || err || "");
-					var isTransient = /\berror code (?:7|35|52|55|56)\b/i.test(msg);
-					if (!isTransient || (signal && signal.aborted)) {
+					var isTimedOut = /timed out/i.test(msg);
+					var isTransient = isTimedOut || /\berror code (?:7|28|35|52|55|56)\b/i.test(msg);
+					if (!isTransient) {
 						throw err;
 					}
 					if (canUpgradeHttp && !triedHttpsUpgrade && attempt >= 2) {
@@ -513,10 +789,27 @@
 							targetRemote = new URL(targetRemote.href.replace(/^http:/i, "https:"));
 						} catch (e) {}
 					}
+					if (isTimedOut && replayableBody) {
+						try {
+							return await callBareRequest(targetRemote, method, body, headers, signal);
+						} catch (bareErr) {
+							lastErr = bareErr;
+						}
+					}
 					if (attempt >= maxAttempts) {
-						throw err;
+						if (replayableBody) {
+							try {
+								return await callBareRequest(targetRemote, method, body, headers, signal);
+							} catch (bareErr2) {
+								throw bareErr2;
+							}
+						}
+						throw lastErr;
 					}
 					await resetLibcurlSession();
+					if (bareFallbackTransport || wasmGloballyBroken) {
+						return await callBareRequest(targetRemote, method, body, headers, signal);
+					}
 					await new Promise(function (resolve) {
 						setTimeout(resolve, 120 * attempt);
 					});
@@ -524,6 +817,284 @@
 			}
 			throw lastErr;
 		};
+		return attachAdultNetworkGuard(transport);
+	}
+
+	function getHeaderCI(headers, name) {
+		if (!headers || !name) return "";
+		var target = String(name).toLowerCase();
+		if (typeof headers.get === "function") {
+			try {
+				var v = headers.get(name);
+				if (v != null) return String(v);
+			} catch (e) {}
+		}
+		if (Array.isArray(headers)) {
+			for (var i = 0; i < headers.length; i++) {
+				var pair = headers[i];
+				if (pair && pair.length >= 2 && String(pair[0]).toLowerCase() === target) {
+					return String(pair[1] == null ? "" : pair[1]);
+				}
+			}
+			return "";
+		}
+		if (typeof headers === "object") {
+			var keys = Object.keys(headers);
+			for (var j = 0; j < keys.length; j++) {
+				if (keys[j].toLowerCase() === target) {
+					return String(headers[keys[j]] == null ? "" : headers[keys[j]]);
+				}
+			}
+		}
+		return "";
+	}
+
+	function makeBlockedResponse(isHtml) {
+		var txt = isHtml ? "<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>" : "";
+		var buf = typeof TextEncoder === "function" ? new TextEncoder().encode(txt).buffer : new ArrayBuffer(0);
+		return {
+			body: buf,
+			status: 451,
+			statusText: "Unavailable For Legal Reasons",
+			headers: [
+				["content-type", isHtml ? "text/html; charset=utf-8" : "text/plain; charset=utf-8"],
+				["cache-control", "no-store"]
+			]
+		};
+	}
+
+	function attachAdultNetworkGuard(transport) {
+		if (!transport || transport.__tswGuardWrapped || typeof transport.request !== "function") {
+			return transport;
+		}
+		transport.__tswGuardWrapped = true;
+		var origRequest = transport.request.bind(transport);
+		var origConnect = typeof transport.connect === "function" ? transport.connect.bind(transport) : null;
+
+		transport.request = async function (remote, method, body, headers, signal) {
+			var guard = window.TSWGuard;
+			if (!guard || typeof guard.hasVip !== "function" || guard.hasVip()) {
+				return await origRequest(remote, method, body, headers, signal);
+			}
+
+			var remoteObj = remote;
+			try {
+				if (!(remoteObj instanceof URL)) remoteObj = new URL(String(remote));
+			} catch (e) {
+				return await origRequest(remote, method, body, headers, signal);
+			}
+
+			var acceptHdr = getHeaderCI(headers, "accept").toLowerCase();
+			var secDest = getHeaderCI(headers, "sec-fetch-dest").toLowerCase();
+			var secMode = getHeaderCI(headers, "sec-fetch-mode").toLowerCase();
+			var isNavOrDoc =
+				secMode === "navigate" ||
+				secDest === "document" ||
+				secDest === "iframe" ||
+				secDest === "frame" ||
+				acceptHdr.indexOf("text/html") !== -1;
+
+			// Layer 5A: Pre-request URL / domain / mirror / CDN / ad-network / query firewall
+			var preCheck = guard.checkUrl(remoteObj.href, "");
+			if (preCheck && preCheck.blocked) {
+				if (
+					isNavOrDoc ||
+					(typeof guard.shouldNukeActiveTabForSubresource === "function" &&
+						guard.shouldNukeActiveTabForSubresource(remoteObj.href, preCheck.kind, secDest))
+				) {
+					try { guard.triggerNetworkBlock(remoteObj.href, preCheck.kind || "url"); } catch (e) {}
+				}
+				return makeBlockedResponse(isNavOrDoc);
+			}
+
+			// Layer 4: Force Strict SafeSearch on search engines & Reddit
+			var effectiveRemote = remoteObj;
+			if (typeof guard.enforceSafeSearch === "function") {
+				try {
+					var enforced = guard.enforceSafeSearch(remoteObj);
+					if (enforced instanceof URL) effectiveRemote = enforced;
+				} catch (e) {}
+			}
+
+			var res = await origRequest(effectiveRemote, method, body, headers, signal);
+			if (!res || guard.hasVip()) return res;
+
+			// Layer 5B: Response headers & 3xx Location redirect firewall (catches shorteners & RTA headers)
+			if (typeof guard.checkHeaders === "function") {
+				var hdrCheck = guard.checkHeaders(effectiveRemote.href, res.headers);
+				if (hdrCheck && hdrCheck.blocked) {
+					try {
+						if (res.body && typeof res.body.cancel === "function") res.body.cancel();
+					} catch (e) {}
+					try { guard.triggerNetworkBlock(hdrCheck.targetUrl || effectiveRemote.href, hdrCheck.reason || "header"); } catch (e) {}
+					return makeBlockedResponse(true);
+				}
+			}
+
+			// Layer 5C: Pre-render HTML inspection (bounded non-blocking sniff; skips safe search engines/platforms)
+			var contentType = getHeaderCI(res.headers, "content-type").toLowerCase();
+			var contentEnc = getHeaderCI(res.headers, "content-encoding").toLowerCase();
+			var isSafePlatform =
+				typeof guard.isSafePlatformHost === "function" &&
+				guard.isSafePlatformHost(effectiveRemote.href);
+			var isHtmlRes =
+				!isSafePlatform &&
+				res.status >= 200 &&
+				res.status < 400 &&
+				contentType.indexOf("text/html") !== -1 &&
+				!/\b(gzip|br|deflate|zstd)\b/.test(contentEnc) &&
+				res.body != null &&
+				typeof guard.inspectHtml === "function";
+
+			if (isHtmlRes) {
+				try {
+					var sniffLimit = 24576;
+					var decoder = new TextDecoder("utf-8", { fatal: false });
+					if (typeof res.body === "string") {
+						var strCheck = guard.inspectHtml(effectiveRemote.href, res.body.slice(0, sniffLimit));
+						if (strCheck && strCheck.blocked) {
+							try { guard.triggerNetworkBlock(effectiveRemote.href, strCheck.reason || "html"); } catch (e) {}
+							return makeBlockedResponse(true);
+						}
+					} else if (res.body instanceof ArrayBuffer || ArrayBuffer.isView(res.body)) {
+						var bytes = res.body instanceof ArrayBuffer
+							? new Uint8Array(res.body)
+							: new Uint8Array(res.body.buffer, res.body.byteOffset, res.body.byteLength);
+						var sliceText = decoder.decode(bytes.subarray(0, Math.min(bytes.length, sniffLimit)));
+						var bufCheck = guard.inspectHtml(effectiveRemote.href, sliceText);
+						if (bufCheck && bufCheck.blocked) {
+							try { guard.triggerNetworkBlock(effectiveRemote.href, bufCheck.reason || "html"); } catch (e) {}
+							return makeBlockedResponse(true);
+						}
+					} else if (typeof res.body.getReader === "function") {
+						var reader = res.body.getReader();
+						var bufferedChunks = [];
+						var totalBytes = 0;
+						var doneReading = false;
+						var pendingRead = null;
+						var deadlineAt = Date.now() + 900;
+						var sniffTimedOut = false;
+
+						try {
+							while (totalBytes < sniffLimit) {
+								var remainingMs = deadlineAt - Date.now();
+								if (remainingMs <= 0) {
+									sniffTimedOut = true;
+									break;
+								}
+								pendingRead = reader.read();
+								var timerId = null;
+								var step = await Promise.race([
+									pendingRead.then(function (r) { return { kind: "data", res: r }; }),
+									new Promise(function (resolve) {
+										timerId = setTimeout(function () { resolve({ kind: "timeout" }); }, remainingMs);
+									})
+								]);
+								if (timerId != null) clearTimeout(timerId);
+								if (step.kind === "timeout") {
+									sniffTimedOut = true;
+									break;
+								}
+								pendingRead = null;
+								if (step.res.done) {
+									doneReading = true;
+									break;
+								}
+								if (step.res.value && step.res.value.byteLength) {
+									bufferedChunks.push(step.res.value);
+									totalBytes += step.res.value.byteLength;
+								}
+							}
+						} catch (readErr) {
+							pendingRead = null;
+							doneReading = true;
+						}
+
+						var merged = new Uint8Array(totalBytes);
+						var off = 0;
+						for (var c = 0; c < bufferedChunks.length; c++) {
+							merged.set(bufferedChunks[c], off);
+							off += bufferedChunks[c].byteLength;
+						}
+						var blockedByHtml = false;
+						if (totalBytes > 0) {
+							try {
+								var htmlHead = decoder.decode(merged);
+								var streamCheck = guard.inspectHtml(effectiveRemote.href, htmlHead);
+								if (streamCheck && streamCheck.blocked) {
+									blockedByHtml = true;
+									try { reader.cancel(); } catch (e) {}
+									try { guard.triggerNetworkBlock(effectiveRemote.href, streamCheck.reason || "html"); } catch (e) {}
+								}
+							} catch (inspectErr) {}
+						}
+						if (blockedByHtml) {
+							return makeBlockedResponse(true);
+						}
+
+						if (doneReading && !pendingRead) {
+							res.body = merged.buffer;
+						} else {
+							var outIdx = 0;
+							res.body = new ReadableStream({
+								pull: function (ctrl) {
+									if (outIdx < bufferedChunks.length) {
+										ctrl.enqueue(bufferedChunks[outIdx++]);
+										return;
+									}
+									if (doneReading && !pendingRead) {
+										ctrl.close();
+										return;
+									}
+									var nextPromise = pendingRead || reader.read();
+									pendingRead = null;
+									return nextPromise.then(function (next) {
+										if (next.done) {
+											doneReading = true;
+											ctrl.close();
+										} else {
+											if (next.value && next.value.byteLength) ctrl.enqueue(next.value);
+										}
+									}, function () {
+										doneReading = true;
+										try { ctrl.close(); } catch (e) {}
+									});
+								},
+								cancel: function (reason) {
+									try { return reader.cancel(reason); } catch (e) {}
+								}
+							});
+						}
+					}
+				} catch (sniffErr) {}
+			}
+
+			return res;
+		};
+
+		if (origConnect) {
+			transport.connect = function (url, protocols, requestHeaders, onopen, onmessage, onclose, onerror) {
+				var guard = window.TSWGuard;
+				if (guard && typeof guard.hasVip === "function" && !guard.hasVip()) {
+					var wsUrl = String(url || "");
+					var wsCheck = guard.checkUrl(wsUrl, "");
+					if (wsCheck && wsCheck.blocked) {
+						try {
+							if (typeof guard.shouldNukeActiveTabForSubresource === "function" && guard.shouldNukeActiveTabForSubresource(wsUrl, wsCheck.kind, "websocket")) {
+								guard.triggerNetworkBlock(wsUrl, "ws-" + (wsCheck.kind || "blocked"));
+							}
+						} catch (e) {}
+						setTimeout(function () {
+							try { onerror("Blocked"); } catch (e) {}
+							try { onclose(1008, "Blocked"); } catch (e) {}
+						}, 0);
+						return [function () {}, function () {}];
+					}
+				}
+				return origConnect(url, protocols, requestHeaders, onopen, onmessage, onclose, onerror);
+			};
+		}
+
 		return transport;
 	}
 
@@ -570,7 +1141,7 @@
 		}
 		return {
 			title: "This site can't be reached",
-			detail: "The proxy couldn't load this page right now. Try switching transport or Wisp server in Settings -> Proxy.",
+			detail: "The proxy couldn't load this page right now. Try reloading in a moment.",
 			codeLabel: "502 Bad Gateway"
 		};
 	}
@@ -681,6 +1252,7 @@
 		};
 		libcurl.transport = "wisp";
 		libcurl.set_websocket(wispUrl);
+		patchLibcurlSessionProto(libcurl.HTTPSession);
 		var session = new libcurl.HTTPSession({});
 		if (typeof session.set_connections === "function") {
 			session.set_connections(connLimits[0], connLimits[1], connLimits[2]);
@@ -775,42 +1347,44 @@
 		}
 		var lazyWsLibcurl = null;
 		activeTransportLabel = "Bare (Server HTTP Relay)";
-		return {
+		var rawBareRequest = async function (remote, method, body, headers, signal) {
+			var upperMethod = String(method || "GET").toUpperCase();
+			var reqHeaders = {
+				"x-bare-url": remote.href,
+				"x-bare-method": upperMethod,
+				"x-bare-headers": JSON.stringify(headersToPairs(headers))
+			};
+			var init = {
+				method: "POST",
+				headers: reqHeaders,
+				signal: signal
+			};
+			if (upperMethod !== "GET" && upperMethod !== "HEAD" && body != null) {
+				init.body = body;
+			}
+			var res = await fetch("/api/bare", init);
+			var metaRaw = res.headers.get("x-bare-response");
+			if (!metaRaw) {
+				var errTxt = "";
+				try { errTxt = await res.text(); } catch (e) {}
+				throw new Error(errTxt || ("Bare relay failed with HTTP " + res.status));
+			}
+			var meta = decodeBareMeta(metaRaw);
+			return {
+				body: upperMethod === "HEAD" ? new ArrayBuffer(0) : (res.body || await res.arrayBuffer()),
+				headers: Array.isArray(meta.headers) ? meta.headers : [],
+				status: typeof meta.status === "number" ? meta.status : 200,
+				statusText: meta.statusText || ""
+			};
+		};
+		return attachAdultNetworkGuard({
 			transport: "bare",
 			wisp: wispUrl,
 			ready: true,
+			__tswRawRequest: rawBareRequest,
 			init: function () { return Promise.resolve(); },
 			meta: function () { return Promise.resolve(); },
-			request: async function (remote, method, body, headers, signal) {
-				var upperMethod = String(method || "GET").toUpperCase();
-				var reqHeaders = {
-					"x-bare-url": remote.href,
-					"x-bare-method": upperMethod,
-					"x-bare-headers": JSON.stringify(headersToPairs(headers))
-				};
-				var init = {
-					method: "POST",
-					headers: reqHeaders,
-					signal: signal
-				};
-				if (upperMethod !== "GET" && upperMethod !== "HEAD" && body != null) {
-					init.body = body;
-				}
-				var res = await fetch("/api/bare", init);
-				var metaRaw = res.headers.get("x-bare-response");
-				if (!metaRaw) {
-					var errTxt = "";
-					try { errTxt = await res.text(); } catch (e) {}
-					throw new Error(errTxt || ("Bare relay failed with HTTP " + res.status));
-				}
-				var meta = decodeBareMeta(metaRaw);
-				return {
-					body: upperMethod === "HEAD" ? null : (res.body || await res.arrayBuffer()),
-					headers: Array.isArray(meta.headers) ? meta.headers : [],
-					status: typeof meta.status === "number" ? meta.status : 200,
-					statusText: meta.statusText || ""
-				};
-			},
+			request: rawBareRequest,
 			connect: function (url, protocols, requestHeaders, onopen, onmessage, onclose, onerror) {
 				var closed = false;
 				var queued = [];
@@ -844,7 +1418,7 @@
 					}
 				];
 			}
-		};
+		});
 	}
 
 	async function prepareTransport(proxyCfg, isRetry) {
@@ -862,7 +1436,7 @@
 		var mode = proxyCfg.transport;
 
 		inFlightTransport = (async function () {
-			if (mode === "bare") {
+			if (mode === "bare" || wasmGloballyBroken) {
 				var bare = await withTimeout(initBareTransport(wispUrl, proxyCfg), 12000, "Bare relay timed out.");
 				cachedTransport = bare;
 				return bare;
@@ -940,7 +1514,7 @@
 		]);
 
 		var serviceworker = results[0];
-		var transport = results[2];
+		var transport = attachAdultNetworkGuard(results[2]);
 
 		var api = window.$scramjetController;
 		if (!api || typeof api.Controller !== "function") {
@@ -1174,6 +1748,11 @@
 			if (!container) return;
 			var existing = framesByContainer.get(container);
 			if (existing) activeFrame = existing;
+		},
+		decodeContainerUrl: function (container) {
+			if (!container) return undefined;
+			var existing = framesByContainer.get(container);
+			return existing ? decodeFrameUrl(existing) : undefined;
 		},
 		open: function (url, container) {
 			if (!controller) throw new Error("Runtime is not ready.");
