@@ -395,6 +395,7 @@ html, body { height: 100%; background: var(--void); color: var(--ink); overflow:
 #settings .settings-data-status { min-height:1.3rem; margin-top:.65rem; color:var(--steel); font-size:.82rem; }
 #settings .settings-data-note { color:var(--steel); font-size:.82rem; line-height:1.55; margin-top:.5rem; }
 #settings .row { margin-top:2rem; padding-top:1rem; border-top:1px solid var(--edge); }
+#privacy-policy { z-index:10020; }
 #privacy-policy .panel { width:min(640px,100%); max-height:min(82vh,720px); }
 #privacy-policy .pbody { line-height:1.65; color:#b8c1d4; }
 .status[data-s="warn"] .dot { background:#f5c542; box-shadow:0 0 0 3px rgba(245,197,66,.12); }
@@ -3461,6 +3462,9 @@ body.sidebar-collapsed .sb-menu-item .sb-soon-badge {
 #addlink {
   z-index: 10000 !important;
 }
+html body #privacy-policy.overlay {
+  z-index: 2147483050 !important;
+}
 
 /* Message Hover Actions (Edit & Delete) */
 .chat-bubble {
@@ -4418,6 +4422,27 @@ html[data-theme="light"] body.sidebar-collapsed .sb-menu-item .sb-new-tag {
   line-height: 1.35;
   color: #7d8d84;
 }
+.site-agreement-terms-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: #c7d9ce;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.site-agreement-terms-link:hover {
+  color: #ffffff;
+}
+.site-agreement-terms-link:focus-visible {
+  outline: 2px solid rgba(230, 238, 233, 0.65);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 #site-agreement-accept {
   flex-shrink: 0;
   height: 34px;
@@ -4468,6 +4493,12 @@ html[data-theme="light"] .site-agreement-foot {
 }
 html[data-theme="light"] .site-agreement-terms {
   color: #6b7a71;
+}
+html[data-theme="light"] .site-agreement-terms-link {
+  color: #203328;
+}
+html[data-theme="light"] .site-agreement-terms-link:hover {
+  color: #0b140f;
 }
 html[data-theme="light"] #site-agreement-accept {
   background: #151f19;
@@ -8462,7 +8493,7 @@ html.reduced-motion .overlay:not([hidden]) .panel {
 
 <div class="overlay" id="privacy-policy" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="privacy-policy-title">
-    <div class="phead"><h2 id="privacy-policy-title">Privacy policy</h2><button data-close aria-label="Close">&times;</button></div>
+    <div class="phead"><h2 id="privacy-policy-title">Terms &amp; Privacy Policy</h2><button data-close aria-label="Close">&times;</button></div>
     <div class="pbody">
       <p><strong>About TSW.</strong> TSW (Totally School Work) is provided for general browsing, learning, and productivity. The site is not intended to be used for harmful, illegal, abusive, or disruptive purposes.</p>
       <p><strong>Acceptable use.</strong> You are responsible for how you use the proxy and any other tools or features on TSW. Do not use them to break the law, harm others, access content without permission, disrupt services, or violate school, workplace, or network rules. You must have permission to access the sites and services you use.</p>
@@ -8809,7 +8840,7 @@ html.reduced-motion .overlay:not([hidden]) .panel {
     <h2 id="site-agreement-title">Quick heads up</h2>
     <p>TSW uses ads to stay free. Ignore any pop-up asking to download files, install extensions, or allow notifications — <strong>those aren’t from us.</strong></p>
     <div class="site-agreement-foot">
-      <span class="site-agreement-terms">Continuing accepts the Terms.</span>
+      <span class="site-agreement-terms">Continuing accepts the <button type="button" class="site-agreement-terms-link" id="site-agreement-terms-link">Terms &amp; Conditions</button>.</span>
       <button type="button" id="site-agreement-accept">I Agree</button>
     </div>
   </div>
@@ -22719,26 +22750,33 @@ document.addEventListener('keydown', function (ev) {
   })();
 })();
 
-/* ===================== First-Visit Site Notice & Terms Agreement ===================== */
+/* ===================== Site Notice & Terms Agreement (Shown Every Visit) ===================== */
 (function initSiteAgreement() {
   var modal = $('site-agreement-modal');
   if (!modal) return;
   var acceptBtn = $('site-agreement-accept');
-  var STORAGE_KEY = 'tsw.site_terms.v1';
+  var termsLink = $('site-agreement-terms-link');
+  var termsModal = $('privacy-policy');
   var closing = false;
+  var readingTerms = false;
 
-  function isAccepted() {
-    try {
-      return localStorage.getItem(STORAGE_KEY) === 'accepted' || store.get('tsw_site_terms_v1', false) === true;
-    } catch (e) {
-      return store.get('tsw_site_terms_v1', false) === true;
-    }
+  function showAgreementModal() {
+    modal.classList.remove('is-closing');
+    modal.hidden = false;
+    if (acceptBtn) setTimeout(function () { try { acceptBtn.focus(); } catch (e) {} }, 60);
   }
+
+  function returnFromTerms() {
+    if (!readingTerms) return;
+    readingTerms = false;
+    if (termsModal && !termsModal.hidden) termsModal.hidden = true;
+    showAgreementModal();
+  }
+
   function markAccepted() {
     if (closing) return;
     closing = true;
-    try { localStorage.setItem(STORAGE_KEY, 'accepted'); } catch (e) {}
-    store.set('tsw_site_terms_v1', true);
+    readingTerms = false;
     modal.classList.add('is-closing');
     setTimeout(function () {
       modal.hidden = true;
@@ -22750,6 +22788,28 @@ document.addEventListener('keydown', function (ev) {
   if (acceptBtn) {
     acceptBtn.addEventListener('click', markAccepted);
   }
+  if (termsLink && termsModal) {
+    termsLink.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      readingTerms = true;
+      modal.hidden = true;
+      if (termsModal.parentNode !== document.body) {
+        document.body.appendChild(termsModal);
+      }
+      termsModal.style.setProperty('z-index', '2147483050', 'important');
+      termsModal.hidden = false;
+      var closeBtn = termsModal.querySelector('[data-close]');
+      if (closeBtn) { try { closeBtn.focus(); } catch (e) {} }
+    });
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(function () {
+        if (readingTerms && termsModal.hidden) {
+          returnFromTerms();
+        }
+      }).observe(termsModal, { attributes: true, attributeFilter: ['hidden'] });
+    }
+  }
 
   // Prevent Escape or backdrop click from bypassing the required notice; Enter accepts smoothly
   modal.addEventListener('click', function (ev) {
@@ -22758,22 +22818,27 @@ document.addEventListener('keydown', function (ev) {
     }
   });
   document.addEventListener('keydown', function (ev) {
+    if (readingTerms && termsModal && !termsModal.hidden) {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        returnFromTerms();
+      }
+      return;
+    }
     if (modal.hidden) return;
     if (ev.key === 'Escape') {
       ev.preventDefault();
       ev.stopImmediatePropagation();
     } else if (ev.key === 'Enter' && !closing) {
+      if (document.activeElement === termsLink) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
       markAccepted();
     }
   }, true);
 
-  if (!isAccepted()) {
-    modal.classList.remove('is-closing');
-    modal.hidden = false;
-    if (acceptBtn) setTimeout(function () { try { acceptBtn.focus(); } catch (e) {} }, 60);
-  }
+  showAgreementModal();
 })();
 
 /* ===================== Navigation UI & Real Multi-Tabs ===================== */
