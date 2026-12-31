@@ -735,6 +735,13 @@ html[data-theme="light"] .tsw-data-row-val { color: #13683c; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.tsw-vip-query-cat {
+  margin-top: 0.14rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #f59e0b;
+}
 .tsw-vip-ticket {
   display: flex;
   align-items: center;
@@ -881,6 +888,7 @@ html[data-theme="light"] .tsw-vip-query {
 html[data-theme="light"] .tsw-vip-query-icon,
 html[data-theme="light"] .tsw-vip-query-kicker { color: #5a6672; }
 html[data-theme="light"] .tsw-vip-query-text { color: #0f1419; }
+html[data-theme="light"] .tsw-vip-query-cat { color: #b45309; }
 html[data-theme="light"] .tsw-vip-ticket {
   background: #ffffff;
   border-color: #d6dde4;
@@ -24853,14 +24861,18 @@ document.addEventListener('keydown', function (ev) {
     return !!classifyHostAdult(hostRaw);
   }
 
-  function isAdultText(blob) {
-    if (!blob || !_G) return false;
+  function classifyAdultTextKind(blob) {
+    if (!blob || !_G) return null;
     var layers = normalizeTextLayers(blob);
-    if (_G.hardRe.test(layers.clean) || _G.hardRe.test(layers.leet)) return true;
-    if (_G.phraseRe.test(layers.clean) || _G.phraseRe.test(layers.leet)) return true;
-    if (_G.spacedRe.test(layers.clean) || _G.spacedRe.test(layers.leet)) return true;
-    if (_G.squeezedRe.test(layers.squeezed) || _G.squeezedRe.test(layers.collapsed)) return true;
-    return false;
+    if (_G.phraseRe.test(layers.clean) || _G.phraseRe.test(layers.leet)) return 'phrase';
+    if (_G.hardRe.test(layers.clean) || _G.hardRe.test(layers.leet)) return 'hard';
+    if (_G.spacedRe.test(layers.clean) || _G.spacedRe.test(layers.leet)) return 'obfuscated';
+    if (_G.squeezedRe.test(layers.squeezed) || _G.squeezedRe.test(layers.collapsed)) return 'obfuscated';
+    return null;
+  }
+
+  function isAdultText(blob) {
+    return !!classifyAdultTextKind(blob);
   }
 
   function checkAdultTargetDetail(rawText, resolvedUrl) {
@@ -24901,7 +24913,8 @@ document.addEventListener('keydown', function (ev) {
     } catch (_) {}
 
     var combined = parts.join(' ');
-    if (isAdultText(combined)) return { blocked: true, kind: 'query' };
+    var textKind = classifyAdultTextKind(combined);
+    if (textKind) return { blocked: true, kind: 'query-' + textKind };
     var decodedHidden = decodeEmbeddedBase64OrHex(combined);
     if (decodedHidden && isAdultText(decodedHidden)) return { blocked: true, kind: 'encoded' };
     return { blocked: false, kind: null };
@@ -25136,7 +25149,7 @@ document.addEventListener('keydown', function (ev) {
       }
     } catch (_) {}
     logSignedInBrowsing(showUrl, showUrl, true);
-    renderVipGateInTab(active, showUrl, showUrl);
+    renderVipGateInTab(active, showUrl, showUrl, reason);
   }
 
   function shouldNukeActiveTabForSubresource(subUrl, kind, secDest) {
@@ -25212,9 +25225,10 @@ document.addEventListener('keydown', function (ev) {
       var pageHost = '';
       try { pageHost = new URL(checkUrl).hostname.toLowerCase(); } catch (_) {}
 
-      if (isAdultBlockedTarget(checkUrl, checkUrl)) {
+      var urlDetail = checkAdultTargetDetail(checkUrl, checkUrl);
+      if (urlDetail.blocked) {
         logSignedInBrowsing(checkUrl, checkUrl, true);
-        renderVipGateInTab(tab, checkUrl, checkUrl);
+        renderVipGateInTab(tab, checkUrl, checkUrl, urlDetail.kind);
         return true;
       }
 
@@ -25230,12 +25244,12 @@ document.addEventListener('keydown', function (ev) {
         if (!ct) continue;
         if ((nm === 'rating' || nm === 'og:restrictions:age' || nm === 'classification') && _G.metaRe.test(ct)) {
           logSignedInBrowsing(d.title || checkUrl, checkUrl, true);
-          renderVipGateInTab(tab, checkUrl, d.title || checkUrl);
+          renderVipGateInTab(tab, checkUrl, d.title || checkUrl, 'html-meta-rating');
           return true;
         }
         if (_G.rtaRe.test(ct)) {
           logSignedInBrowsing(d.title || checkUrl, checkUrl, true);
-          renderVipGateInTab(tab, checkUrl, d.title || checkUrl);
+          renderVipGateInTab(tab, checkUrl, d.title || checkUrl, 'html-rta-2257');
           return true;
         }
         if (nm === 'description' || nm === 'keywords' || nm === 'og:title' || nm === 'og:description' || nm === 'twitter:title') {
@@ -25248,7 +25262,7 @@ document.addEventListener('keydown', function (ev) {
         var ldTxt = String(ldScripts[ld].textContent || '');
         if (ldTxt && _G.rtaRe.test(ldTxt)) {
           logSignedInBrowsing(d.title || checkUrl, checkUrl, true);
-          renderVipGateInTab(tab, checkUrl, d.title || checkUrl);
+          renderVipGateInTab(tab, checkUrl, d.title || checkUrl, 'html-rta-2257');
           return true;
         }
       }
@@ -25265,7 +25279,7 @@ document.addEventListener('keydown', function (ev) {
             var mKind = classifyHostAdult(mh);
             if (mKind === 'ad' || mKind === 'cdn' || (mKind === 'domain' && mediaEls[me].tagName !== 'IMG')) {
               logSignedInBrowsing(d.title || checkUrl, checkUrl, true);
-              renderVipGateInTab(tab, checkUrl, d.title || checkUrl);
+              renderVipGateInTab(tab, checkUrl, d.title || checkUrl, 'html-' + mKind);
               return true;
             }
           } catch (_) {}
@@ -25278,7 +25292,7 @@ document.addEventListener('keydown', function (ev) {
       var headBlob = [titleStr, h1Str].concat(metaTextParts).join(' ');
       if (headBlob && !isEdu && isAdultText(headBlob)) {
         logSignedInBrowsing(titleStr || checkUrl, checkUrl, true);
-        renderVipGateInTab(tab, checkUrl, titleStr || checkUrl);
+        renderVipGateInTab(tab, checkUrl, titleStr || checkUrl, 'html-head-text');
         return true;
       }
 
@@ -25287,9 +25301,10 @@ document.addEventListener('keydown', function (ev) {
         var searchInputs = d.querySelectorAll('input[name="q"], input[name="p"], input[name="query"], input[type="search"]');
         for (var si = 0; si < searchInputs.length; si++) {
           var sval = String(searchInputs[si].value || '').trim();
-          if (sval && isAdultText(sval)) {
+          var svalKind = sval ? classifyAdultTextKind(sval) : null;
+          if (svalKind) {
             logSignedInBrowsing(sval, checkUrl, true);
-            renderVipGateInTab(tab, checkUrl, sval);
+            renderVipGateInTab(tab, checkUrl, sval, 'query-' + svalKind);
             return true;
           }
         }
@@ -25310,9 +25325,14 @@ document.addEventListener('keydown', function (ev) {
       if (!isSearchOrSafe && !isEdu) {
         var bodyText = d.body ? String(d.body.innerText || '').slice(0, 16000) : '';
         if (bodyText) {
-          if (_G.rtaRe.test(bodyText) || _G.ageRe.test(bodyText)) {
+          if (_G.rtaRe.test(bodyText)) {
             logSignedInBrowsing(titleStr || checkUrl, checkUrl, true);
-            renderVipGateInTab(tab, checkUrl, titleStr || checkUrl);
+            renderVipGateInTab(tab, checkUrl, titleStr || checkUrl, 'html-rta-2257');
+            return true;
+          }
+          if (_G.ageRe.test(bodyText)) {
+            logSignedInBrowsing(titleStr || checkUrl, checkUrl, true);
+            renderVipGateInTab(tab, checkUrl, titleStr || checkUrl, 'html-age-gate');
             return true;
           }
           var hasVideoOnPage = !!(d.querySelector('video, source[type*="video"], [class*="player"], [id*="player"]'));
@@ -25327,7 +25347,7 @@ document.addEventListener('keydown', function (ev) {
             }
             if (hUniqCount >= 2 || (hasVideoOnPage && hUniqCount >= 1) || hardHits.length >= 3) {
               logSignedInBrowsing(titleStr || checkUrl, checkUrl, true);
-              renderVipGateInTab(tab, checkUrl, titleStr || checkUrl);
+              renderVipGateInTab(tab, checkUrl, titleStr || checkUrl, 'html-hard-body');
               return true;
             }
           }
@@ -25341,7 +25361,7 @@ document.addEventListener('keydown', function (ev) {
             }
             if ((hasVideoOnPage && uniqCount >= 3) || uniqCount >= 4 || hits.length >= 7) {
               logSignedInBrowsing(titleStr || checkUrl, checkUrl, true);
-              renderVipGateInTab(tab, checkUrl, titleStr || checkUrl);
+              renderVipGateInTab(tab, checkUrl, titleStr || checkUrl, 'html-density');
               return true;
             }
           }
@@ -25522,9 +25542,34 @@ document.addEventListener('keydown', function (ev) {
     };
   }
 
-  function renderVipGateInTab(tab, targetUrl, rawQuery) {
+  function resolveVipCategoryLabel(targetUrl, rawQuery, reasonHint) {
+    var r = String(reasonHint || '').toLowerCase().trim();
+    if (!r) {
+      try {
+        var det = checkAdultTargetDetail(rawQuery || targetUrl, targetUrl);
+        if (det && det.kind) r = String(det.kind).toLowerCase();
+      } catch (_) {}
+    }
+    if (r === 'query-phrase') return '18+ Adult Category \u00b7 Explicit / Taboo Search';
+    if (r === 'query-hard' || r === 'query') return '18+ Adult Category \u00b7 Explicit Search';
+    if (r === 'query-obfuscated') return '18+ Adult Category \u00b7 Filter Bypass Attempt';
+    if (r === 'encoded') return '18+ Adult Category \u00b7 Encoded Search';
+    if (r === 'domain' || r === 'tld' || r === 'html-domain') return '18+ Adult Website Category';
+    if (r === 'cdn' || r === 'html-cdn') return '18+ Adult Media & Video CDN';
+    if (r === 'ad' || r === 'html-ad') return '18+ Adult Ad Network';
+    if (r === 'path') return '18+ Restricted Community / Page';
+    if (r === 'html-rta-2257' || r === 'header-rating' || r === 'html-meta-rating' || r === 'rta') return '18+ RTA / Age-Restricted Site';
+    if (r === 'html-age-gate' || r === 'age-gate') return '18+ Age-Gated Content';
+    if (r === 'html-head-text' || r === 'html-hard-body' || r === 'html-density' || r === 'html' || r === 'page') return '18+ Explicit Page Content';
+    if (r.indexOf('redirect-') === 0) return '18+ Adult Redirect';
+    if (r.indexOf('ws-') === 0) return '18+ Adult Live Stream / Socket';
+    return '18+ Adult Content Category';
+  }
+
+  function renderVipGateInTab(tab, targetUrl, rawQuery, blockReason) {
     if (!tab || !tab.viewEl) return;
     var displayInfo = extractVipSearchDisplay(targetUrl, rawQuery);
+    var categoryLabel = resolveVipCategoryLabel(targetUrl, displayInfo.value || rawQuery, blockReason);
     var hostLabel = displayInfo.hostLabel || targetUrl;
     if (hostLabel.length > 44) hostLabel = hostLabel.slice(0, 41) + '...';
     var searchValue = String(displayInfo.value || '').trim();
@@ -25553,6 +25598,7 @@ document.addEventListener('keydown', function (ev) {
           '<div class="tsw-vip-query-body">' +
             '<span class="tsw-vip-query-kicker">' + escVipHtml(displayInfo.label) + '</span>' +
             '<span class="tsw-vip-query-text">' + escVipHtml(searchValue) + '</span>' +
+            '<span class="tsw-vip-query-cat">' + escVipHtml(categoryLabel) + '</span>' +
           '</div>' +
         '</div>'
       : '';
@@ -25654,7 +25700,8 @@ document.addEventListener('keydown', function (ev) {
     if (!hasVipHere) {
       try { var enforcedNav = enforceSafeSearchUrl(url); if (enforcedNav && enforcedNav.href) url = enforcedNav.href; } catch (_) {}
     }
-    var isAdult = isAdultBlockedTarget(displayQuery, url);
+    var adultDetail = checkAdultTargetDetail(displayQuery, url);
+    var isAdult = adultDetail.blocked;
     var vipBlocked = isAdult && !hasVipHere;
     if (!_alreadyLogged) {
       logSignedInBrowsing(displayQuery, url, vipBlocked);
@@ -25681,7 +25728,7 @@ document.addEventListener('keydown', function (ev) {
     switchTab(curTab.id);
 
     if (vipBlocked) {
-      renderVipGateInTab(curTab, url, displayQuery);
+      renderVipGateInTab(curTab, url, displayQuery, adultDetail.kind);
       return;
     }
 
