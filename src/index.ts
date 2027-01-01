@@ -95,6 +95,13 @@ import {
 	saveChatMedia,
 	getChatMediaById,
 	forwardChatMessage,
+	getVipDefaultCodeEnabled,
+	setVipDefaultCodeEnabled,
+	listVipCodes,
+	createVipCode,
+	setVipCodeRevoked,
+	deleteVipCodeById,
+	verifyAndRedeemVipCode,
 } from "./db/users.ts";
 import { verifyAuth } from "./middleware/auth.ts";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
@@ -973,8 +980,17 @@ fastify.get("/api/info", async (req, reply) => {
 });
 
 function isBlockedBareHost(hostname: string): boolean {
-	const h = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+	let h = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
 	if (!h) return true;
+	// Unwrap IPv4-mapped IPv6 addresses (::ffff:a.b.c.d) so all IPv4 private rules apply uniformly
+	if (h.startsWith("::ffff:")) {
+		const mapped = h.slice(7);
+		if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(mapped)) {
+			h = mapped;
+		} else {
+			return true;
+		}
+	}
 	if (
 		h === "localhost" ||
 		h === "0.0.0.0" ||
@@ -983,7 +999,8 @@ function isBlockedBareHost(hostname: string): boolean {
 		h.endsWith(".localhost") ||
 		h.endsWith(".local") ||
 		h.endsWith(".internal") ||
-		h === "metadata.google.internal"
+		h === "metadata.google.internal" ||
+		h === "metadata"
 	) {
 		return true;
 	}
@@ -996,9 +1013,10 @@ function isBlockedBareHost(hostname: string): boolean {
 		if (a === 192 && b === 168) return true;
 		if (a === 172 && b >= 16 && b <= 31) return true;
 		if (a === 100 && b >= 64 && b <= 127) return true;
+		if (a >= 224) return true;
 	}
 	if (h.includes(":")) {
-		if (h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:") || h.startsWith("::ffff:127.") || h.startsWith("::ffff:10.") || h.startsWith("::ffff:192.168.") || h.startsWith("::ffff:169.254.")) {
+		if (h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:") || h.startsWith("ff")) {
 			return true;
 		}
 	}
@@ -1032,6 +1050,17 @@ fastify.register(async function bareRelayPlugin(scope) {
 		}
 		if (isBlockedBareHost(target.hostname)) {
 			return reply.code(403).send({ error: "Target host is not permitted." });
+		}
+		// Resolve DNS before fetching to prevent DNS-rebinding or private-IP SSRF
+		if (!net.isIP(target.hostname.replace(/^\[|\]$/g, ""))) {
+			try {
+				const resolved = await dnsPromises.lookup(target.hostname, { all: true });
+				if (resolved.some((r) => isBlockedBareHost(r.address))) {
+					return reply.code(403).send({ error: "Target host resolved to a restricted network address." });
+				}
+			} catch {
+				// Let upstream fetch report DNS resolution error cleanly
+			}
 		}
 
 		const forwardHeaders = new Headers();
@@ -3494,9 +3523,23 @@ fastify.get("/api/admin/browsing-activity", async (req, reply) => {
 		}
 		const query = req.query || {};
 		const search = typeof query.search === "string" ? query.search : "";
-		const limit = parseInt(query.limit, 10) || 150;
-		const data = await getOwnerBrowsingActivity(search, limit);
-		return { success: true, total: data.total, entries: data.entries };
+		const category = typeof query.category === "string" ? query.category : "all";
+		const username = typeof query.username === "string" ? query.username : "";
+		const day = typeof query.day === "string" ? query.day : "";
+		const limit = parseInt(query.limit, 10) || 200;
+		const offset = parseInt(query.offset, 10) || 0;
+		const data = await getOwnerBrowsingActivity({ search, category, username, day, limit, offset });
+		return {
+			success: true,
+			total: data.total,
+			filteredTotal: data.filteredTotal,
+			hasMore: data.hasMore,
+			entries: data.entries,
+			categoryCounts: data.categoryCounts,
+			users: data.users,
+			dailyStats: data.dailyStats,
+			peakDay: data.peakDay,
+		};
 	} catch (err) {
 		req.log.error(err);
 		reply.code(500);
@@ -3523,6 +3566,183 @@ fastify.delete("/api/admin/browsing-activity", async (req, reply) => {
 		req.log.error(err);
 		reply.code(500);
 		return { success: false, error: "Failed to clear browsing activity" };
+	}
+});
+
+// VIP Access Code Verification (public or signed-in; binds user-locked codes to signed-in account)
+const vipVerifyRateMap = new Map();
+fastify.post("/api/vip/verify", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const ipKey = String(req.ip || "unknown");
+		const now = Date.now();
+		let bucket = vipVerifyRateMap.get(ipKey);
+		if (!bucket || now - bucket.windowStart > 60_000) {
+			bucket = { count: 0, windowStart: now };
+			vipVerifyRateMap.set(ipKey, bucket);
+		}
+		bucket.count += 1;
+		if (vipVerifyRateMap.size > 2000) {
+			for (const [k, v] of vipVerifyRateMap) {
+				if (now - v.windowStart > 60_000) vipVerifyRateMap.delete(k);
+			}
+		}
+		if (bucket.count > 25) {
+			reply.code(429);
+			return { ok: false, reason: "rate_limited", message: "Too many attempts. Try again in a minute." };
+		}
+
+		const body = req.body || {};
+		const rawCode = typeof body.code === "string" ? body.code : "";
+		let currentUser = null;
+		const token = extractBearerToken(req);
+		if (token) {
+			try {
+				const session = await validateSessionToken(token);
+				if (session && session.userId) {
+					currentUser = await getUserById(session.userId);
+				}
+			} catch {}
+		}
+
+		const result = await verifyAndRedeemVipCode({ rawCode, user: currentUser });
+		if (!result.ok) {
+			reply.code(403);
+		}
+		return result;
+	} catch (err) {
+		req.log.error(err);
+		reply.code(500);
+		return { ok: false, reason: "error", message: "Could not verify code right now." };
+	}
+});
+
+// Owner-Only VIP Codes Management
+fastify.get("/api/admin/vip-codes", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		let currentUser = null;
+		if (token) {
+			const session = await validateSessionToken(token);
+			if (session && session.userId) currentUser = await getUserById(session.userId);
+		}
+		if (!isUserAdmin(currentUser)) {
+			reply.code(403);
+			return { success: false, error: "Access denied. Owner only." };
+		}
+		const data = await listVipCodes();
+		return { success: true, ...data };
+	} catch (err) {
+		req.log.error(err);
+		reply.code(500);
+		return { success: false, error: "Failed to load VIP codes" };
+	}
+});
+
+fastify.post("/api/admin/vip-codes", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		let currentUser = null;
+		if (token) {
+			const session = await validateSessionToken(token);
+			if (session && session.userId) currentUser = await getUserById(session.userId);
+		}
+		if (!isUserAdmin(currentUser)) {
+			reply.code(403);
+			return { success: false, error: "Access denied. Owner only." };
+		}
+		const body = req.body || {};
+		const created = await createVipCode({
+			createdByUserId: currentUser?.id ?? null,
+			duration: typeof body.duration === "string" ? body.duration : "7d",
+			maxUses: body.maxUses != null ? Number(body.maxUses) : 1,
+			lockToUser: body.lockToUser !== false,
+			customCode: typeof body.customCode === "string" ? body.customCode : "",
+			label: typeof body.label === "string" ? body.label : "",
+		});
+		return { success: true, code: created };
+	} catch (err) {
+		const msg = err && err.message ? err.message : "Failed to create VIP code";
+		reply.code(msg.includes("duplicate") || msg.includes("unique") ? 409 : 400);
+		return { success: false, error: msg.includes("unique") ? "That code already exists." : msg };
+	}
+});
+
+fastify.post("/api/admin/vip-codes/default-toggle", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		let currentUser = null;
+		if (token) {
+			const session = await validateSessionToken(token);
+			if (session && session.userId) currentUser = await getUserById(session.userId);
+		}
+		if (!isUserAdmin(currentUser)) {
+			reply.code(403);
+			return { success: false, error: "Access denied. Owner only." };
+		}
+		const body = req.body || {};
+		const enabled = await setVipDefaultCodeEnabled(body.enabled !== false);
+		return { success: true, defaultCodeEnabled: enabled };
+	} catch (err) {
+		req.log.error(err);
+		reply.code(500);
+		return { success: false, error: "Failed to update default code setting" };
+	}
+});
+
+fastify.patch("/api/admin/vip-codes/:id", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		let currentUser = null;
+		if (token) {
+			const session = await validateSessionToken(token);
+			if (session && session.userId) currentUser = await getUserById(session.userId);
+		}
+		if (!isUserAdmin(currentUser)) {
+			reply.code(403);
+			return { success: false, error: "Access denied. Owner only." };
+		}
+		const id = parseInt(req.params?.id, 10);
+		if (!Number.isFinite(id) || id <= 0) {
+			reply.code(400);
+			return { success: false, error: "Invalid code ID" };
+		}
+		const body = req.body || {};
+		const updated = await setVipCodeRevoked(id, !!body.revoked);
+		return { success: true, ...updated };
+	} catch (err) {
+		reply.code(404);
+		return { success: false, error: err?.message || "VIP code not found" };
+	}
+});
+
+fastify.delete("/api/admin/vip-codes/:id", async (req, reply) => {
+	reply.header("Cache-Control", "no-store");
+	try {
+		const token = extractBearerToken(req);
+		let currentUser = null;
+		if (token) {
+			const session = await validateSessionToken(token);
+			if (session && session.userId) currentUser = await getUserById(session.userId);
+		}
+		if (!isUserAdmin(currentUser)) {
+			reply.code(403);
+			return { success: false, error: "Access denied. Owner only." };
+		}
+		const id = parseInt(req.params?.id, 10);
+		if (!Number.isFinite(id) || id <= 0) {
+			reply.code(400);
+			return { success: false, error: "Invalid code ID" };
+		}
+		await deleteVipCodeById(id);
+		return { success: true, id };
+	} catch (err) {
+		reply.code(404);
+		return { success: false, error: err?.message || "VIP code not found" };
 	}
 });
 

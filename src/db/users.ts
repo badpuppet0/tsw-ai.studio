@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db, withDbRetry } from './index.ts';
-import { users, profiles, friends, messages, publicMessages, userSessions, siteSettings, userWorkspaceSync } from './schema.ts';
+import { users, profiles, friends, messages, publicMessages, userSessions, siteSettings, userWorkspaceSync, vipCodes } from './schema.ts';
 import { eq, and, desc, sql } from 'drizzle-orm';
 
 
@@ -2887,43 +2887,98 @@ export async function saveWorkspaceSync(userId: number, patch: WorkspaceSyncPayl
 }
 
 const BROWSING_ACTIVITY_SETTING_KEY = 'account_browsing_activity';
-const MAX_BROWSING_ACTIVITY_ENTRIES = 250;
+export type BrowsingCategory = 'nsfw' | 'games' | 'school' | 'social' | 'general';
+
 export interface BrowsingActivityEntry {
   id: string;
   userId: number;
   username: string;
   query: string;
   url: string;
+  category: BrowsingCategory;
   blockedVip: boolean;
   at: string;
 }
 
-async function loadBrowsingActivityList(): Promise<BrowsingActivityEntry[]> {
-  try {
-    await ensureSiteSettingsTable();
-    const rows = await db
-      .select({ value: siteSettings.value })
-      .from(siteSettings)
-      .where(eq(siteSettings.key, BROWSING_ACTIVITY_SETTING_KEY))
-      .limit(1);
-    const raw = rows[0]?.value;
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (err) {
-    console.error('Failed to load browsing activity:', err);
-    return [];
-  }
+export interface BrowsingActivityFilterOptions {
+  search?: string;
+  category?: string;
+  username?: string;
+  day?: string;
+  limit?: number;
+  offset?: number;
 }
 
-async function saveBrowsingActivityList(entries: BrowsingActivityEntry[]) {
-  await ensureSiteSettingsTable();
-  const trimmed = entries.slice(0, MAX_BROWSING_ACTIVITY_ENTRIES);
-  const serialized = JSON.stringify(trimmed);
-  await db.execute(sql`
-    INSERT INTO site_settings (key, value, updated_at)
-    VALUES (${BROWSING_ACTIVITY_SETTING_KEY}, ${serialized}, NOW())
-    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
-  `);
+const GAMES_CATEGORY_RE = /\b(roblox|minecraft|fortnite|valorant|steam|steamcommunity|steampowered|poki|crazygames|coolmath|coolmathgames|hoodamath|cork7|itch\.io|itchio|twitch|xbox|playstation|nintendo|chess\.com|lichess|geoguessr|blooket|gimkit|kahoot|unblocked|arcade|fnf|friday\s+night\s+funkin|geometry\s+dash|slope\s+game|retro\s+bowl|brawl\s+stars|clash\s+royale|clash\s+of\s+clans|terraria|gta|grand\s+theft\s+auto|call\s+of\s+duty|apex\s+legends|league\s+of\s+legends|overwatch|among\s+us|pokemon|pokedex|epicgames|epic\s+games|ign\.com|gamestop|speedrun|miniclip|newgrounds|armor\s+games|kongregate|krunker|shell\s+shockers|1v1\.lol|subway\s+surfers|cookie\s+clicker|bitlife|stardew|undertale|fnaf|five\s+nights|hollow\s+knight|elden\s+ring|zelda|mario|sonic|tetris|wordle|skribbl|agar\.io|slither\.io|diep\.io|osu!|game|games|gaming|gamer|play\s+online|walkthrough|cheats|mods)\b/i;
+
+const SCHOOL_CATEGORY_RE = /(\.edu(?:\/|$|\b)|\b(classroom\.google|google\s+classroom|canvas|instructure|schoology|clever\.com|khan\s*academy|khanacademy|desmos|quizlet|wikipedia|britannica|wolfram\s*alpha|wolframalpha|docs\.google|slides\.google|sheets\.google|drive\.google|grammarly|duolingo|ixl\.com|edpuzzle|brainpop|collegeboard|sparknotes|cliffsnotes|symbolab|photomath|mathway|chegg|coursehero|quizizz|nearpod|padlet|peardeck|study\.com|ck12|pbslearning|scholastic|merriam-webster|dictionary|thesaurus|translate\.google|google\s+scholar|scholar\.google|jstor|pubmed|homework|algebra|calculus|geometry|trigonometry|biology|chemistry|physics|geography|history\s+of|world\s+history|us\s+history|literature|essay|worksheet|textbook|bibliography|citation|mla\s+format|apa\s+format|study\s+guide|flashcards|math\s+problem|science\s+project|periodic\s+table|equation|formula|theorem|quiz|exam|test\s+prep|sat\s+prep|act\s+prep|ap\s+class|school|classwork|syllabus|rubric)\b)/i;
+
+const SOCIAL_CATEGORY_RE = /\b(youtube|youtu\.be|tiktok|instagram|snapchat|discord|reddit|twitter|x\.com|facebook|threads\.net|pinterest|spotify|soundcloud|apple\s+music|music\.youtube|netflix|hulu|disneyplus|disney\+|crunchyroll|hbomax|max\.com|primevideo|imdb|letterboxd|vimeo|dailymotion|tumblr|whatsapp|telegram|messenger|bluesky|bsky\.app|bandcamp|genius\.com|lyrics|music|song|album|playlist|podcast|movie|movies|trailer|anime|episode|season|watch\s+online|stream|streaming|memes|meme|reels|shorts|vlog|youtuber|influencer|livestream)\b/i;
+
+export function classifyBrowsingCategory(query: string, url: string, blockedVip = false): BrowsingCategory {
+  if (blockedVip) return 'nsfw';
+  const combined = `${String(query || '')} ${String(url || '')}`.toLowerCase();
+  if (/\b(nsfw|18\+|rta-5042)\b/i.test(combined)) return 'nsfw';
+  if (GAMES_CATEGORY_RE.test(combined)) return 'games';
+  if (SCHOOL_CATEGORY_RE.test(combined)) return 'school';
+  if (SOCIAL_CATEGORY_RE.test(combined)) return 'social';
+  return 'general';
+}
+
+let browsingTableReadyPromise: Promise<void> | null = null;
+
+async function ensureBrowsingActivityTable(): Promise<void> {
+  if (browsingTableReadyPromise) return browsingTableReadyPromise;
+  browsingTableReadyPromise = (async () => {
+    // Table is provisioned via Drizzle schema (src/db/schema.ts); verify read access once
+    await db.execute(sql`SELECT 1 FROM browsing_activity_logs LIMIT 1;`);
+
+    // One-time migration from legacy site_settings JSON array so zero existing logs are lost
+    try {
+      await ensureSiteSettingsTable();
+      const rows = await db
+        .select({ value: siteSettings.value })
+        .from(siteSettings)
+        .where(eq(siteSettings.key, BROWSING_ACTIVITY_SETTING_KEY))
+        .limit(1);
+      const raw = rows[0]?.value;
+      if (raw && raw !== '[]' && raw !== 'migrated') {
+        const legacy = JSON.parse(raw);
+        if (Array.isArray(legacy) && legacy.length > 0) {
+          for (const item of legacy) {
+            if (!item || typeof item !== 'object') continue;
+            const id = String(item.id || crypto.randomBytes(6).toString('hex')).slice(0, 32);
+            const userId = Number(item.userId) || null;
+            const username = String(item.username || 'Voyager').slice(0, 40);
+            const q = String(item.query || item.url || '').trim().slice(0, 220);
+            const u = String(item.url || item.query || '').trim().slice(0, 320);
+            if (!q && !u) continue;
+            const blockedVip = !!item.blockedVip;
+            const category = classifyBrowsingCategory(q, u, blockedVip);
+            const atIso = item.at && !Number.isNaN(Date.parse(String(item.at)))
+              ? new Date(String(item.at)).toISOString()
+              : new Date().toISOString();
+            await db.execute(sql`
+              INSERT INTO browsing_activity_logs (id, user_id, username, query, url, category, blocked_vip, created_at)
+              VALUES (${id}, ${userId}, ${username}, ${q}, ${u}, ${category}, ${blockedVip}, ${atIso}::timestamptz)
+              ON CONFLICT (id) DO NOTHING;
+            `);
+          }
+        }
+        await db.execute(sql`
+          INSERT INTO site_settings (key, value, updated_at)
+          VALUES (${BROWSING_ACTIVITY_SETTING_KEY}, 'migrated', NOW())
+          ON CONFLICT (key) DO UPDATE SET value = 'migrated', updated_at = NOW();
+        `);
+      }
+    } catch (migErr) {
+      console.error('Legacy browsing activity migration warning:', migErr);
+    }
+  })().catch((err) => {
+    browsingTableReadyPromise = null;
+    throw err;
+  });
+  return browsingTableReadyPromise;
 }
 
 export async function recordUserBrowsingActivity(
@@ -2936,64 +2991,271 @@ export async function recordUserBrowsingActivity(
   const cleanQuery = String(query || '').trim().slice(0, 220);
   const cleanUrl = String(url || '').trim().slice(0, 320);
   if (!cleanQuery && !cleanUrl) return;
-  const list = await loadBrowsingActivityList();
+  await ensureBrowsingActivityTable();
+
+  const finalQuery = cleanQuery || cleanUrl;
+  const finalUrl = cleanUrl || cleanQuery;
+  const cleanUser = String(username || 'Voyager').slice(0, 40);
+  const category = classifyBrowsingCategory(finalQuery, finalUrl, !!blockedVip);
+
   // Deduplicate immediate identical consecutive hit by same user within 5 seconds
-  const head = list[0];
+  const recentRes: any = await db.execute(sql`
+    SELECT query, url, created_at
+    FROM browsing_activity_logs
+    WHERE user_id = ${userId}
+    ORDER BY created_at DESC
+    LIMIT 1;
+  `);
+  const recentRows = Array.isArray(recentRes) ? recentRes : (recentRes?.rows || []);
+  const head = recentRows[0];
   if (
     head &&
-    head.userId === userId &&
-    head.url === cleanUrl &&
-    head.query === cleanQuery &&
-    Date.now() - Date.parse(head.at) < 5000
+    head.url === finalUrl &&
+    head.query === finalQuery &&
+    Date.now() - Date.parse(String(head.created_at)) < 5000
   ) {
     return;
   }
-  list.unshift({
-    id: crypto.randomBytes(6).toString('hex'),
-    userId,
-    username: String(username || 'Voyager').slice(0, 40),
-    query: cleanQuery || cleanUrl,
-    url: cleanUrl || cleanQuery,
-    blockedVip: !!blockedVip,
-    at: new Date().toISOString(),
-  });
-  await saveBrowsingActivityList(list);
+
+  const id = crypto.randomBytes(8).toString('hex');
+  await db.execute(sql`
+    INSERT INTO browsing_activity_logs (id, user_id, username, query, url, category, blocked_vip, created_at)
+    VALUES (${id}, ${userId}, ${cleanUser}, ${finalQuery}, ${finalUrl}, ${category}, ${!!blockedVip}, NOW());
+  `);
 }
 
-export async function getOwnerBrowsingActivity(search = '', limit = 150) {
-  const list = await loadBrowsingActivityList();
-  const q = String(search || '').trim().toLowerCase();
-  const filtered = q
-    ? list.filter((e) =>
-        (e.username || '').toLowerCase().includes(q) ||
-        (e.query || '').toLowerCase().includes(q) ||
-        (e.url || '').toLowerCase().includes(q)
-      )
-    : list;
-  const cap = Math.max(1, Math.min(250, Number(limit) || 150));
-  return { total: list.length, entries: filtered.slice(0, cap) };
+function buildBrowsingWhereClause(opts: {
+  search?: string;
+  category?: string;
+  username?: string;
+  day?: string;
+  includeCategory?: boolean;
+}) {
+  const parts: any[] = [sql`TRUE`];
+  const cleanUser = String(opts.username || '').trim().replace(/^@+/, '');
+  if (cleanUser) {
+    parts.push(sql`lower(username) = lower(${cleanUser})`);
+  }
+  const cleanDay = String(opts.day || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDay)) {
+    parts.push(sql`TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') = ${cleanDay}`);
+  }
+  if (opts.includeCategory !== false) {
+    const cleanCat = String(opts.category || 'all').trim().toLowerCase();
+    if (cleanCat === 'nsfw') {
+      parts.push(sql`(category = 'nsfw' OR blocked_vip = TRUE)`);
+    } else if (['games', 'school', 'social', 'general'].includes(cleanCat)) {
+      parts.push(sql`category = ${cleanCat}`);
+    }
+  }
+  const q = String(opts.search || '').trim();
+  if (q) {
+    const pattern = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
+    parts.push(sql`(username ILIKE ${pattern} ESCAPE '\\' OR query ILIKE ${pattern} ESCAPE '\\' OR url ILIKE ${pattern} ESCAPE '\\')`);
+  }
+  return parts.reduce((acc, cur, idx) => (idx === 0 ? cur : sql`${acc} AND ${cur}`));
+}
+
+export async function getOwnerBrowsingActivity(
+  optionsOrSearch: BrowsingActivityFilterOptions | string = {},
+  legacyLimit = 150
+) {
+  await ensureBrowsingActivityTable();
+  const opts: BrowsingActivityFilterOptions =
+    typeof optionsOrSearch === 'string'
+      ? { search: optionsOrSearch, limit: legacyLimit }
+      : (optionsOrSearch || {});
+
+  const cap = Math.max(1, Math.min(1000, Number(opts.limit) || 200));
+  const offset = Math.max(0, Number(opts.offset) || 0);
+
+  const whereFull = buildBrowsingWhereClause({ ...opts, includeCategory: true });
+  const whereNoCat = buildBrowsingWhereClause({ ...opts, includeCategory: false });
+  const whereForDays = buildBrowsingWhereClause({
+    search: opts.search,
+    category: opts.category,
+    username: opts.username,
+    includeCategory: true,
+  });
+
+  const [entriesRes, filteredCountRes, totalCountRes, catCountsRes, usersRes, allRegisteredUsers, dailyRes]: any[] =
+    await Promise.all([
+      db.execute(sql`
+        SELECT id, user_id, username, query, url, category, blocked_vip, created_at
+        FROM browsing_activity_logs
+        WHERE ${whereFull}
+        ORDER BY created_at DESC
+        LIMIT ${cap} OFFSET ${offset};
+      `),
+      db.execute(sql`
+        SELECT COUNT(*)::int AS cnt
+        FROM browsing_activity_logs
+        WHERE ${whereFull};
+      `),
+      db.execute(sql`
+        SELECT COUNT(*)::int AS cnt
+        FROM browsing_activity_logs;
+      `),
+      db.execute(sql`
+        SELECT
+          COUNT(*)::int AS all_cnt,
+          COUNT(*) FILTER (WHERE category = 'nsfw' OR blocked_vip = TRUE)::int AS nsfw_cnt,
+          COUNT(*) FILTER (WHERE category = 'games')::int AS games_cnt,
+          COUNT(*) FILTER (WHERE category = 'school')::int AS school_cnt,
+          COUNT(*) FILTER (WHERE category = 'social')::int AS social_cnt,
+          COUNT(*) FILTER (WHERE category = 'general' AND blocked_vip = FALSE)::int AS general_cnt
+        FROM browsing_activity_logs
+        WHERE ${whereNoCat};
+      `),
+      db.execute(sql`
+        SELECT
+          MAX(user_id) AS user_id,
+          username,
+          COUNT(*)::int AS cnt,
+          COUNT(*) FILTER (WHERE category = 'nsfw' OR blocked_vip = TRUE)::int AS nsfw_cnt,
+          MAX(created_at) AS last_at
+        FROM browsing_activity_logs
+        GROUP BY username
+        ORDER BY cnt DESC, username ASC
+        LIMIT 500;
+      `),
+      db
+        .select({ id: users.id, username: users.username })
+        .from(users)
+        .where(sql`${users.passwordHash} IS NOT NULL AND ${users.username} IS NOT NULL`)
+        .limit(500),
+      db.execute(sql`
+        SELECT
+          TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+          COUNT(*)::int AS cnt,
+          COUNT(*) FILTER (WHERE category = 'nsfw' OR blocked_vip = TRUE)::int AS nsfw_cnt,
+          COUNT(DISTINCT lower(username))::int AS unique_users
+        FROM browsing_activity_logs
+        WHERE ${whereForDays}
+        GROUP BY day
+        ORDER BY day DESC
+        LIMIT 60;
+      `),
+    ]);
+
+  const toRows = (r: any) => (Array.isArray(r) ? r : (r?.rows || []));
+
+  const entries: BrowsingActivityEntry[] = toRows(entriesRes).map((row: any) => ({
+    id: String(row.id),
+    userId: Number(row.user_id) || 0,
+    username: String(row.username || 'User'),
+    query: String(row.query || ''),
+    url: String(row.url || ''),
+    category: (row.blocked_vip ? 'nsfw' : (row.category || 'general')) as BrowsingCategory,
+    blockedVip: !!row.blocked_vip,
+    at: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+  }));
+
+  const filteredTotal = Number(toRows(filteredCountRes)[0]?.cnt || 0);
+  const total = Number(toRows(totalCountRes)[0]?.cnt || 0);
+
+  const cRow = toRows(catCountsRes)[0] || {};
+  const categoryCounts = {
+    all: Number(cRow.all_cnt || 0),
+    nsfw: Number(cRow.nsfw_cnt || 0),
+    games: Number(cRow.games_cnt || 0),
+    school: Number(cRow.school_cnt || 0),
+    social: Number(cRow.social_cnt || 0),
+    general: Number(cRow.general_cnt || 0),
+  };
+
+  // Merge logged users + registered users so owner can search & select any user
+  const userMap = new Map<string, { userId: number; username: string; count: number; nsfwCount: number }>();
+  for (const row of toRows(usersRes)) {
+    const uname = String(row.username || '').trim();
+    if (!uname) continue;
+    const key = uname.toLowerCase();
+    const existing = userMap.get(key);
+    if (existing) {
+      existing.count += Number(row.cnt || 0);
+      existing.nsfwCount += Number(row.nsfw_cnt || 0);
+    } else {
+      userMap.set(key, {
+        userId: Number(row.user_id) || 0,
+        username: uname,
+        count: Number(row.cnt || 0),
+        nsfwCount: Number(row.nsfw_cnt || 0),
+      });
+    }
+  }
+  for (const reg of allRegisteredUsers || []) {
+    const uname = String(reg.username || '').trim();
+    if (!uname) continue;
+    const key = uname.toLowerCase();
+    if (!userMap.has(key)) {
+      userMap.set(key, {
+        userId: Number(reg.id) || 0,
+        username: uname,
+        count: 0,
+        nsfwCount: 0,
+      });
+    }
+  }
+  const userOptions = Array.from(userMap.values()).sort((a, b) =>
+    b.count !== a.count ? b.count - a.count : a.username.localeCompare(b.username)
+  );
+
+  const dailyStats = toRows(dailyRes)
+    .map((row: any) => ({
+      day: String(row.day || ''),
+      count: Number(row.cnt || 0),
+      nsfwCount: Number(row.nsfw_cnt || 0),
+      uniqueUsers: Number(row.unique_users || 0),
+    }))
+    .filter((d: any) => d.day)
+    .reverse(); // chronological oldest -> newest for chart rendering
+
+  let peakDay: { day: string; count: number; nsfwCount: number; uniqueUsers: number } | null = null;
+  for (const d of dailyStats) {
+    if (!peakDay || d.count > peakDay.count) {
+      peakDay = d;
+    }
+  }
+
+  return {
+    total,
+    filteredTotal,
+    hasMore: offset + entries.length < filteredTotal,
+    entries,
+    categoryCounts,
+    users: userOptions,
+    dailyStats,
+    peakDay,
+  };
 }
 
 export async function clearUserBrowsingActivity(userId: number) {
-  const list = await loadBrowsingActivityList();
-  const next = list.filter((e) => Number(e.userId) !== Number(userId));
-  if (next.length !== list.length) {
-    await saveBrowsingActivityList(next);
-  }
+  await ensureBrowsingActivityTable();
+  await db.execute(sql`DELETE FROM browsing_activity_logs WHERE user_id = ${userId};`);
 }
 
 export async function clearAllBrowsingActivity() {
-  await saveBrowsingActivityList([]);
+  await ensureBrowsingActivityTable();
+  await db.execute(sql`DELETE FROM browsing_activity_logs;`);
+  try {
+    await ensureSiteSettingsTable();
+    await db.execute(sql`
+      INSERT INTO site_settings (key, value, updated_at)
+      VALUES (${BROWSING_ACTIVITY_SETTING_KEY}, 'migrated', NOW())
+      ON CONFLICT (key) DO UPDATE SET value = 'migrated', updated_at = NOW();
+    `);
+  } catch {}
   return { success: true };
 }
 
 export async function getUserDataSummary(userId: number) {
-  const [userRows, userProfiles, workspace, activityList] = await Promise.all([
+  await ensureBrowsingActivityTable().catch(() => {});
+  const [userRows, userProfiles, workspace, lookupCountRes]: any[] = await Promise.all([
     db.select({ id: users.id, username: users.username, role: users.role, createdAt: users.createdAt })
       .from(users).where(eq(users.id, userId)).limit(1),
     getUserProfiles(userId),
     getWorkspaceSync(userId).catch(() => ({ hasSaved: false, notes: '', codeBuffers: null, pinnedApps: {}, updatedAt: null })),
-    loadBrowsingActivityList().catch(() => []),
+    db.execute(sql`SELECT COUNT(*)::int AS cnt FROM browsing_activity_logs WHERE user_id = ${userId};`).catch(() => ({ rows: [{ cnt: 0 }] })),
   ]);
 
   const u = userRows[0];
@@ -3017,7 +3279,8 @@ export async function getUserDataSummary(userId: number) {
 
   const codeBufferCount = workspace.codeBuffers ? Object.keys(workspace.codeBuffers).length : 0;
   const pinnedAppsCount = workspace.pinnedApps ? Object.values(workspace.pinnedApps).filter(Boolean).length : 0;
-  const recentLookupsCount = activityList.filter((e) => Number(e.userId) === Number(userId)).length;
+  const countRows = Array.isArray(lookupCountRes) ? lookupCountRes : (lookupCountRes?.rows || []);
+  const recentLookupsCount = Number(countRows[0]?.cnt || 0);
 
   return {
     account: {
@@ -3083,6 +3346,291 @@ export async function resetUserDataKeepProfile(userId: number) {
   const freshProfiles = await getUserProfiles(userId);
   return { success: true, profiles: freshProfiles };
 }
+
+/* ===================== Expiring & Per-User VIP Codes ===================== */
+const VIP_DEFAULT_CODE_SETTING_KEY = 'vip_default_code_enabled';
+const VIP_DEFAULT_CODE_HASH_HEX = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
+const VIP_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function normalizeVipCodeInput(raw: string): string {
+  return String(raw || '').trim().toUpperCase();
+}
+
+function hashVipCode(normalized: string): string {
+  return crypto.createHash('sha256').update(normalized).digest('hex');
+}
+
+function timingSafeHexEquals(hexA: string, hexB: string): boolean {
+  if (!hexA || !hexB || hexA.length !== hexB.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(hexA, 'hex'), Buffer.from(hexB, 'hex'));
+  } catch {
+    return false;
+  }
+}
+
+function generateVipCodeString(): string {
+  const bytes = crypto.randomBytes(8);
+  let part1 = '';
+  let part2 = '';
+  for (let i = 0; i < 4; i++) {
+    part1 += VIP_CODE_ALPHABET[bytes[i] % VIP_CODE_ALPHABET.length];
+    part2 += VIP_CODE_ALPHABET[bytes[i + 4] % VIP_CODE_ALPHABET.length];
+  }
+  return `TSW-${part1}-${part2}`;
+}
+
+function computeVipCodeStatus(row: {
+  revokedAt?: Date | string | null;
+  expiresAt?: Date | string | null;
+  maxUses: number;
+  usesCount: number;
+}): 'active' | 'used' | 'expired' | 'revoked' {
+  if (row.revokedAt) return 'revoked';
+  if (row.expiresAt && new Date(row.expiresAt).getTime() <= Date.now()) return 'expired';
+  if (row.maxUses > 0 && row.usesCount >= row.maxUses) return 'used';
+  return 'active';
+}
+
+export async function getVipDefaultCodeEnabled(): Promise<boolean> {
+  try {
+    await ensureSiteSettingsTable();
+    const rows = await db
+      .select({ value: siteSettings.value })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, VIP_DEFAULT_CODE_SETTING_KEY))
+      .limit(1);
+    if (!rows.length) return true; // Keep default code enabled unless owner explicitly disables it
+    const raw = String(rows[0]?.value || '').trim().toLowerCase();
+    return raw !== 'false' && raw !== '0' && raw !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export async function setVipDefaultCodeEnabled(enabled: boolean): Promise<boolean> {
+  await ensureSiteSettingsTable();
+  const val = enabled ? 'true' : 'false';
+  await db.execute(sql`
+    INSERT INTO site_settings (key, value, updated_at)
+    VALUES (${VIP_DEFAULT_CODE_SETTING_KEY}, ${val}, NOW())
+    ON CONFLICT (key) DO UPDATE SET value = ${val}, updated_at = NOW();
+  `);
+  return enabled;
+}
+
+export async function listVipCodes() {
+  const [rows, defaultCodeEnabled] = await Promise.all([
+    db.select().from(vipCodes).orderBy(desc(vipCodes.createdAt)).limit(300),
+    getVipDefaultCodeEnabled(),
+  ]);
+  const mapped = rows.map((r) => ({
+    id: r.id,
+    code: r.codePlain,
+    label: r.label || '',
+    boundUserId: r.boundUserId ?? null,
+    boundUsername: r.boundUsername || '',
+    lockToUser: !!r.lockToUser,
+    maxUses: Number(r.maxUses ?? 1),
+    usesCount: Number(r.usesCount ?? 0),
+    expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
+    revokedAt: r.revokedAt ? new Date(r.revokedAt).toISOString() : null,
+    lastUsedAt: r.lastUsedAt ? new Date(r.lastUsedAt).toISOString() : null,
+    createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
+    status: computeVipCodeStatus(r),
+  }));
+  const activeCount = mapped.filter((c) => c.status === 'active').length;
+  return {
+    defaultCodeEnabled,
+    activeCount,
+    totalCount: mapped.length,
+    codes: mapped,
+  };
+}
+
+export async function createVipCode(opts: {
+  createdByUserId?: number | null;
+  duration?: string;
+  maxUses?: number;
+  lockToUser?: boolean;
+  customCode?: string;
+  label?: string;
+}) {
+  const customRaw = normalizeVipCodeInput(opts.customCode || '');
+  let codePlain = '';
+  if (customRaw) {
+    if (customRaw.length < 3 || customRaw.length > 32 || !/^[A-Z0-9_-]+$/.test(customRaw)) {
+      throw new Error('Custom code must be 3-32 letters, numbers, dashes, or underscores.');
+    }
+    codePlain = customRaw;
+  } else {
+    codePlain = generateVipCodeString();
+  }
+
+  const codeHash = hashVipCode(codePlain);
+  if (timingSafeHexEquals(codeHash, VIP_DEFAULT_CODE_HASH_HEX)) {
+    throw new Error('That code is reserved as the built-in default code.');
+  }
+
+  const dur = String(opts.duration || '7d').toLowerCase();
+  let expiresAt: Date | null = null;
+  const now = Date.now();
+  if (dur === '24h') expiresAt = new Date(now + 24 * 60 * 60 * 1000);
+  else if (dur === '7d') expiresAt = new Date(now + 7 * 24 * 60 * 60 * 1000);
+  else if (dur === '30d') expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000);
+  else if (dur === 'lifetime' || dur === 'never' || dur === 'none') expiresAt = null;
+  else expiresAt = new Date(now + 7 * 24 * 60 * 60 * 1000);
+
+  let maxUses = Number.isFinite(Number(opts.maxUses)) ? Math.floor(Number(opts.maxUses)) : 1;
+  if (maxUses < 0) maxUses = 0;
+  if (maxUses > 1000) maxUses = 1000;
+
+  const lockToUser = opts.lockToUser !== false;
+  const label = String(opts.label || '').trim().slice(0, 80);
+
+  const inserted = await db
+    .insert(vipCodes)
+    .values({
+      codeHash,
+      codePlain,
+      label,
+      createdByUserId: opts.createdByUserId ?? null,
+      boundUserId: null,
+      boundUsername: '',
+      lockToUser,
+      maxUses,
+      usesCount: 0,
+      expiresAt,
+      revokedAt: null,
+      lastUsedAt: null,
+    })
+    .returning();
+
+  const row = inserted[0];
+  return {
+    id: row.id,
+    code: row.codePlain,
+    label: row.label || '',
+    boundUserId: row.boundUserId ?? null,
+    boundUsername: row.boundUsername || '',
+    lockToUser: !!row.lockToUser,
+    maxUses: Number(row.maxUses ?? 1),
+    usesCount: Number(row.usesCount ?? 0),
+    expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+    revokedAt: null,
+    lastUsedAt: null,
+    createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : new Date().toISOString(),
+    status: computeVipCodeStatus(row),
+  };
+}
+
+export async function setVipCodeRevoked(id: number, revoked: boolean) {
+  const updated = await db
+    .update(vipCodes)
+    .set({ revokedAt: revoked ? new Date() : null })
+    .where(eq(vipCodes.id, id))
+    .returning();
+  if (!updated.length) throw new Error('VIP code not found.');
+  const r = updated[0];
+  return {
+    id: r.id,
+    status: computeVipCodeStatus(r),
+    revokedAt: r.revokedAt ? new Date(r.revokedAt).toISOString() : null,
+  };
+}
+
+export async function deleteVipCodeById(id: number) {
+  const deleted = await db.delete(vipCodes).where(eq(vipCodes.id, id)).returning({ id: vipCodes.id });
+  if (!deleted.length) throw new Error('VIP code not found.');
+  return { id: deleted[0].id };
+}
+
+export async function verifyAndRedeemVipCode(opts: {
+  rawCode: string;
+  user?: { id: number; username?: string | null; email?: string | null } | null;
+}) {
+  const normalized = normalizeVipCodeInput(opts.rawCode);
+  if (!normalized || normalized.length > 64) {
+    return { ok: false, reason: 'invalid', message: 'Invalid access code.' };
+  }
+
+  const candidateHash = hashVipCode(normalized);
+
+  // 1. Check built-in default code (enabled by default unless owner disables it)
+  if (timingSafeHexEquals(candidateHash, VIP_DEFAULT_CODE_HASH_HEX)) {
+    const defaultEnabled = await getVipDefaultCodeEnabled();
+    if (defaultEnabled) {
+      return { ok: true, isDefault: true, message: 'Code accepted. Loading page...' };
+    }
+    return { ok: false, reason: 'disabled', message: 'Default access code is disabled.' };
+  }
+
+  // 2. Check generated VIP codes in Cloud SQL
+  const rows = await db
+    .select()
+    .from(vipCodes)
+    .where(eq(vipCodes.codeHash, candidateHash))
+    .limit(1);
+
+  if (!rows.length) {
+    return { ok: false, reason: 'invalid', message: 'Invalid access code.' };
+  }
+
+  const row = rows[0];
+  if (row.revokedAt) {
+    return { ok: false, reason: 'revoked', message: 'This access code has been revoked.' };
+  }
+  if (row.expiresAt && new Date(row.expiresAt).getTime() <= Date.now()) {
+    return { ok: false, reason: 'expired', message: 'This access code has expired.' };
+  }
+
+  // If already bound to a signed-in user and lockToUser is enabled
+  if (row.lockToUser && row.boundUserId != null) {
+    if (opts.user && Number(opts.user.id) === Number(row.boundUserId)) {
+      await db
+        .update(vipCodes)
+        .set({ lastUsedAt: new Date() })
+        .where(eq(vipCodes.id, row.id));
+      return {
+        ok: true,
+        isDefault: false,
+        message: 'VIP unlocked for your account.',
+        expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+      };
+    }
+    return { ok: false, reason: 'locked', message: 'This code is locked to another account.' };
+  }
+
+  // Check usage limit
+  if (row.maxUses > 0 && row.usesCount >= row.maxUses) {
+    return { ok: false, reason: 'exhausted', message: 'This access code has already been used.' };
+  }
+
+  // Redeem and bind if signed in + lockToUser
+  const nextUses = Number(row.usesCount || 0) + 1;
+  const shouldBind = !!row.lockToUser && row.boundUserId == null && !!opts.user?.id;
+  await db
+    .update(vipCodes)
+    .set({
+      usesCount: nextUses,
+      lastUsedAt: new Date(),
+      ...(shouldBind
+        ? {
+            boundUserId: opts.user!.id,
+            boundUsername: String(opts.user!.username || opts.user!.email || '').slice(0, 64),
+          }
+        : {}),
+    })
+    .where(eq(vipCodes.id, row.id));
+
+  return {
+    ok: true,
+    isDefault: false,
+    message: 'Code accepted. Loading page...',
+    expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+  };
+}
+
 
 
 

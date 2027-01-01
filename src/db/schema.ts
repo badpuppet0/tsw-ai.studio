@@ -155,6 +155,36 @@ export const userWorkspaceSync = pgTable('user_workspace_sync', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Define the 'browsing_activity_logs' table for full categorized signed-in proxy search history
+export const browsingActivityLogs = pgTable('browsing_activity_logs', {
+  id: text('id').primaryKey(),
+  userId: integer('user_id'),
+  username: text('username').notNull(),
+  query: text('query').notNull(),
+  url: text('url').notNull(),
+  category: text('category').default('general').notNull(),
+  blockedVip: boolean('blocked_vip').default(false).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Define the 'vip_codes' table for expiring, limited-use, and per-user VIP access codes
+export const vipCodes = pgTable('vip_codes', {
+  id: serial('id').primaryKey(),
+  codeHash: text('code_hash').notNull().unique(),
+  codePlain: text('code_plain').notNull(),
+  label: text('label').default('').notNull(),
+  createdByUserId: integer('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  boundUserId: integer('bound_user_id').references(() => users.id, { onDelete: 'set null' }),
+  boundUsername: text('bound_username').default('').notNull(),
+  lockToUser: boolean('lock_to_user').default(true).notNull(),
+  maxUses: integer('max_uses').default(1).notNull(), // 0 = unlimited
+  usesCount: integer('uses_count').default(0).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   profiles: many(profiles),

@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "NumberPath | K-12 Math Learning & Practice",
   "short_name": "NumberPath",
   "description": "K-12 math learning modules, algebra practice, and scientific calculation tools.",
@@ -11,15 +12,17 @@
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -849,6 +849,199 @@
 		return "";
 	}
 
+	/* ===================== Built-In Ad, Tracker & Popup Blocker ===================== */
+	var AD_BLOCK_STORAGE_KEY = "tsw.adBlock";
+	var AD_BLOCK_COUNT_KEY = "tsw.adBlockCount";
+	var adBlockBlockedCount = 0;
+	try {
+		adBlockBlockedCount = Math.max(0, parseInt(localStorage.getItem(AD_BLOCK_COUNT_KEY) || "0", 10) || 0);
+	} catch (e) {}
+
+	var AD_BLOCK_EXACT_OR_SUFFIX_HOSTS = [
+		"doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagservices.com",
+		"googletagmanager.com", "google-analytics.com", "adservice.google.com", "pagead2.googlesyndication.com",
+		"tpc.googlesyndication.com", "imasdk.googleapis.com", "adnxs.com", "adsrvr.org", "adform.net",
+		"advertising.com", "adroll.com", "adsterra.com", "highperformanceformat.com", "effectivegatecpm.com",
+		"profitablegatecpm.com", "popads.net", "popcash.net", "propellerads.com", "propu.sh",
+		"monetag.com", "alwingulla.com", "onclkds.com", "clickadu.com", "hilltopads.net",
+		"hilltopads.com", "adcash.com", "acscdn.com", "taboola.com", "outbrain.com",
+		"mgid.com", "revcontent.com", "criteo.com", "criteo.net", "pubmatic.com",
+		"rubiconproject.com", "openx.net", "casalemedia.com", "indexww.com", "3lift.com",
+		"sharethrough.com", "smartadserver.com", "yieldmo.com", "sovrn.com", "lijit.com",
+		"amazon-adsystem.com", "moatads.com", "doubleverify.com", "adsafeprotected.com", "scorecardresearch.com",
+		"quantserve.com", "hotjar.com", "fullstory.com", "mouseflow.com", "crazyegg.com",
+		"clarity.ms", "omtrdc.net", "demdex.net", "krxd.net", "bluekai.com",
+		"rlcdn.com", "tapad.com", "bidswitch.net", "casalemedia.com", "contextweb.com",
+		"medianet.com", "media.net", "bidvertiser.com", "infolinks.com", "chitika.net",
+		"exoclick.com", "exosrv.com", "realsrv.com", "trafficjunky.net", "juicyads.com",
+		"trafficstars.com", "tsyndicate.com", "plugrush.com", "ero-advertising.com", "adspyglass.com",
+		"adskeeper.com", "adblade.com", "adcolony.com", "applovin.com", "unityads.unity3d.com",
+		"chartboost.com", "vungle.com", "ironsrc.com", "supersonicads.com", "tapjoy.com",
+		"flurry.com", "branch.io", "appsflyer.com", "adjust.com", "kochava.com",
+		"mixpanel.com", "amplitude.com", "segment.io", "segment.com", "heapanalytics.com",
+		"newrelic.com", "nr-data.net", "bugsnag.com", "sentry-cdn.com", "mc.yandex.ru",
+		"an.yandex.ru", "ads.yahoo.com", "ads.twitter.com", "analytics.twitter.com", "ads.pinterest.com",
+		"ads.tiktok.com", "analytics.tiktok.com", "ads.reddit.com", "alb.reddit.com", "events.redditmedia.com",
+		"tr.snapchat.com", "sc-static.net", "connect.facebook.net", "pixel.facebook.com", "an.facebook.com",
+		"bat.bing.com", "ads.linkedin.com", "px.ads.linkedin.com", "snap.licdn.com", "cdn.taboola.com",
+		"widgets.outbrain.com", "zergnet.com", "nativo.com", "teads.tv", "spotxchange.com",
+		"springserve.com", "connatix.com", "jwpltx.com", "innovid.com", "flashtalking.com",
+		"serving-sys.com", "sizmek.com", "eyeota.net", "exelator.com", "lotame.com",
+		"crwdcntrl.net", "agkn.com", "pippio.com", "id5-sync.com", "liadm.com",
+		"intentiq.com", "adition.com", "admantx.com", "admixer.net", "adnxs-simple.com",
+		"adrecover.com", "adthrive.com", "mediavine.com", "ezoic.net", "ezojs.com",
+		"freestar.com", "snigelweb.com", "nitropay.com", "playwire.com", "intergient.com",
+		"venatusmedia.com", "fuseplatform.net", "pub.network", "vdo.ai", "aniview.com",
+		"primis.tech", "anyclip.com", "kargo.com", "gumgum.com", "seedtag.com",
+		"triplelift.com", "undertone.com", "vibrantmedia.com", "zemanta.com", "zeroredirect1.com",
+		"adclick.g.doubleclick.net", "securepubads.g.doubleclick.net", "fundingchoicesmessages.google.com"
+	];
+
+	var POPUP_NAV_BLOCK_HOSTS = [
+		"popads.net", "popcash.net", "propellerads.com", "propu.sh", "monetag.com",
+		"alwingulla.com", "onclkds.com", "clickadu.com", "hilltopads.net", "hilltopads.com",
+		"adcash.com", "acscdn.com", "adsterra.com", "highperformanceformat.com", "effectivegatecpm.com",
+		"profitablegatecpm.com", "doubleclick.net", "googleadservices.com", "exoclick.com", "exosrv.com",
+		"trafficjunky.net", "juicyads.com", "trafficstars.com", "tsyndicate.com", "plugrush.com",
+		"adspyglass.com", "zeroredirect1.com"
+	];
+
+	var AD_BLOCK_HOST_SET = Object.create(null);
+	for (var ah = 0; ah < AD_BLOCK_EXACT_OR_SUFFIX_HOSTS.length; ah++) {
+		AD_BLOCK_HOST_SET[AD_BLOCK_EXACT_OR_SUFFIX_HOSTS[ah]] = 1;
+	}
+	var POPUP_NAV_SET = Object.create(null);
+	for (var ph = 0; ph < POPUP_NAV_BLOCK_HOSTS.length; ph++) {
+		POPUP_NAV_SET[POPUP_NAV_BLOCK_HOSTS[ph]] = 1;
+	}
+
+	var AD_PATH_RE = /(\/pagead\/|\/adsbygoogle\.js|\/gpt\.js|\/prebid(\.min)?\.js|\/popunder(\.min)?\.js|\/adservice\/|\/adserver\/|\/vast(\.xml|tag)|\/banner_ads\/|\/sponsored_links|\/ads\/(banner|popup|popunder|interstitial|preroll|vast))/i;
+	var AD_SUBDOMAIN_RE = /^(ads?|adserver|adservice|adsystem|adtech|adtrack|adclick|adimg|adcdn|banner|banners|pop|pops|popunder|popup|tracker|tracking|telemetry|metrics|pixel|pixels|beacon|beacons)\d*\./i;
+	var AD_SAFE_HOST_RE = /(^|\.)(googlevideo\.com|ytimg\.com|youtube\.com|youtu\.be|fonts\.googleapis\.com|fonts\.gstatic\.com|gstatic\.com|duckduckgo\.com|bing\.com|brave\.com|startpage\.com|wikipedia\.org|github\.com|githubusercontent\.com|jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|discord\.com|discordapp\.com|roblox\.com|rbxcdn\.com|twitch\.tv|ttvnw\.net|geforcenow\.com|nvidia\.com)$/i;
+
+	var adBlockEmitTimer = 0;
+
+	function isAdBlockEnabled() {
+		try {
+			return localStorage.getItem(AD_BLOCK_STORAGE_KEY) !== "0";
+		} catch (e) {
+			return true;
+		}
+	}
+
+	function emitAdBlockUpdate() {
+		if (adBlockEmitTimer) return;
+		adBlockEmitTimer = setTimeout(function () {
+			adBlockEmitTimer = 0;
+			try { localStorage.setItem(AD_BLOCK_COUNT_KEY, String(adBlockBlockedCount)); } catch (e) {}
+			try {
+				window.dispatchEvent(new CustomEvent("tsw-adblock-updated", {
+					detail: { enabled: isAdBlockEnabled(), blockedCount: adBlockBlockedCount }
+				}));
+			} catch (e) {}
+		}, 180);
+	}
+
+	function hostMatchesSet(host, setObj) {
+		if (!host) return false;
+		var h = host.toLowerCase();
+		if (setObj[h]) return true;
+		var dot = h.indexOf(".");
+		while (dot !== -1) {
+			h = h.slice(dot + 1);
+			if (setObj[h]) return true;
+			dot = h.indexOf(".");
+		}
+		return false;
+	}
+
+	function shouldBlockAdRequest(urlObj, isNavOrDoc, secDest) {
+		if (!isAdBlockEnabled() || !urlObj) return false;
+		var host = String(urlObj.hostname || "").toLowerCase();
+		if (!host || host === "localhost" || host === "127.0.0.1") return false;
+		if (AD_SAFE_HOST_RE.test(host)) return false;
+
+		if (isNavOrDoc) {
+			return hostMatchesSet(host, POPUP_NAV_SET);
+		}
+		if (hostMatchesSet(host, AD_BLOCK_HOST_SET)) return true;
+		if (AD_SUBDOMAIN_RE.test(host) && (secDest === "script" || secDest === "iframe" || secDest === "image" || secDest === "empty" || secDest === "")) {
+			return true;
+		}
+		var pathAndQuery = (urlObj.pathname || "") + (urlObj.search || "");
+		if (AD_PATH_RE.test(pathAndQuery)) return true;
+		return false;
+	}
+
+	function makeAdBlockedResponse(secDest, isNavOrDoc) {
+		if (secDest === "script") {
+			var jsBuf = typeof TextEncoder === "function" ? new TextEncoder().encode("/* tsw-adblock */").buffer : new ArrayBuffer(0);
+			return {
+				body: jsBuf,
+				status: 200,
+				statusText: "OK",
+				headers: [
+					["content-type", "application/javascript; charset=utf-8"],
+					["cache-control", "public, max-age=3600"]
+				]
+			};
+		}
+		if (secDest === "style") {
+			return {
+				body: new ArrayBuffer(0),
+				status: 200,
+				statusText: "OK",
+				headers: [["content-type", "text/css; charset=utf-8"]]
+			};
+		}
+		if (isNavOrDoc || secDest === "iframe" || secDest === "frame") {
+			var emptyHtml = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body style=\"margin:0;background:transparent\"></body></html>";
+			var htmlBuf = typeof TextEncoder === "function" ? new TextEncoder().encode(emptyHtml).buffer : new ArrayBuffer(0);
+			return {
+				body: htmlBuf,
+				status: 200,
+				statusText: "OK",
+				headers: [["content-type", "text/html; charset=utf-8"]]
+			};
+		}
+		return {
+			body: new ArrayBuffer(0),
+			status: 204,
+			statusText: "No Content",
+			headers: [["cache-control", "public, max-age=3600"]]
+		};
+	}
+
+	window.TSWAdBlock = {
+		isEnabled: isAdBlockEnabled,
+		setEnabled: function (enabled) {
+			try { localStorage.setItem(AD_BLOCK_STORAGE_KEY, enabled ? "1" : "0"); } catch (e) {}
+			try {
+				window.dispatchEvent(new CustomEvent("tsw-adblock-updated", {
+					detail: { enabled: !!enabled, blockedCount: adBlockBlockedCount }
+				}));
+			} catch (e) {}
+			return !!enabled;
+		},
+		getBlockedCount: function () { return adBlockBlockedCount; },
+		resetCount: function () {
+			adBlockBlockedCount = 0;
+			try { localStorage.setItem(AD_BLOCK_COUNT_KEY, "0"); } catch (e) {}
+			try {
+				window.dispatchEvent(new CustomEvent("tsw-adblock-updated", {
+					detail: { enabled: isAdBlockEnabled(), blockedCount: 0 }
+				}));
+			} catch (e) {}
+		},
+		shouldBlock: function (urlStr, dest) {
+			try {
+				return shouldBlockAdRequest(new URL(String(urlStr || "")), dest === "document", String(dest || ""));
+			} catch (e) {
+				return false;
+			}
+		}
+	};
+
 	function makeBlockedResponse(isHtml) {
 		var txt = isHtml ? "<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>" : "";
 		var buf = typeof TextEncoder === "function" ? new TextEncoder().encode(txt).buffer : new ArrayBuffer(0);
@@ -872,11 +1065,6 @@
 		var origConnect = typeof transport.connect === "function" ? transport.connect.bind(transport) : null;
 
 		transport.request = async function (remote, method, body, headers, signal) {
-			var guard = window.TSWGuard;
-			if (!guard || typeof guard.hasVip !== "function" || guard.hasVip()) {
-				return await origRequest(remote, method, body, headers, signal);
-			}
-
 			var remoteObj = remote;
 			try {
 				if (!(remoteObj instanceof URL)) remoteObj = new URL(String(remote));
@@ -893,6 +1081,18 @@
 				secDest === "iframe" ||
 				secDest === "frame" ||
 				acceptHdr.indexOf("text/html") !== -1;
+
+			// Built-in Ad, Tracker & Popup Blocker (applies to all users when enabled)
+			if (shouldBlockAdRequest(remoteObj, secMode === "navigate" || secDest === "document", secDest)) {
+				adBlockBlockedCount += 1;
+				emitAdBlockUpdate();
+				return makeAdBlockedResponse(secDest, secMode === "navigate" || secDest === "document");
+			}
+
+			var guard = window.TSWGuard;
+			if (!guard || typeof guard.hasVip !== "function" || guard.hasVip()) {
+				return await origRequest(remote, method, body, headers, signal);
+			}
 
 			// Layer 5A: Pre-request URL / domain / mirror / CDN / ad-network / query firewall
 			var preCheck = guard.checkUrl(remoteObj.href, "");
@@ -1074,6 +1274,17 @@
 
 		if (origConnect) {
 			transport.connect = function (url, protocols, requestHeaders, onopen, onmessage, onclose, onerror) {
+				try {
+					var wsObj = new URL(String(url || ""));
+					if (shouldBlockAdRequest(wsObj, false, "websocket")) {
+						adBlockBlockedCount += 1;
+						emitAdBlockUpdate();
+						setTimeout(function () {
+							try { onclose(1000, "Blocked"); } catch (e) {}
+						}, 0);
+						return [function () {}, function () {}];
+					}
+				} catch (e) {}
 				var guard = window.TSWGuard;
 				if (guard && typeof guard.hasVip === "function" && !guard.hasVip()) {
 					var wsUrl = String(url || "");

@@ -17,7 +17,11 @@
      crossorigin="anonymous"></script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#020308">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NumberPath">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" id="fav" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.5l12.5 7.25v14.5L16 30.5 3.5 23.25V8.75z' fill='%233367d6'/%3E%3Crect x='10.5' y='12.2' width='11' height='2.6' rx='1.1' fill='%23fff'/%3E%3Crect x='10.5' y='17.2' width='11' height='2.6' rx='1.1' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -932,6 +936,387 @@ html[data-theme="light"] .tsw-vip-back:hover { color: #0f1419; }
   color: #fde047;
   border: 1px solid rgba(250, 204, 21, 0.3);
 }
+html[data-theme="light"] .admin-act-badge.is-ok {
+  background: rgba(22, 163, 74, 0.1);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.24);
+}
+html[data-theme="light"] .admin-act-badge.is-vip {
+  background: rgba(202, 138, 4, 0.12);
+  color: #a16207;
+  border-color: rgba(202, 138, 4, 0.28);
+}
+
+/* Upgraded Admin Account Search Log controls, daily analytics, categories, and user autocomplete */
+.admin-act-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+.admin-user-combo {
+  position: relative;
+  min-width: 210px;
+  flex: 1 1 210px;
+  max-width: 280px;
+}
+.admin-user-combo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.admin-user-combo-input {
+  width: 100%;
+  padding-right: 2rem !important;
+}
+.admin-user-combo-clear {
+  position: absolute;
+  right: 0.35rem;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8b95a5;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+.admin-user-combo-clear:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+.admin-user-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  background: #0d1320;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  z-index: 40;
+  padding: 0.25rem;
+}
+.admin-user-dropdown[hidden] { display: none; }
+.admin-user-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.81rem;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-user-opt:hover,
+.admin-user-opt.is-highlighted {
+  background: rgba(148, 163, 184, 0.14);
+}
+.admin-user-opt.is-selected {
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+}
+.admin-user-opt-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-user-opt-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.admin-user-opt-nsfw {
+  color: #fbbf24;
+  font-weight: 600;
+}
+.admin-user-empty {
+  padding: 0.7rem 0.6rem;
+  font-size: 0.78rem;
+  color: #7c8798;
+  text-align: center;
+}
+.admin-act-day-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.admin-act-date-input {
+  color-scheme: dark;
+  min-width: 142px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="light"] .admin-act-date-input {
+  color-scheme: light;
+}
+.admin-act-days-panel {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 0.72rem 0.88rem;
+  margin-bottom: 0.85rem;
+}
+.admin-act-days-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+.admin-act-days-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  letter-spacing: 0.01em;
+}
+.admin-act-peak-btn {
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  background: rgba(250, 204, 21, 0.08);
+  color: #fde047;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.22rem 0.58rem;
+  border-radius: 7px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.admin-act-peak-btn:hover {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.45);
+}
+.admin-act-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+  height: 82px;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  scrollbar-width: thin;
+}
+.admin-act-bar-col {
+  flex: 1 0 36px;
+  max-width: 52px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  padding: 0.22rem 0.15rem;
+  cursor: pointer;
+  color: #94a3b8;
+  font: inherit;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.admin-act-bar-col:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.admin-act-bar-col.is-selected {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+.admin-act-bar-val {
+  font-size: 0.66rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.admin-act-bar-track {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.admin-act-bar-fill {
+  width: 58%;
+  min-height: 4px;
+  border-radius: 4px 4px 2px 2px;
+  background: rgba(96, 165, 250, 0.68);
+  transition: height 0.2s ease, background 0.15s ease;
+}
+.admin-act-bar-col.is-peak .admin-act-bar-fill {
+  background: #f59e0b;
+}
+.admin-act-bar-col.is-selected .admin-act-bar-fill {
+  background: #38bdf8;
+}
+.admin-act-bar-lbl {
+  font-size: 0.64rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.admin-act-cats {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+.admin-act-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.72rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.79rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.admin-act-cat-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+}
+.admin-act-cat-btn.active {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #7dd3fc;
+}
+.admin-act-cat-btn[data-cat="nsfw"].active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+}
+.admin-act-cat-btn[data-cat="games"].active {
+  background: rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.42);
+  color: #86efac;
+}
+.admin-act-cat-btn[data-cat="school"].active {
+  background: rgba(96, 165, 250, 0.16);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+.admin-act-cat-btn[data-cat="social"].active {
+  background: rgba(244, 114, 182, 0.15);
+  border-color: rgba(244, 114, 182, 0.42);
+  color: #f9a8d4;
+}
+.admin-act-cat-cnt {
+  font-size: 0.72rem;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.admin-cat-tag {
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-cat-tag.cat-nsfw { color: #fbbf24; }
+.admin-cat-tag.cat-games { color: #4ade80; }
+.admin-cat-tag.cat-school { color: #60a5fa; }
+.admin-cat-tag.cat-social { color: #f472b6; }
+.admin-cat-tag.cat-general { color: #94a3b8; }
+.admin-act-user-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.admin-act-user-filter-btn {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.14rem 0.24rem;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+.admin-act-user-filter-btn:hover {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+}
+.admin-act-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="light"] .admin-user-dropdown {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+}
+html[data-theme="light"] .admin-user-opt { color: #0f172a; }
+html[data-theme="light"] .admin-user-opt:hover,
+html[data-theme="light"] .admin-user-opt.is-highlighted { background: #f1f5f9; }
+html[data-theme="light"] .admin-user-opt.is-selected { background: #e0f2fe; color: #0369a1; }
+html[data-theme="light"] .admin-user-opt-meta { color: #64748b; }
+html[data-theme="light"] .admin-user-opt-nsfw { color: #b45309; }
+html[data-theme="light"] .admin-act-days-panel {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .admin-act-days-title { color: #334155; }
+html[data-theme="light"] .admin-act-peak-btn {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+html[data-theme="light"] .admin-act-bar-col { color: #64748b; }
+html[data-theme="light"] .admin-act-bar-col:hover { background: #e2e8f0; }
+html[data-theme="light"] .admin-act-bar-col.is-selected {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+html[data-theme="light"] .admin-act-cat-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .admin-act-cat-btn:hover { background: #f1f5f9; color: #0f172a; }
+html[data-theme="light"] .admin-act-cat-btn.active { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+html[data-theme="light"] .admin-act-cat-btn[data-cat="nsfw"].active { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+html[data-theme="light"] .admin-act-cat-btn[data-cat="games"].active { background: #dcfce7; border-color: #22c55e; color: #166534; }
+html[data-theme="light"] .admin-act-cat-btn[data-cat="school"].active { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
+html[data-theme="light"] .admin-act-cat-btn[data-cat="social"].active { background: #fce7f3; border-color: #ec4899; color: #9d174d; }
+html[data-theme="light"] .admin-cat-tag.cat-nsfw { color: #b45309; }
+html[data-theme="light"] .admin-cat-tag.cat-games { color: #15803d; }
+html[data-theme="light"] .admin-cat-tag.cat-school { color: #1d4ed8; }
+html[data-theme="light"] .admin-cat-tag.cat-social { color: #be185d; }
+html[data-theme="light"] .admin-cat-tag.cat-general { color: #64748b; }
+html[data-theme="light"] .admin-act-footer { border-top-color: #e2e8f0; color: #64748b; }
 .status[data-s="warn"] .dot { background:#f5c542; box-shadow:0 0 0 3px rgba(245,197,66,.12); }
 .status[data-s="warn"] { color:#f3d98b; border-color:rgba(245,197,66,.35); }
 @media(max-width:640px) {
@@ -2418,6 +2803,665 @@ body.sidebar-collapsed .sb-menu-item .sb-soon-badge {
   left: var(--sb-width);
   width: calc(100% - var(--sb-width));
   transition: left .22s cubic-bezier(.22, 1, .36, 1), width .22s cubic-bezier(.22, 1, .36, 1);
+}
+
+/* PWA Install Modal & Offline Connectivity Banner */
+#tsw-offline-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 9995;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.52rem 0.95rem;
+  border-radius: 10px;
+  background: rgba(180, 83, 9, 0.95);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fffbeb;
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+#tsw-offline-banner[hidden] { display: none; }
+#tsw-offline-banner .offline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #fde68a;
+  flex: none;
+}
+.pwa-guide-card {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 0.95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.pwa-guide-card[hidden] { display: none; }
+.pwa-guide-card h4 {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: #f1f5f9;
+  margin: 0;
+}
+.pwa-guide-steps {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #cbd5e1;
+}
+.pwa-perks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.pwa-perk {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  padding: 0.78rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.pwa-perk strong { font-size: 0.8rem; color: #f1f5f9; }
+.pwa-perk span { font-size: 0.74rem; color: #94a3b8; line-height: 1.38; }
+html[data-theme="light"] .pwa-guide-card,
+html[data-theme="light"] .pwa-perk {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .pwa-guide-card h4,
+html[data-theme="light"] .pwa-perk strong { color: #0f172a; }
+html[data-theme="light"] .pwa-guide-steps,
+html[data-theme="light"] .pwa-perk span { color: #475569; }
+
+/* Mobile-Only Bottom Navigation Bar & Apps/Tabs Launcher (Hidden on Desktop) */
+#mobile-bottom-nav,
+#mobile-apps-backdrop,
+#mobile-apps-sheet {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --sb-width: 0px !important;
+    --mob-nav-h: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Completely hide sidebar on mobile */
+  #sidebar,
+  #btn-toggle-sb {
+    display: none !important;
+  }
+
+  /* Full-width screens with generous spacing and bottom clearance */
+  #home {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding: 1.5rem 1.25rem calc(var(--mob-nav-h) + 1.5rem) !important;
+  }
+  #home .hero {
+    width: min(29rem, 100%) !important;
+    gap: 0.25rem;
+  }
+  #home .tag {
+    margin: 0.55rem 0 1.75rem !important;
+    font-size: 0.94rem !important;
+  }
+  #home .field {
+    min-height: 50px !important;
+  }
+  #home .field input,
+  #home #q {
+    font-size: 16px !important;
+    padding-top: 0.72rem !important;
+    padding-bottom: 0.72rem !important;
+  }
+  #browse {
+    left: 0 !important;
+    width: 100% !important;
+    bottom: var(--mob-nav-h) !important;
+    height: auto !important;
+  }
+  #gnm-tab {
+    left: 0 !important;
+    width: 100% !important;
+    bottom: var(--mob-nav-h) !important;
+    height: auto !important;
+  }
+  #tsw-music-screen:not(.mini),
+  #ai-coming-soon-panel,
+  #tsw-codelab-screen,
+  #tsw-party-screen {
+    left: 0 !important;
+    width: 100% !important;
+    bottom: var(--mob-nav-h) !important;
+    height: auto !important;
+  }
+  #tsw-music-screen.mini {
+    bottom: calc(var(--mob-nav-h) + 0.75rem) !important;
+  }
+  #tsw-offline-banner {
+    bottom: calc(var(--mob-nav-h) + 0.75rem) !important;
+    max-width: calc(100vw - 1.5rem);
+    white-space: normal;
+    text-align: center;
+  }
+  .note,
+  .discord-note {
+    display: none !important;
+  }
+
+  /* Roomier, easier mobile browsing bar */
+  #browse .bar {
+    height: 54px !important;
+    min-height: 54px !important;
+    padding: 0 0.6rem !important;
+    gap: 0.35rem !important;
+  }
+  #browse .bar #btn-home,
+  #browse .bar #btn-newtab {
+    display: none !important;
+  }
+  #browse .bar button {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    flex: none !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+  }
+  #browse .bar .addr {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    font-size: 16px !important;
+    padding: 0 0.8rem !important;
+    border-radius: 10px !important;
+  }
+
+  /* De-cram G@mes library on mobile */
+  #gnm-tab .gnm-workspace-head {
+    min-height: 3.6rem !important;
+    padding: 0.65rem 1rem !important;
+    gap: 0.55rem !important;
+  }
+  #gnmath-library-browser {
+    padding: 1.1rem 1rem 1.75rem !important;
+  }
+  .gnm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.85rem !important;
+  }
+  .gnm-spotlight-content {
+    padding: 1.2rem 1.1rem !important;
+  }
+
+  /* De-cram modals & overlays everywhere on mobile */
+  .overlay {
+    padding: 0.85rem 0.85rem calc(var(--mob-nav-h) + 0.75rem) !important;
+    align-items: flex-end !important;
+  }
+  .overlay .panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - var(--mob-nav-h) - 1.6rem) !important;
+    border-radius: 18px !important;
+  }
+  .overlay .phead {
+    padding: 1rem 1.15rem 0.85rem !important;
+    gap: 0.75rem !important;
+  }
+  .overlay .pbody {
+    padding: 1.1rem 1.15rem 1.35rem !important;
+  }
+
+  /* De-cram Chat modal on mobile: stack channel strip above full-width messages */
+  #chat-modal .chat-panel {
+    height: calc(100dvh - var(--mob-nav-h) - 1.8rem) !important;
+    max-height: calc(100dvh - var(--mob-nav-h) - 1.8rem) !important;
+  }
+  #chat-modal .chat-body {
+    flex-direction: column !important;
+  }
+  #chat-modal .chat-sidebar {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    max-height: 112px !important;
+    overflow-y: auto !important;
+    padding: 0.55rem 0.75rem !important;
+  }
+  #chat-modal .chat-main {
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+  }
+  #chat-modal .chat-input-wrap,
+  #chat-modal .chat-compose {
+    padding: 0.65rem 0.85rem !important;
+    gap: 0.5rem !important;
+  }
+  #chat-modal input,
+  #chat-modal textarea {
+    font-size: 16px !important;
+  }
+
+  /* De-cram Apps Hub, Screen Cloak, PWA Install, Settings, and Profile */
+  #apps-modal .apps-toolbar {
+    padding: 0.7rem 1.1rem !important;
+    gap: 0.6rem !important;
+  }
+  #apps-modal .apps-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+  }
+  #apps-modal .app-card {
+    padding: 1rem 1.05rem !important;
+  }
+  .cloak-app-hero {
+    padding: 1rem !important;
+    gap: 0.85rem !important;
+  }
+  .cloak-app-hero .apps-btn-primary {
+    width: 100%;
+    min-height: 44px;
+  }
+  .cloak-app-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.65rem !important;
+    padding: 0.95rem 1rem !important;
+  }
+  .cloak-app-row-controls {
+    width: 100%;
+    justify-content: flex-start !important;
+    flex-wrap: wrap;
+  }
+  .pwa-perks-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.6rem !important;
+  }
+  #profiles-modal .pbody {
+    padding: 1.2rem 1.15rem 1.4rem !important;
+  }
+  #profiles-modal .prof-btn,
+  #settings button.plain {
+    min-height: 44px !important;
+  }
+  #profiles-modal input,
+  #settings input,
+  #cloak-app-modal input[type="tel"] {
+    font-size: 16px !important;
+  }
+
+  /* De-cram Admin Panel on mobile */
+  .admin-main-viewport {
+    padding: 1rem 0.95rem 1.5rem !important;
+  }
+  .admin-act-toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.65rem !important;
+  }
+  .admin-user-combo {
+    max-width: 100% !important;
+    flex: 1 1 auto !important;
+  }
+  .admin-act-day-wrap {
+    width: 100% !important;
+  }
+  .admin-act-date-input {
+    flex: 1 1 auto !important;
+  }
+  .admin-act-cats {
+    gap: 0.5rem !important;
+  }
+  .admin-act-cat-btn {
+    padding: 0.48rem 0.8rem !important;
+  }
+  .admin-table-wrap {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Compact 4-icon bottom navigation bar (ZERO subtext, comfortable spacing) */
+  #mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--mob-nav-h);
+    padding: 0 0.5rem env(safe-area-inset-bottom, 0px);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    background: rgba(8, 12, 20, 0.93);
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    backdrop-filter: blur(18px) saturate(130%);
+    -webkit-backdrop-filter: blur(18px) saturate(130%);
+    z-index: 9990;
+    touch-action: manipulation;
+  }
+  .mob-nav-btn {
+    position: relative;
+    height: 58px;
+    border: 0;
+    background: transparent;
+    color: #8b98ad;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.14s ease, transform 0.12s ease;
+  }
+  .mob-nav-btn:active {
+    transform: scale(0.92);
+  }
+  .mob-nav-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+  .mob-nav-btn.is-active {
+    color: #f8fafc;
+  }
+  .mob-nav-btn.is-active::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20px;
+    height: 2.5px;
+    border-radius: 99px;
+    background: currentColor;
+  }
+  .mob-nav-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: rgba(96, 165, 250, 0.2);
+    border: 1.5px solid rgba(147, 197, 253, 0.65);
+    color: #e0f2fe;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .mob-nav-dot {
+    position: absolute;
+    top: 11px;
+    right: calc(50% - 17px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: #38bdf8;
+    color: #04131f;
+    font-size: 0.64rem;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .mob-nav-dot[hidden] { display: none; }
+
+  /* Roomy Mobile Apps & All Tabs Bottom Sheet */
+  #mobile-apps-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 14, 0.58);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 9991;
+    display: block;
+  }
+  #mobile-apps-backdrop[hidden] { display: none; }
+
+  #mobile-apps-sheet {
+    position: fixed;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(var(--mob-nav-h) + 0.65rem);
+    max-height: min(76dvh, 560px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(12, 17, 29, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62);
+    padding: 0.7rem 1rem 1.15rem;
+    z-index: 9992;
+    display: flex;
+    flex-direction: column;
+    gap: 1.05rem;
+  }
+  #mobile-apps-sheet[hidden] { display: none; }
+  .mob-sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.22);
+    margin: 0.1rem auto 0;
+    flex: none;
+  }
+  .mob-sheet-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-bottom: 0.55rem;
+  }
+  .mob-sheet-sec-title {
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #8b98ad;
+  }
+  .mob-sheet-newtab {
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.07);
+    color: #e2e8f0;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.34rem 0.72rem;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+  }
+  .mob-tabs-strip {
+    display: flex;
+    gap: 0.55rem;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+    scrollbar-width: none;
+  }
+  .mob-tabs-strip::-webkit-scrollbar { display: none; }
+  .mob-tab-chip {
+    flex: 0 0 auto;
+    max-width: 185px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0 0.55rem 0 0.75rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.045);
+    color: #cbd5e1;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .mob-tab-chip.is-active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.48);
+    color: #e0f2fe;
+  }
+  .mob-tab-chip-lbl {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mob-tab-chip-x {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0.75;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    flex: none;
+  }
+  .mob-apps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .mob-app-tile {
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.04);
+    color: #e2e8f0;
+    border-radius: 13px;
+    padding: 0.82rem 0.45rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    font: inherit;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+  }
+  .mob-app-tile:active {
+    transform: scale(0.95);
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .mob-app-tile[hidden] { display: none; }
+  .mob-app-tile svg {
+    width: 20px;
+    height: 20px;
+    opacity: 0.94;
+  }
+  .mob-app-tile-lbl {
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .mob-app-tile.is-owner {
+    border-color: rgba(250, 204, 21, 0.28);
+    background: rgba(250, 204, 21, 0.08);
+    color: #fde047;
+  }
+  .mob-app-tile.is-owner .mob-app-tile-lbl { color: #fde68a; }
+  .mob-app-tile.is-panic {
+    border-color: rgba(248, 113, 113, 0.3);
+    background: rgba(239, 68, 68, 0.09);
+    color: #fca5a5;
+  }
+  .mob-app-tile.is-panic .mob-app-tile-lbl { color: #fecaca; }
+  .mob-app-tile.is-pwa {
+    border-color: rgba(56, 189, 248, 0.32);
+    background: rgba(56, 189, 248, 0.09);
+    color: #7dd3fc;
+  }
+  .mob-app-tile.is-pwa .mob-app-tile-lbl { color: #bae6fd; }
+
+  /* Light theme support for mobile bar & sheet */
+  html[data-theme="light"] #mobile-bottom-nav {
+    background: rgba(248, 250, 252, 0.95);
+    border-top-color: rgba(15, 23, 42, 0.1);
+  }
+  html[data-theme="light"] .mob-nav-btn { color: #64748b; }
+  html[data-theme="light"] .mob-nav-btn.is-active { color: #0f172a; }
+  html[data-theme="light"] .mob-nav-avatar {
+    background: #dbeafe;
+    border-color: #3b82f6;
+    color: #1e3a8a;
+  }
+  html[data-theme="light"] #mobile-apps-sheet {
+    background: rgba(255, 255, 255, 0.98);
+    border-color: #cbd5e1;
+    box-shadow: 0 22px 54px rgba(15, 23, 42, 0.18);
+  }
+  html[data-theme="light"] .mob-sheet-handle { background: rgba(15, 23, 42, 0.18); }
+  html[data-theme="light"] .mob-sheet-sec-title { color: #64748b; }
+  html[data-theme="light"] .mob-sheet-newtab {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  html[data-theme="light"] .mob-tab-chip {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #334155;
+  }
+  html[data-theme="light"] .mob-tab-chip.is-active {
+    background: #e0f2fe;
+    border-color: #38bdf8;
+    color: #0369a1;
+  }
+  html[data-theme="light"] .mob-app-tile {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #1e293b;
+  }
+  html[data-theme="light"] .mob-app-tile-lbl { color: #334155; }
+  html[data-theme="light"] .mob-app-tile.is-owner {
+    background: #fef9c3;
+    border-color: #facc15;
+    color: #a16207;
+  }
+  html[data-theme="light"] .mob-app-tile.is-owner .mob-app-tile-lbl { color: #854d0e; }
+  html[data-theme="light"] .mob-app-tile.is-panic {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+  }
+  html[data-theme="light"] .mob-app-tile.is-panic .mob-app-tile-lbl { color: #991b1b; }
+  html[data-theme="light"] .mob-app-tile.is-pwa {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    color: #0369a1;
+  }
+  html[data-theme="light"] .mob-app-tile.is-pwa .mob-app-tile-lbl { color: #075985; }
+}
+@media (max-width: 460px) {
+  #browse .bar #btn-fwd {
+    display: none !important;
+  }
 }
 
 /* Discord Link Note (Bottom Right) */
@@ -7835,6 +8879,356 @@ html.reduced-motion .overlay:not([hidden]) .panel {
 }
 </style>
   <script src="/privacy-cloak.js" defer></script>
+<style id="tsw-smooth-motion-and-newyear">
+:root{
+  --tsw-ease:cubic-bezier(0.22,1,0.36,1);
+  --tsw-ease-fast:cubic-bezier(0.2,0.85,0.32,1);
+}
+
+/* ===================== Smooth Global Motion ===================== */
+@keyframes tswOverlayFade{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes tswPanelReveal{
+  from{opacity:0;transform:translate3d(0,14px,0) scale(0.975)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes tswTabPaneIn{
+  from{opacity:0;transform:translate3d(0,8px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes tswSheetSlideUp{
+  from{opacity:0;transform:translate3d(0,28px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+
+.overlay:not([hidden]){
+  animation:tswOverlayFade .22s var(--tsw-ease) both;
+}
+.overlay:not([hidden]) > .panel,
+.overlay:not([hidden]) > .admin-panel{
+  animation:tswPanelReveal .28s var(--tsw-ease) both;
+  will-change:transform,opacity;
+}
+.admin-tab-pane.active{
+  animation:tswTabPaneIn .22s var(--tsw-ease) both;
+}
+#mobile-apps-sheet:not([hidden]) .mob-sheet-panel{
+  animation:tswSheetSlideUp .26s var(--tsw-ease) both;
+}
+.gnm-card,
+.shortcut,
+.sb-tab,
+.settings-btn,
+.settings-primary-btn,
+.settings-seg-btn,
+.settings-swatch-btn,
+.settings-nav button,
+.admin-act-btn,
+.admin-nav-item,
+.tsw-vip-action,
+.mob-nav-btn,
+.mob-sheet-tile{
+  transition:transform .2s var(--tsw-ease),background-color .2s var(--tsw-ease),border-color .2s var(--tsw-ease),color .2s var(--tsw-ease),box-shadow .22s var(--tsw-ease),opacity .2s var(--tsw-ease);
+}
+.settings-btn:active,
+.settings-primary-btn:active,
+.admin-act-btn:active,
+.tsw-vip-action:active,
+.mob-nav-btn:active,
+.mob-sheet-tile:active{
+  transform:scale(0.96);
+}
+.tsw-switch,
+.tsw-switch::before,
+.tsw-switch::after{
+  transition:all .22s var(--tsw-ease) !important;
+}
+#home .field,
+#home .go,
+.clock{
+  transition:transform .26s var(--tsw-ease),border-color .26s var(--tsw-ease),box-shadow .26s var(--tsw-ease),opacity .24s var(--tsw-ease),background-color .24s var(--tsw-ease);
+}
+
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after{
+  animation-duration:.01ms !important;
+  animation-iteration-count:1 !important;
+  transition-duration:.01ms !important;
+}
+@media (prefers-reduced-motion:reduce){
+  .overlay:not([hidden]),
+  .overlay:not([hidden]) > .panel,
+  .overlay:not([hidden]) > .admin-panel,
+  .admin-tab-pane.active,
+  #mobile-apps-sheet:not([hidden]) .mob-sheet-panel{
+    animation:none !important;
+  }
+}
+
+/* ===================== Admin VIP Codes Tab ===================== */
+.admin-vip-default-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  padding:1rem 1.15rem;
+  border-radius:12px;
+  background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.09);
+  margin-bottom:1rem;
+}
+.admin-vip-default-title{
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  font-weight:600;
+  font-size:.94rem;
+  color:#f1f5f9;
+}
+.admin-vip-default-sub{
+  margin:.28rem 0 0;
+  font-size:.8rem;
+  color:#94a3b8;
+}
+.admin-vip-pill{
+  font-size:.7rem;
+  font-weight:600;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  padding:.18rem .52rem;
+  border-radius:999px;
+  background:rgba(52,211,153,.14);
+  color:#6ee7b7;
+  border:1px solid rgba(52,211,153,.28);
+}
+.admin-vip-pill.is-off{
+  background:rgba(248,113,113,.14);
+  color:#fca5a5;
+  border-color:rgba(248,113,113,.28);
+}
+.admin-vip-gen-card{
+  padding:1rem 1.15rem;
+  border-radius:12px;
+  background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.08);
+  margin-bottom:1rem;
+}
+.admin-vip-gen-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:.75rem;
+}
+.admin-vip-field{
+  display:flex;
+  flex-direction:column;
+  gap:.32rem;
+}
+.admin-vip-field label{
+  font-size:.74rem;
+  font-weight:600;
+  color:#94a3b8;
+}
+.admin-vip-gen-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.75rem;
+  margin-top:.85rem;
+  flex-wrap:wrap;
+}
+.admin-vip-lock-check{
+  display:inline-flex;
+  align-items:center;
+  gap:.5rem;
+  font-size:.82rem;
+  color:#cbd5e1;
+  cursor:pointer;
+}
+.admin-vip-gen-msg{
+  margin-top:.55rem;
+  font-size:.8rem;
+  min-height:1.1em;
+}
+.admin-vip-gen-msg.is-ok{color:#6ee7b7}
+.admin-vip-gen-msg.is-err{color:#fca5a5}
+.admin-vip-code-cell{
+  display:inline-flex;
+  align-items:center;
+  gap:.45rem;
+}
+.admin-vip-code-text{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:.82rem;
+  font-weight:600;
+  color:#fde68a;
+  background:rgba(244,201,107,.1);
+  border:1px solid rgba(244,201,107,.24);
+  padding:.18rem .46rem;
+  border-radius:6px;
+}
+.admin-vip-bound{
+  font-weight:600;
+  color:#e2e8f0;
+  font-size:.82rem;
+}
+.admin-vip-unclaimed{
+  color:#7c8798;
+  font-size:.78rem;
+}
+.admin-vip-note{
+  color:#94a3b8;
+  font-size:.74rem;
+  margin-top:.15rem;
+}
+.admin-vip-status{
+  display:inline-block;
+  font-size:.72rem;
+  font-weight:600;
+  padding:.16rem .5rem;
+  border-radius:999px;
+}
+.admin-vip-status.is-active{background:rgba(52,211,153,.14);color:#6ee7b7}
+.admin-vip-status.is-used{background:rgba(96,165,250,.14);color:#93c5fd}
+.admin-vip-status.is-expired{background:rgba(251,191,36,.14);color:#fcd34d}
+.admin-vip-status.is-revoked{background:rgba(248,113,113,.14);color:#fca5a5}
+.admin-vip-mini-btn{
+  appearance:none;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.05);
+  color:#e2e8f0;
+  font-size:.74rem;
+  font-weight:500;
+  padding:.22rem .5rem;
+  border-radius:6px;
+  cursor:pointer;
+}
+.admin-vip-mini-btn:hover{background:rgba(255,255,255,.12)}
+.admin-vip-mini-btn.danger{color:#fca5a5;border-color:rgba(248,113,113,.24)}
+.admin-vip-mini-btn.danger:hover{background:rgba(248,113,113,.16)}
+@media (max-width:780px){
+  .admin-vip-gen-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:520px){
+  .admin-vip-gen-grid{grid-template-columns:1fr}
+}
+
+/* ===================== Streamlined Settings Ad Blocker Row ===================== */
+.tsw-adblock-meta{
+  display:inline-flex;
+  align-items:center;
+  gap:.5rem;
+  margin-top:.25rem;
+  font-size:.78rem;
+  color:var(--muted,#94a3b8);
+}
+.tsw-adblock-count{
+  font-variant-numeric:tabular-nums;
+  font-weight:600;
+  color:var(--blue,#f4c96b);
+}
+.tsw-adblock-reset-link{
+  appearance:none;
+  border:0;
+  background:transparent;
+  color:inherit;
+  opacity:.72;
+  font-size:.75rem;
+  text-decoration:underline;
+  cursor:pointer;
+  padding:0;
+}
+.tsw-adblock-reset-link:hover{opacity:1}
+
+/* ===================== New Year's 2027 Midnight Champagne Theme ===================== */
+.ny-kicker{
+  display:none;
+  align-items:center;
+  justify-content:center;
+  gap:.55rem;
+  margin:0 auto .55rem;
+  font-size:.74rem;
+  font-weight:600;
+  letter-spacing:.26em;
+  text-transform:uppercase;
+  color:#f4c96b;
+  opacity:.94;
+  text-shadow:0 0 18px rgba(244,201,107,.38);
+  user-select:none;
+}
+.ny-kicker .ny-year{
+  font-weight:800;
+  letter-spacing:.14em;
+  color:#fff4d1;
+}
+.ny-kicker .ny-star{
+  font-size:.7rem;
+  color:#fde68a;
+  opacity:.85;
+}
+html.tsw-newyear .ny-kicker{
+  display:inline-flex;
+}
+html.tsw-newyear #home .santa-hat,
+html.tsw-newyear .search-lights-layer,
+html.tsw-newyear .ai-lights-layer{
+  display:none !important;
+}
+html.tsw-newyear #home .mark{
+  background:linear-gradient(180deg,#ffffff 0%,#fff4d6 58%,#f4c96b 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  filter:drop-shadow(0 6px 26px rgba(244,201,107,.22));
+}
+html.tsw-newyear #home .mark b{
+  background:linear-gradient(135deg,#fde68a 0%,#f4c96b 55%,#d49a2a 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+html.tsw-newyear #home .field{
+  border-color:rgba(244,201,107,.26);
+  box-shadow:0 12px 36px rgba(2,6,18,.52),0 0 0 1px rgba(244,201,107,.08) inset;
+}
+html.tsw-newyear #home .field:focus-within{
+  border-color:rgba(244,201,107,.62);
+  box-shadow:0 14px 40px rgba(2,6,18,.58),0 0 0 3px rgba(244,201,107,.16);
+}
+html.tsw-newyear #home .go{
+  background:linear-gradient(135deg,#f7d47c,#d89e32);
+  color:#11131a;
+}
+html.tsw-newyear #home .go:hover{
+  filter:brightness(1.07);
+}
+html.tsw-newyear[data-theme="light"] .ny-kicker{
+  color:#9a6b12;
+  text-shadow:none;
+}
+html.tsw-newyear[data-theme="light"] .ny-kicker .ny-year{
+  color:#704c08;
+}
+html.tsw-newyear[data-theme="light"] #home .mark{
+  background:linear-gradient(180deg,#111827 0%,#3b2f14 68%,#9a6b12 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  filter:none;
+}
+html.tsw-newyear[data-theme="light"] #home .mark b{
+  background:linear-gradient(135deg,#b57d18 0%,#8a5c0c 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+html.tsw-newyear[data-theme="light"] #home .field{
+  border-color:rgba(154,107,18,.28);
+  box-shadow:0 10px 28px rgba(15,23,42,.08);
+}
+</style>
 </head>
 <body>
 <div id="splash" aria-live="polite" hidden><div class="sp-mark">Loading NumberPath lessons...</div></div>
@@ -8033,6 +9427,118 @@ html.reduced-motion .overlay:not([hidden]) .panel {
     </div>
   </nav>
 </aside>
+
+<!-- Mobile-Only Compact 4-Icon Bottom Navigation Bar (Icon-only, zero subtext) -->
+<nav id="mobile-bottom-nav" aria-label="Mobile Navigation">
+  <button type="button" class="mob-nav-btn is-active" id="mob-nav-home" aria-label="Home and Search" title="Home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      <polyline points="9 22 9 12 15 12 15 22"/>
+    </svg>
+  </button>
+  <button type="button" class="mob-nav-btn" id="mob-nav-games" aria-label="Games" title="G@mes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="7" width="20" height="11" rx="5"/>
+      <path d="M7 10v5M4.5 12.5h5"/>
+      <circle cx="16" cy="11.5" r=".7"/>
+      <circle cx="18.5" cy="13.5" r=".7"/>
+    </svg>
+  </button>
+  <button type="button" class="mob-nav-btn" id="mob-nav-profile" aria-label="Profile" title="Profile">
+    <span id="mob-nav-profile-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+    </span>
+  </button>
+  <button type="button" class="mob-nav-btn" id="mob-nav-apps" aria-label="Apps and All Tabs" aria-expanded="false" aria-controls="mobile-apps-sheet" title="Apps & Tabs">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.6"/>
+      <rect x="14" y="3" width="7" height="7" rx="1.6"/>
+      <rect x="3" y="14" width="7" height="7" rx="1.6"/>
+      <rect x="14" y="14" width="7" height="7" rx="1.6"/>
+    </svg>
+    <span class="mob-nav-dot" id="mob-nav-tab-badge" hidden>1</span>
+  </button>
+</nav>
+
+<div id="mobile-apps-backdrop" hidden></div>
+<div id="mobile-apps-sheet" hidden role="dialog" aria-modal="true" aria-label="Apps and Open Tabs">
+  <div class="mob-sheet-handle" aria-hidden="true"></div>
+  <div>
+    <div class="mob-sheet-sec-head">
+      <span class="mob-sheet-sec-title">Open Tabs</span>
+      <button type="button" class="mob-sheet-newtab" id="mob-sheet-newtab-btn">+ New Tab</button>
+    </div>
+    <div class="mob-tabs-strip" id="mob-sheet-tabs-list"></div>
+  </div>
+  <div>
+    <div class="mob-sheet-sec-head">
+      <span class="mob-sheet-sec-title">All Apps &amp; Tabs</span>
+    </div>
+    <div class="mob-apps-grid" id="mob-sheet-apps-grid">
+      <button type="button" class="mob-app-tile" data-mob-action="ai">
+        <span style="font-size:18px;line-height:19px;">✦</span>
+        <span class="mob-app-tile-lbl">AI</span>
+      </button>
+      <button type="button" class="mob-app-tile" data-mob-action="chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="mob-app-tile-lbl">Chat</span>
+      </button>
+      <button type="button" class="mob-app-tile" data-mob-action="music">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span class="mob-app-tile-lbl">Music</span>
+      </button>
+      <button type="button" class="mob-app-tile" data-mob-action="apps-hub">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+        <span class="mob-app-tile-lbl">Apps Hub</span>
+      </button>
+      <button type="button" class="mob-app-tile" data-mob-action="party">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="mob-app-tile-lbl">Party</span>
+      </button>
+      <button type="button" class="mob-app-tile" data-mob-action="updates">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span class="mob-app-tile-lbl">Updates</span>
+      </button>
+      <button type="button" class="mob-app-tile" data-mob-action="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span class="mob-app-tile-lbl">Settings</span>
+      </button>
+      <button type="button" class="mob-app-tile" data-mob-action="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span class="mob-app-tile-lbl">Status</span>
+      </button>
+      <button type="button" class="mob-app-tile is-panic" data-mob-action="panic-cloak">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        <span class="mob-app-tile-lbl">Panic Cloak</span>
+      </button>
+      <button type="button" class="mob-app-tile is-pwa" id="mob-tile-pwa" data-mob-action="pwa-install">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="mob-app-tile-lbl">Install App</span>
+      </button>
+      <button type="button" class="mob-app-tile is-owner" id="mob-tile-admin" data-mob-action="admin" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span class="mob-app-tile-lbl">Admin</span>
+      </button>
+      <button type="button" class="mob-app-tile" id="mob-tile-test-gnm" data-mob-action="test-gnm" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18"/></svg>
+        <span class="mob-app-tile-lbl">Minecraft</span>
+      </button>
+      <button type="button" class="mob-app-tile" id="mob-tile-test-movies" data-mob-action="test-movies" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+        <span class="mob-app-tile-lbl">Movies</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Offline Connectivity Indicator -->
+<div id="tsw-offline-banner" hidden role="status" aria-live="polite">
+  <span class="offline-dot" aria-hidden="true"></span>
+  <span>Offline — Reconnect to load new pages</span>
+</div>
 
 <!-- Chat Modal (Discord-Inspired Minimal Layout) -->
 <div class="overlay" id="chat-modal" hidden role="dialog" aria-modal="true" aria-labelledby="chat-h">
@@ -8581,33 +10087,17 @@ html.reduced-motion .overlay:not([hidden]) .panel {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
           <span>Browsing</span>
         </button>
-        <button type="button" data-settings-target="settings-cloaking">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Cloaking</span>
-        </button>
-        <button type="button" data-settings-target="settings-wallpaper">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-          <span>Wallpaper</span>
-        </button>
         <button type="button" data-settings-target="settings-appearance">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
           <span>Appearance</span>
         </button>
-        <button type="button" data-settings-target="settings-panic">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span>Panic button</span>
-        </button>
-        <button type="button" data-settings-target="settings-motion">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-          <span>Motion &amp; sound</span>
+        <button type="button" data-settings-target="settings-cloaking">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Privacy &amp; Cloak</span>
         </button>
         <button type="button" data-settings-target="settings-data">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
-          <span>Data</span>
-        </button>
-        <button type="button" data-settings-target="settings-legal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
-          <span>Legal</span>
+          <span>Account &amp; Legal</span>
         </button>
       </nav>
       <div class="pbody f settings-content">
@@ -8622,129 +10112,29 @@ html.reduced-motion .overlay:not([hidden]) .panel {
                 <label class="setting-label" for="set-engine">Search engine</label>
               </div>
               <div class="setting-control">
-                <select id="set-engine"><option value="ddg">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option><option value="brave">Brave</option><option value="startpage">Startpage</option><option disabled>Tor (coming soon)</option></select>
+                <select id="set-engine"><option value="ddg">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option><option value="brave">Brave</option><option value="startpage">Startpage</option></select>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section class="settings-section" data-section="settings-cloaking">
-          <div class="settings-section-head">
-            <h3 class="settings-group" id="settings-cloaking">Cloaking &amp; Tab Disguise</h3>
-          </div>
-          <div class="setting-list">
-            <div class="setting-row setting-row-stack" data-search="about blank blob popup download html file cloaker shell launcher">
+            <div class="setting-row" data-search="ad blocker popup tracker block ads shield privacy">
               <div class="setting-info">
-                <span class="setting-label">Cloaked launchers</span>
-                <p class="settings-inline-status" id="set-aboutblank-status" role="status" aria-live="polite"></p>
-              </div>
-              <div class="setting-control cloak-actions-row">
-                <button type="button" class="settings-primary-btn" id="set-aboutblank-open">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                  <span>Open in about:blank</span>
-                </button>
-                <button type="button" class="settings-btn" id="set-blob-cloak-open">Open in blob: tab</button>
-                <button type="button" class="settings-btn" id="set-popup-cloak-open">Open stealth popup</button>
-                <button type="button" class="settings-btn" id="set-file-cloak-download">Download .html cloaker</button>
-              </div>
-            </div>
-            <div class="setting-row" data-search="auto cloak launch about:blank automatically on open">
-              <div class="setting-info">
-                <label class="setting-label" for="set-aboutblank-auto">Auto-launch about:blank on visit</label>
-                <p class="setting-hint">Requires pop-ups allowed.</p>
-              </div>
-              <div class="setting-control">
-                <input type="checkbox" class="tsw-switch" id="set-aboutblank-auto" role="switch">
-              </div>
-            </div>
-            <div class="setting-row" data-search="redirect original tab after cloak classroom">
-              <div class="setting-info">
-                <label class="setting-label" for="set-aboutblank-redirect">Redirect original tab after cloaking</label>
-              </div>
-              <div class="setting-control">
-                <input type="checkbox" class="tsw-switch" id="set-aboutblank-redirect" role="switch">
-              </div>
-            </div>
-            <div class="setting-row" data-search="numberpath fake screen cloak blur switch tab cover hide">
-              <div class="setting-info">
-                <label class="setting-label" for="set-np-cover">NumberPath screen cloak on blur</label>
-                <p class="setting-hint">Covers the screen with a NumberPath page when you switch tabs or click off the site.</p>
-              </div>
-              <div class="setting-control">
-                <input type="checkbox" class="tsw-switch" id="set-np-cover" role="switch">
-              </div>
-            </div>
-            <div class="setting-row" data-search="tab disguise preset schoology classroom docs canvas khan clever">
-              <div class="setting-info">
-                <label class="setting-label" for="set-disguise">Tab disguise</label>
-              </div>
-              <div class="setting-control">
-                <select id="set-disguise"><option value="none">NumberPath (Default Cloak)</option><option value="schoology">Schoology</option><option value="classroom">Google Classroom</option><option value="docs">Google Docs</option><option value="canvas">Canvas</option><option value="khan">Khan Academy</option><option value="clever">Clever</option><option value="powerschool">PowerSchool</option><option value="quizlet">Quizlet</option><option value="edpuzzle">Edpuzzle</option><option value="ixl">IXL</option><option value="nearpod">Nearpod</option><option value="moodle">Moodle</option><option value="teams">Microsoft Teams</option><option value="seesaw">Seesaw</option><option value="amplify">Amplify</option><option value="savvas">Savvas</option><option value="mhe">McGraw Hill</option><option value="tsw">TSW v2 (Uncloaked)</option></select>
-              </div>
-            </div>
-            <div class="setting-row" data-search="custom tab title">
-              <div class="setting-info">
-                <label class="setting-label" for="set-title">Custom tab title</label>
-              </div>
-              <div class="setting-control">
-                <input id="set-title" type="text" maxlength="40" placeholder="NumberPath | K-12 Math Learning & Practice" autocomplete="off">
-              </div>
-            </div>
-            <div class="setting-row" data-search="custom tab icon favicon">
-              <div class="setting-info">
-                <label class="setting-label" for="set-icon">Custom tab icon</label>
-              </div>
-              <div class="setting-control">
-                <select id="set-icon"><option value="default">NumberPath</option><option value="doc">Document</option><option value="globe">Globe</option><option value="blank">Blank</option></select>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="settings-section" data-section="settings-wallpaper">
-          <div class="settings-section-head">
-            <h3 class="settings-group" id="settings-wallpaper">Wallpaper</h3>
-          </div>
-          <div class="setting-list">
-            <div class="setting-row" data-search="background wallpaper liquid mesh stars solid video ice aurora">
-              <div class="setting-info">
-                <label class="setting-label" for="set-bg">Background scene</label>
-              </div>
-              <div class="setting-control">
-                <select id="set-bg"><option value="stars">Stars</option><option value="mesh">Liquid Mesh</option><option value="solid">Custom Solid</option><option value="video">Video</option><option value="ice">Ice Waves</option><option value="aurora">Aurora Flow</option></select>
-              </div>
-            </div>
-            <div class="setting-row" data-search="custom background color solid hex">
-              <div class="setting-info">
-                <label class="setting-label" for="set-solid">Custom color</label>
-              </div>
-              <div class="setting-control">
-                <div class="settings-color-wrap">
-                  <input type="color" id="set-solid" value="#0a0f1c" aria-label="Custom background color">
-                  <span class="settings-mono-val" id="set-solid-val">#0a0f1c</span>
+                <label class="setting-label" for="set-adblock">Built-in Ad &amp; Popup Blocker</label>
+                <div class="tsw-adblock-meta">
+                  <span>Blocks ad networks, trackers &amp; popups · <span class="tsw-adblock-count" id="set-adblock-count">0 blocked</span></span>
+                  <button type="button" class="tsw-adblock-reset-link" id="set-adblock-reset">Reset</button>
                 </div>
               </div>
-            </div>
-            <div class="setting-row" data-search="video source upload custom loop">
-              <div class="setting-info">
-                <label class="setting-label" for="set-vsrc">Video source</label>
-                <p class="vidnote settings-inline-status" id="vid-note" role="status"></p>
-              </div>
-              <div class="setting-control" style="flex-wrap:wrap;">
-                <select id="set-vsrc" style="min-width:165px;"><option value="site">Site video</option><option value="mine">My video (this device)</option></select>
-                <label class="settings-btn" style="margin:0;">Choose video<input type="file" id="vid-file" accept="video/*" hidden></label>
-                <button type="button" class="settings-btn" id="vid-remove">Remove</button>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-adblock" role="switch" checked>
               </div>
             </div>
-            <div class="setting-row" data-search="video brightness">
+            <div class="setting-row" data-search="install app pwa home screen mobile desktop">
               <div class="setting-info">
-                <label class="setting-label" for="set-vbright">Video brightness</label>
+                <span class="setting-label">Install TSW v2 App</span>
+                <p class="setting-hint">Add to your home screen for fullscreen, app-style browsing.</p>
               </div>
               <div class="setting-control">
-                <div class="settings-range-wrap">
-                  <input type="range" id="set-vbright" min="20" max="100" step="5">
-                  <span class="settings-mono-val" id="set-vbright-val">60%</span>
-                </div>
+                <button type="button" class="settings-primary-btn" id="settings-pwa-open-btn">Install App</button>
+                <button type="button" class="settings-primary-btn" id="install-btn" hidden>Install</button>
               </div>
             </div>
           </div>
@@ -8764,80 +10154,79 @@ html.reduced-motion .overlay:not([hidden]) .panel {
                   <button type="button" class="settings-seg-btn" data-seg-for="theme" data-seg-val="dark">Dark</button>
                   <button type="button" class="settings-seg-btn" data-seg-for="theme" data-seg-val="light">Light</button>
                 </div>
-                <select id="set-theme" hidden aria-hidden="true"><option value="dark">Dark (default)</option><option value="light">Light mode</option></select>
+                <select id="set-theme" hidden aria-hidden="true"><option value="dark">Dark</option><option value="light">Light</option></select>
               </div>
             </div>
-            <div class="setting-row" data-search="panel menu type standard glass blur">
+            <div class="setting-row" data-search="new year 2027 fireworks champagne gold holiday theme">
               <div class="setting-info">
-                <label class="setting-label" for="set-panel">Panel style</label>
+                <label class="setting-label" for="set-newyear">New Year&rsquo;s 2027 Theme</label>
+                <p class="setting-hint">Midnight champagne gold accents and celebratory sky fireworks.</p>
               </div>
               <div class="setting-control">
-                <div class="settings-segmented" role="group" aria-label="Panel style">
-                  <button type="button" class="settings-seg-btn" data-seg-for="panel" data-seg-val="standard">Standard</button>
-                  <button type="button" class="settings-seg-btn" data-seg-for="panel" data-seg-val="glass">Glass</button>
-                </div>
-                <select id="set-panel" hidden aria-hidden="true"><option value="standard">Standard (default)</option><option value="glass">Glass style</option></select>
+                <input type="checkbox" class="tsw-switch" id="set-newyear" role="switch" checked>
               </div>
             </div>
-            <div class="setting-row setting-row-stack" data-search="accent color holiday blue green pink orange violet">
+            <div class="setting-row setting-row-stack" data-search="accent color gold blue green pink orange violet">
               <div class="setting-info">
                 <label class="setting-label" for="set-accent">Accent color</label>
               </div>
               <div class="setting-control" style="justify-content:space-between;width:100%;">
                 <div class="settings-swatches" role="group" aria-label="Accent color swatches">
-                  <button type="button" class="settings-swatch-btn" data-accent-val="holiday" title="Holiday (Cranberry &amp; Gold)" aria-label="Holiday" style="--swatch-color:#c9454e"></button>
+                  <button type="button" class="settings-swatch-btn" data-accent-val="newyear" title="Champagne Gold" aria-label="Champagne Gold" style="--swatch-color:#f4c96b"></button>
                   <button type="button" class="settings-swatch-btn" data-accent-val="blue" title="Blue" aria-label="Blue" style="--swatch-color:#5aa2ff"></button>
                   <button type="button" class="settings-swatch-btn" data-accent-val="green" title="Emerald" aria-label="Emerald" style="--swatch-color:#46d38a"></button>
                   <button type="button" class="settings-swatch-btn" data-accent-val="pink" title="Pink" aria-label="Pink" style="--swatch-color:#ff6fb1"></button>
                   <button type="button" class="settings-swatch-btn" data-accent-val="orange" title="Orange" aria-label="Orange" style="--swatch-color:#ff9a4d"></button>
                   <button type="button" class="settings-swatch-btn" data-accent-val="violet" title="Violet" aria-label="Violet" style="--swatch-color:#a78bfa"></button>
                 </div>
-                <select id="set-accent" style="min-width:170px;"><option value="holiday">Holiday (Cranberry &amp; Gold)</option><option value="blue">Blue</option><option value="green">Emerald</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="violet">Violet</option></select>
+                <select id="set-accent" hidden aria-hidden="true"><option value="newyear">Champagne Gold</option><option value="blue">Blue</option><option value="green">Emerald</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="violet">Violet</option><option value="holiday">Holiday</option></select>
               </div>
             </div>
-            <div class="setting-row" data-search="clock 12 hour 24 hour time">
+            <div class="setting-row" data-search="reduce motion animations smooth accessibility">
               <div class="setting-info">
-                <label class="setting-label" for="set-clock">Home clock</label>
+                <label class="setting-label" for="set-reduced-motion">Reduce motion</label>
               </div>
               <div class="setting-control">
-                <select id="set-clock"><option value="12">12-hour</option><option value="24">24-hour</option><option value="off">Off</option></select>
-              </div>
-            </div>
-            <div class="setting-row" data-search="seasonal effects snow bats santa">
-              <div class="setting-info">
-                <label class="setting-label" for="set-season">Seasonal effects</label>
-              </div>
-              <div class="setting-control">
-                <select id="set-season"><option value="auto">Automatic</option><option value="snow">Snow</option><option value="bats">Bats</option><option value="off">Off</option></select>
-              </div>
-            </div>
-            <div class="setting-row" data-search="stars sky background">
-              <div class="setting-info">
-                <label class="setting-label" for="set-stars">Stars</label>
-              </div>
-              <div class="setting-control">
-                <input type="checkbox" class="tsw-switch" id="set-stars" role="switch">
-              </div>
-            </div>
-            <div class="setting-row" data-search="shooting stars sky">
-              <div class="setting-info">
-                <label class="setting-label" for="set-shoot">Shooting stars</label>
-              </div>
-              <div class="setting-control">
-                <input type="checkbox" class="tsw-switch" id="set-shoot" role="switch">
+                <input type="checkbox" class="tsw-switch" id="set-reduced-motion" role="switch">
               </div>
             </div>
           </div>
         </section>
 
-        <section class="settings-section" data-section="settings-panic">
+        <section class="settings-section" data-section="settings-cloaking">
           <div class="settings-section-head">
-            <h3 class="settings-group" id="settings-panic">Panic Button</h3>
+            <h3 class="settings-group" id="settings-cloaking">Privacy &amp; Cloak</h3>
           </div>
           <div class="setting-list">
+            <div class="setting-row" data-search="tab disguise preset schoology classroom docs canvas khan clever">
+              <div class="setting-info">
+                <label class="setting-label" for="set-disguise">Tab disguise</label>
+              </div>
+              <div class="setting-control">
+                <select id="set-disguise"><option value="none">NumberPath (Default)</option><option value="schoology">Schoology</option><option value="classroom">Google Classroom</option><option value="docs">Google Docs</option><option value="canvas">Canvas</option><option value="khan">Khan Academy</option><option value="clever">Clever</option><option value="powerschool">PowerSchool</option><option value="quizlet">Quizlet</option><option value="edpuzzle">Edpuzzle</option><option value="ixl">IXL</option><option value="nearpod">Nearpod</option><option value="moodle">Moodle</option><option value="teams">Microsoft Teams</option><option value="seesaw">Seesaw</option><option value="tsw">TSW v2 (Uncloaked)</option></select>
+              </div>
+            </div>
+            <div class="setting-row" data-search="numberpath fake screen cloak blur switch tab cover hide">
+              <div class="setting-info">
+                <label class="setting-label" for="set-np-cover">Auto-cloak screen on tab blur</label>
+                <p class="setting-hint">Covers the page with NumberPath when you switch away.</p>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" class="tsw-switch" id="set-np-cover" role="switch">
+              </div>
+            </div>
+            <div class="setting-row" data-search="about blank cloaker launcher stealth">
+              <div class="setting-info">
+                <span class="setting-label">about:blank tab</span>
+                <p class="settings-inline-status" id="set-aboutblank-status" role="status" aria-live="polite"></p>
+              </div>
+              <div class="setting-control">
+                <button type="button" class="settings-btn" id="set-aboutblank-open">Open in about:blank</button>
+              </div>
+            </div>
             <div class="setting-row" data-search="panic key shortcut emergency">
               <div class="setting-info">
-                <span class="setting-label">Shortcut key</span>
+                <span class="setting-label">Panic shortcut key</span>
                 <p class="setting-hint" id="set-panic-key-status" role="status" aria-live="polite">Current key: none</p>
               </div>
               <div class="setting-control">
@@ -8847,7 +10236,7 @@ html.reduced-motion .overlay:not([hidden]) .panel {
             </div>
             <div class="setting-row setting-row-stack" data-search="panic url site redirect">
               <div class="setting-info">
-                <label class="setting-label" for="set-panic-url">Destination URL</label>
+                <label class="setting-label" for="set-panic-url">Panic destination URL</label>
               </div>
               <div class="setting-control">
                 <input id="set-panic-url" type="text" placeholder="https://classroom.google.com" autocomplete="url" spellcheck="false">
@@ -8856,106 +10245,31 @@ html.reduced-motion .overlay:not([hidden]) .panel {
           </div>
         </section>
 
-        <section class="settings-section" data-section="settings-motion">
-          <div class="settings-section-head">
-            <h3 class="settings-group" id="settings-motion">Motion &amp; Sound</h3>
-          </div>
-          <div class="setting-list">
-            <div class="setting-row" data-search="reduce motion animations accessibility">
-              <div class="setting-info">
-                <label class="setting-label" for="set-reduced-motion">Reduce motion</label>
-              </div>
-              <div class="setting-control">
-                <input type="checkbox" class="tsw-switch" id="set-reduced-motion" role="switch">
-              </div>
-            </div>
-            <div class="setting-row" data-search="rain ambient sound audio">
-              <div class="setting-info">
-                <label class="setting-label" for="set-rain">Ambient rain sound</label>
-              </div>
-              <div class="setting-control">
-                <input type="checkbox" class="tsw-switch" id="set-rain" role="switch">
-              </div>
-            </div>
-            <div class="setting-row" id="rain-vol-wrap" style="display:none" data-search="rain volume slider">
-              <div class="setting-info">
-                <label class="setting-label" for="set-rain-vol">Rain volume</label>
-              </div>
-              <div class="setting-control">
-                <div class="settings-range-wrap">
-                  <input type="range" id="set-rain-vol" min="5" max="100" value="40">
-                  <span class="settings-mono-val" id="set-rain-vol-val">40%</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <section class="settings-section" data-section="settings-data">
           <div class="settings-section-head">
-            <h3 class="settings-group" id="settings-data">Data</h3>
+            <h3 class="settings-group" id="settings-data">Account &amp; Legal</h3>
           </div>
           <div class="setting-list">
-            <div class="setting-row setting-row-stack" data-search="data what we have stored account shortcuts music notes lookups">
-              <div class="tsw-data-inventory">
-                <div class="tsw-data-inv-head">
-                  <div>
-                    <span class="setting-label">Your saved data</span>
-                    <p class="tsw-data-inv-sub" id="settings-data-inv-sub">Only the essentials needed to run your setup.</p>
-                  </div>
-                  <button type="button" class="settings-btn" id="settings-data-refresh-btn">Refresh</button>
-                </div>
-                <div class="tsw-data-sheet" id="settings-data-grid"></div>
-              </div>
-            </div>
             <div class="setting-row" data-search="delete data clear wipe reset default keep profile shortcuts music notes">
               <div class="setting-info">
-                <span class="setting-label">Delete data &amp; reset</span>
-                <p class="tsw-data-inv-sub">Resets your settings, shortcuts, playlists, notes, and recent lookups back to default without deleting your profile.</p>
+                <span class="setting-label">Reset data &amp; settings</span>
+                <p class="setting-hint">Restores defaults without deleting your profile.</p>
                 <p class="settings-data-status settings-inline-status" id="settings-wipe-status" role="status" aria-live="polite"></p>
               </div>
               <div class="setting-control">
                 <button type="button" class="settings-btn danger" id="settings-wipe-data-btn">Reset to default</button>
               </div>
             </div>
-            <div class="setting-row setting-row-stack" data-search="backup export import encrypted json tsw settings privacy">
-              <div class="setting-info">
-                <span class="setting-label">Encrypted backups</span>
-                <p class="settings-data-status settings-inline-status" id="settings-data-status" role="status" aria-live="polite"></p>
-              </div>
-              <div class="setting-control">
-                <button type="button" class="settings-btn" id="settings-export-btn">Download backup</button>
-                <button type="button" class="settings-btn" id="settings-import-btn">Import backup</button>
-                <input type="file" id="settings-import-file" accept=".tsw,.json,application/json" hidden>
-                <button type="button" class="settings-btn" id="settings-privacy-btn">Privacy policy</button>
-              </div>
-            </div>
             <div class="setting-row" data-search="delete profile account erase remove 7 days">
               <div class="setting-info">
                 <span class="setting-label">Delete profile</span>
-                <p class="tsw-data-inv-sub">Permanently removes your profile and all saved data after 7 days.</p>
+                <p class="setting-hint">Permanently removes your profile and saved data after 7 days.</p>
               </div>
               <div class="setting-control">
                 <button type="button" class="settings-btn danger" id="settings-delete-profile-btn">Delete profile</button>
               </div>
             </div>
-            <div class="setting-row" data-search="install app pwa home screen">
-              <div class="setting-info">
-                <span class="setting-label">Install TSW v2</span>
-              </div>
-              <div class="setting-control">
-                <button type="button" class="settings-primary-btn" id="install-btn" hidden>Install app</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="settings-section" data-section="settings-legal">
-          <div class="settings-section-head">
-            <h3 class="settings-group" id="settings-legal">Legal</h3>
-          </div>
-          <div class="setting-list" style="padding: 1rem;">
-            <div class="setting-row setting-row-stack" style="border:0;padding:0;" data-search="legal privacy policy terms of service tos arbitration delaware cookies ads contact email">
+            <div class="setting-row setting-row-stack" data-search="legal privacy policy terms of service tos arbitration delaware cookies ads contact email">
               <div class="tsw-legal-tabs" role="tablist" aria-label="Legal documents" data-legal-group="settings">
                 <button type="button" class="tsw-legal-tab active" role="tab" aria-selected="true" data-legal-tab="privacy">Privacy Policy</button>
                 <button type="button" class="tsw-legal-tab" role="tab" aria-selected="false" data-legal-tab="terms">Terms of Service</button>
@@ -9028,6 +10342,31 @@ html.reduced-motion .overlay:not([hidden]) .panel {
     </div>
     <div class="pbody" id="tab-updates">
       <div class="log-list">
+        <article class="log-entry">
+          <div class="log-entry-head">
+            <div class="log-entry-info">
+              <div class="log-entry-title-row">
+                <span class="log-entry-ver">TSW v2 1.8.1</span>
+                <span class="log-entry-tag">Mobile Redesign, Panic Cloak &amp; App Install</span>
+              </div>
+              <div class="log-entry-date">December 2026</div>
+              <p class="log-entry-brief">Rebuilt mobile navigation with a clean 4-icon bottom bar and roomier screens everywhere, added quick mobile panic cloak gestures, and launched Install App (PWA) support.</p>
+            </div>
+            <button type="button" class="log-detail-btn" aria-expanded="false" aria-controls="log-d-181">
+              <span class="log-detail-label">Details</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            </button>
+          </div>
+          <div class="log-entry-details" id="log-d-181" hidden>
+            <ul>
+              <li><b>Mobile Bottom Bar &amp; Apps Sheet</b>: Removed the sidebar on phones and added a clean 4-icon bottom bar (Home, G@mes, Profile, and Apps &amp; All Tabs) with a slide-up launcher for open tabs and every other page.</li>
+              <li><b>Less Crammed Mobile Screens</b>: Opened up spacing and touch targets across Home, the mobile browser bar, G@mes, Chat, Profile, Settings, and Apps so everything feels comfortable on smaller screens.</li>
+              <li><b>Mobile Panic Cloak</b>: Triple-tap the bottom bar anytime to instantly raise your Screen Cloak decoy, use the 1-tap Panic Cloak tile in the Apps sheet, or enable Shake-to-Cloak inside Screen Cloak settings.</li>
+              <li><b>Install App (PWA)</b>: Added an Install App option in Apps Hub and the mobile Apps sheet with one-tap Android/desktop install, a quick iOS Safari Home Screen guide, updated app icons, and an offline status notice.</li>
+              <li><b>Security &amp; Backend Fixes</b>: Hardened proxy relay host checks, upgraded core server packages, and improved search logging reliability.</li>
+            </ul>
+          </div>
+        </article>
         <article class="log-entry">
           <div class="log-entry-head">
             <div class="log-entry-info">
@@ -9760,9 +11099,80 @@ html.reduced-motion .overlay:not([hidden]) .panel {
             <input id="cloak-app-pin" type="tel" inputmode="numeric" maxlength="8" placeholder="2026" autocomplete="off">
           </div>
         </div>
+        <div class="cloak-app-row">
+          <div class="cloak-app-row-info">
+            <label class="cloak-app-row-title" for="cloak-app-mob-triple">Mobile triple-tap panic cloak</label>
+            <span class="cloak-app-row-hint">Tap the bottom navigation bar 3 times quickly to instantly raise Screen Cloak.</span>
+          </div>
+          <div class="cloak-app-row-controls">
+            <input type="checkbox" class="tsw-switch" id="cloak-app-mob-triple" role="switch" checked>
+          </div>
+        </div>
+        <div class="cloak-app-row">
+          <div class="cloak-app-row-info">
+            <label class="cloak-app-row-title" for="cloak-app-mob-shake">Mobile shake-to-cloak</label>
+            <span class="cloak-app-row-hint">Give your phone a quick firm shake to cloak instantly (uses device motion sensor).</span>
+          </div>
+          <div class="cloak-app-row-controls">
+            <input type="checkbox" class="tsw-switch" id="cloak-app-mob-shake" role="switch">
+          </div>
+        </div>
       </div>
 
-      <p class="cloak-app-note">Unlock anytime with your toggle key, double-press Esc, or double-click the subtle footer text in any decoy view.</p>
+      <p class="cloak-app-note">Unlock anytime with your toggle key, double-press Esc, enter your Calculator PIN, or triple-tap the subtle footer text in any decoy view.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Install App (PWA) Modal -->
+<div class="overlay" id="pwa-install-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pwa-install-title">
+  <div class="panel apps-tool-panel">
+    <div class="phead">
+      <div>
+        <h2 id="pwa-install-title">Install App (PWA)</h2>
+        <span class="apps-tool-meta">Add NumberPath to your home screen for a clean full-screen app experience</span>
+      </div>
+      <button type="button" data-close aria-label="Close Install App">&times;</button>
+    </div>
+    <div class="pbody apps-tool-body">
+      <div class="cloak-app-hero">
+        <div class="cloak-app-hero-info">
+          <strong id="pwa-status-title">Ready to Install</strong>
+          <span id="pwa-status-sub">Install directly to your phone or desktop home screen.</span>
+        </div>
+        <button type="button" id="pwa-install-action-btn" class="apps-btn-primary">Install App</button>
+      </div>
+
+      <div class="pwa-guide-card" id="pwa-ios-guide" hidden>
+        <h4>Install on iPhone / iPad (Safari)</h4>
+        <ol class="pwa-guide-steps">
+          <li>Tap the <strong>Share</strong> button in Safari&rsquo;s toolbar.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="pwa-guide-card" id="pwa-browser-guide" hidden>
+        <h4>Install from Browser Menu</h4>
+        <ol class="pwa-guide-steps">
+          <li>Open your browser&rsquo;s menu (<strong>&vellip;</strong> or address bar install icon).</li>
+          <li>Choose <strong>Install App</strong> or <strong>Add to Home Screen</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="pwa-perks-grid">
+        <div class="pwa-perk">
+          <strong>Full-Screen View</strong>
+          <span>Hides browser toolbars for more space while browsing and playing.</span>
+        </div>
+        <div class="pwa-perk">
+          <strong>1-Tap Launch</strong>
+          <span>Opens directly from your home screen with a discreet icon.</span>
+        </div>
+        <div class="pwa-perk">
+          <strong>Offline Notice</strong>
+          <span>Alerts you cleanly if your connection drops mid-session.</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -10963,6 +12373,13 @@ html[data-theme="light"] .tsw-toast-item.is-ok{background:#f0fdf4;border-color:#
           </span>
           <span class="admin-nav-count" id="admin-nav-activity-badge">--</span>
         </button>
+        <button type="button" class="admin-nav-item" data-admin-tab="vip">
+          <span class="admin-nav-item-main">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            <span>VIP Codes</span>
+          </span>
+          <span class="admin-nav-count" id="admin-nav-vip-badge">--</span>
+        </button>
         <button type="button" class="admin-nav-item" data-admin-tab="roles">
           <span class="admin-nav-item-main">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -11173,26 +12590,161 @@ html[data-theme="light"] .tsw-toast-item.is-ok{background:#f0fdf4;border-color:#
           <div class="admin-view-header">
             <div>
               <h3 class="admin-view-title">Account Search Log</h3>
-              <p class="admin-view-meta">Recent searches and sites opened by signed-in accounts through the proxy.</p>
+              <p class="admin-view-meta" id="admin-activity-summary">Full history of signed-in searches and sites with categories, user lookup, and daily usage.</p>
             </div>
-            <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
-              <input id="admin-activity-search" type="search" placeholder="Filter by @user, query, or site…" class="admin-input-clean" style="min-width:210px;">
+            <div style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;">
               <button type="button" id="admin-activity-refresh" class="admin-act-btn secondary">Refresh</button>
               <button type="button" id="admin-activity-clear" class="admin-act-btn secondary" style="color:#f87171;">Clear Log</button>
             </div>
           </div>
+
+          <!-- Daily Usage Analytics Strip -->
+          <div class="admin-act-days-panel" id="admin-activity-days-panel">
+            <div class="admin-act-days-head">
+              <span class="admin-act-days-title" id="admin-activity-days-title">Daily Search Usage (click a day to filter)</span>
+              <button type="button" id="admin-activity-peak-btn" class="admin-act-peak-btn" hidden>Peak Day</button>
+            </div>
+            <div class="admin-act-chart" id="admin-activity-days-chart" role="list" aria-label="Daily search volume">
+              <div style="font-size:.76rem;color:#7c8798;align-self:center;">Loading daily usage…</div>
+            </div>
+          </div>
+
+          <!-- Filter Toolbar: User Autocomplete Dropdown + Keyword Search + Day Picker -->
+          <div class="admin-act-toolbar">
+            <div class="admin-user-combo" id="admin-activity-user-combo">
+              <div class="admin-user-combo-wrap">
+                <input
+                  id="admin-activity-user-input"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="All users (type or pick @user)…"
+                  class="admin-input-clean admin-user-combo-input"
+                  aria-label="Filter by username"
+                  aria-expanded="false"
+                  aria-controls="admin-activity-user-dropdown"
+                >
+                <button type="button" id="admin-activity-user-clear" class="admin-user-combo-clear" title="Clear user filter" aria-label="Clear user filter" hidden>×</button>
+              </div>
+              <div id="admin-activity-user-dropdown" class="admin-user-dropdown" role="listbox" hidden></div>
+            </div>
+
+            <input id="admin-activity-search" type="search" placeholder="Search queries or URLs…" class="admin-input-clean" style="flex:1 1 190px;min-width:170px;">
+
+            <div class="admin-act-day-wrap">
+              <input id="admin-activity-day" type="date" class="admin-input-clean admin-act-date-input" aria-label="Filter by day">
+              <button type="button" id="admin-activity-day-clear" class="admin-act-btn secondary" hidden>All Days</button>
+            </div>
+          </div>
+
+          <!-- Category Filter Tabs -->
+          <div class="admin-act-cats" id="admin-activity-cats" role="tablist" aria-label="Search categories">
+            <button type="button" class="admin-act-cat-btn active" data-cat="all" role="tab" aria-selected="true">All <span class="admin-act-cat-cnt" data-cat-count="all">0</span></button>
+            <button type="button" class="admin-act-cat-btn" data-cat="nsfw" role="tab" aria-selected="false">NSFW <span class="admin-act-cat-cnt" data-cat-count="nsfw">0</span></button>
+            <button type="button" class="admin-act-cat-btn" data-cat="games" role="tab" aria-selected="false">Games <span class="admin-act-cat-cnt" data-cat-count="games">0</span></button>
+            <button type="button" class="admin-act-cat-btn" data-cat="school" role="tab" aria-selected="false">School <span class="admin-act-cat-cnt" data-cat-count="school">0</span></button>
+            <button type="button" class="admin-act-cat-btn" data-cat="social" role="tab" aria-selected="false">Social &amp; Media <span class="admin-act-cat-cnt" data-cat-count="social">0</span></button>
+          </div>
+
           <div class="admin-table-wrap">
             <table class="admin-table">
               <thead>
                 <tr>
                   <th>Account</th>
                   <th>Search / Site</th>
+                  <th>Category</th>
                   <th>Status</th>
                   <th style="text-align:right;">Time</th>
                 </tr>
               </thead>
               <tbody id="admin-activity-tbody">
-                <tr><td colspan="4" style="text-align:center;color:#7c8798;padding:2rem;">Loading search log…</td></tr>
+                <tr><td colspan="5" style="text-align:center;color:#7c8798;padding:2rem;">Loading search log…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="admin-act-footer" id="admin-activity-footer">
+            <span id="admin-activity-showing">Showing 0 entries</span>
+            <button type="button" id="admin-activity-load-more" class="admin-act-btn secondary" hidden>Load More</button>
+          </div>
+        </div>
+
+        <!-- TAB 6: VIP Codes (Expiring & Per-User Access Codes) -->
+        <div id="admin-pane-vip" class="admin-tab-pane">
+          <div class="admin-view-header">
+            <div>
+              <h3 class="admin-view-title">VIP Access Codes</h3>
+              <p class="admin-view-meta">Generate expiring, limited-use, or user-locked VIP codes · Revoke any code instantly</p>
+            </div>
+            <button type="button" id="admin-vip-refresh-btn" class="admin-act-btn secondary">Refresh</button>
+          </div>
+
+          <div class="admin-vip-default-card">
+            <div class="admin-vip-default-info">
+              <div class="admin-vip-default-title">
+                <span>Built-In Default Code</span>
+                <span class="admin-vip-pill" id="admin-vip-default-pill">Active</span>
+              </div>
+              <p class="admin-vip-default-sub">Default universal bypass stays active unless you switch it off here.</p>
+            </div>
+            <label class="admin-vip-switch-wrap">
+              <input type="checkbox" class="tsw-switch" id="admin-vip-default-toggle" role="switch" checked>
+            </label>
+          </div>
+
+          <form class="admin-vip-gen-card" id="admin-vip-gen-form">
+            <div class="admin-vip-gen-grid">
+              <div class="admin-vip-field">
+                <label for="admin-vip-duration">Duration</label>
+                <select id="admin-vip-duration" class="admin-input-clean">
+                  <option value="24h">24 Hours</option>
+                  <option value="7d" selected>7 Days</option>
+                  <option value="30d">30 Days</option>
+                  <option value="lifetime">Lifetime</option>
+                </select>
+              </div>
+              <div class="admin-vip-field">
+                <label for="admin-vip-max-uses">Max Uses</label>
+                <select id="admin-vip-max-uses" class="admin-input-clean">
+                  <option value="1" selected>1 Use</option>
+                  <option value="3">3 Uses</option>
+                  <option value="10">10 Uses</option>
+                  <option value="0">Unlimited</option>
+                </select>
+              </div>
+              <div class="admin-vip-field">
+                <label for="admin-vip-custom">Custom Code (optional)</label>
+                <input id="admin-vip-custom" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Auto (TSW-XXXX-XXXX)" class="admin-input-clean">
+              </div>
+              <div class="admin-vip-field">
+                <label for="admin-vip-label">Note / Ticket (optional)</label>
+                <input id="admin-vip-label" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Discord #104" class="admin-input-clean">
+              </div>
+            </div>
+            <div class="admin-vip-gen-foot">
+              <label class="admin-vip-lock-check">
+                <input type="checkbox" id="admin-vip-lock-user" checked>
+                <span>Lock to first signed-in user who redeems it</span>
+              </label>
+              <button type="submit" id="admin-vip-create-btn" class="admin-act-btn primary">Generate Code</button>
+            </div>
+            <div id="admin-vip-gen-msg" class="admin-vip-gen-msg" role="status" aria-live="polite"></div>
+          </form>
+
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Bound User / Note</th>
+                  <th>Uses</th>
+                  <th>Expires</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-vip-tbody">
+                <tr><td colspan="6" style="text-align:center;color:#7c8798;padding:2rem;">Loading VIP codes…</td></tr>
               </tbody>
             </table>
           </div>
@@ -11318,8 +12870,9 @@ html[data-theme="light"] .tsw-toast-item.is-ok{background:#f0fdf4;border-color:#
 
 <main id="home">
   <div class="hero">
+    <div class="ny-kicker" aria-label="Happy New Year 2027"><span class="ny-star" aria-hidden="true">&#10022;</span><span>HAPPY NEW YEAR</span><span class="ny-year">2027</span><span class="ny-star" aria-hidden="true">&#10022;</span></div>
     <h1 class="mark"><span class="logo-initial">T<span class="santa-hat" aria-hidden="true"><svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="tswHatBody" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#f24955"/><stop offset=".38" stop-color="#cc1e2e"/><stop offset=".75" stop-color="#960f1e"/><stop offset="1" stop-color="#5d0610"/></radialGradient><linearGradient id="tswHatTail" x1=".1" y1="0" x2=".95" y2="1"><stop offset="0" stop-color="#b81727"/><stop offset=".55" stop-color="#890c19"/><stop offset="1" stop-color="#57050d"/></linearGradient><linearGradient id="tswHatSheen" x1=".1" y1=".1" x2=".8" y2=".85"><stop offset="0" stop-color="#ff9ca1" stop-opacity=".46"/><stop offset=".45" stop-color="#ef4753" stop-opacity=".16"/><stop offset="1" stop-color="#8b0e1b" stop-opacity="0"/></linearGradient><radialGradient id="tswFurGrad" cx="46%" cy="26%" r="76%"><stop offset="0" stop-color="#ffffff"/><stop offset=".52" stop-color="#f8f4ec"/><stop offset=".84" stop-color="#dfd8cc"/><stop offset="1" stop-color="#bbb3a5"/></radialGradient><radialGradient id="tswPomGrad" cx="38%" cy="30%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset=".52" stop-color="#f7f2e8"/><stop offset=".85" stop-color="#dad2c6"/><stop offset="1" stop-color="#b4aca0"/></radialGradient><filter id="tswSoftBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.5"/></filter></defs><!-- Velvet drooping tail behind front fold --><path d="M54 11c24-2 45 13 49 41l-11 4c-4-16-16-26-36-28Z" fill="url(#tswHatTail)"/><!-- Soft highlight on upper arch of drooping tail --><path d="M61 13c18 2 33 13 38 34-4-14-16-24-35-28Z" fill="#e03240" opacity=".42"/><!-- Deep shadow under the fold where tail tucks behind crown --><path d="M58 21c12 3 23 11 30 23-5-8-14-14-27-16Z" fill="#3a0308" opacity=".62" filter="url(#tswSoftBlur)"/><!-- Main plush velvet crown --><path d="M14 66C18 35 36 12 58 10c12 0 18 7 15 17-3 10-7 19 6 33-20 9-46 11-65 6Z" fill="url(#tswHatBody)"/><!-- Velvet sheen along left/top dome --><path d="M20 60C23 37 38 18 56 14c7-1 12 2 12 8-1 7-6 15-4 24 1 6 5 11 9 14-16 6-36 7-53 0Z" fill="url(#tswHatSheen)"/><!-- Natural fabric gather creases above cuff --><path d="M26 65c6-10 10-19 10-28-1 10 0 19 3 28Z" fill="#54050d" opacity=".32"/><path d="M50 66c2-8 6-15 13-20-4 7-6 13-5 19Z" fill="#54050d" opacity=".3"/><!-- Contact shadow cast by crown onto fur cuff --><path d="M13 64c20 6 46 4 66-5 2 3-1 6-6 8-20 8-44 9-61 3-3-1-2-5 1-6Z" fill="#220507" opacity=".36" filter="url(#tswSoftBlur)"/><!-- Plush scalloped fur cuff hugging the T --><path d="M10 69c-4-4-3-10 3-12 4-4 10-4 15-1 5-3 12-3 17 0 6-3 13-3 18-1 5-3 11-3 16 0 5-2 10 1 10 6 1 5-3 10-9 11-5 3-12 4-18 2-6 3-14 4-21 2-6 3-14 3-20 0-5 2-11 0-12-5 0-1 0-2 1-2Z" fill="url(#tswFurGrad)"/><!-- Soft illuminated fur wisps along top cuff edge --><path d="M14 63c5-3 12-3 17-1M37 61c6-3 13-3 19-1M60 60c6-3 12-3 17-1" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/><!-- Soft ambient shadow along bottom of fur cuff --><path d="M12 73c18 6 49 5 69-5 3-1 5-3 6-6-2 4-7 7-13 9-19 7-44 8-60 2-3-1-4-3-4-5 0 2 1 4 2 5Z" fill="#a8a094" opacity=".58"/><!-- Fluffy scalloped pom-pom at tip --><path d="M90 54c-1-5 3-9 8-9 3-4 9-3 11 1 5 1 7 6 5 10 2 5-2 10-7 10-3 4-9 3-12-1-4-1-7-6-5-11Z" fill="url(#tswPomGrad)"/><path d="M93 50c3-3 8-4 12-1M109 53c2 3 1 7-1 10" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/><path d="M91 59c3 5 10 7 16 2-3 4-11 5-16-2Z" fill="#a59d90" opacity=".5"/></svg></span></span>SW<b>v2</b></h1>
-    <p class="clock" id="clock">Merry Christmas!</p>
+    <p class="clock" id="clock">Happy New Year 2027!</p>
     <div class="weather-overlay" id="home-weather" role="status"></div>
     <div class="search-lights-wrap">
       <div class="search-lights-layer search-lights-back" id="home-lights-back" aria-hidden="true"></div>
@@ -15328,7 +16881,7 @@ html.reduced-motion *::after {
 
 <!-- Runtime boot: loads core, controller, and transport in order. -->
 <script src="/app/boot.js"></script>
-<script src="/app/runtime.js?v=8"></script>
+<script src="/app/runtime.js?v=9"></script>
 
 <script>
 
@@ -16938,13 +18491,14 @@ store.remove = store.del;
         }
       }
     }
+    var isNewYearSky = document.documentElement.classList.contains('tsw-newyear');
     if (o.bg === 'ice') drawWaves(t);
     else if (o.bg === 'aurora') drawAurora(t);
     else if (o.bg === 'mesh') drawMesh(t);
     else if (o.bg === 'rain') drawRain(t);
     else if (o.bg === 'city') drawCity(t);
     else if (o.bg === 'ocean') drawOcean(t);
-    if (se === 'snow') {
+    if (!isNewYearSky && se === 'snow') {
       if (o.bg === 'stars' || o.bg === 'aurora' || o.bg === 'ice') drawWinterTrees(pX, t);
       var breeze = Math.sin(t * 0.00024) * 0.34;
       if (!still) {
@@ -17054,15 +18608,84 @@ store.remove = store.del;
         g.fillRect(spk.x, spk.y, 1.5, 1.5);
       }
     }
-    var allowWinterSleigh = se === 'snow' && (o.bg === 'stars' || o.bg === 'aurora' || o.bg === 'ice');
+    var allowWinterSleigh = !isNewYearSky && se === 'snow' && (o.bg === 'stars' || o.bg === 'aurora' || o.bg === 'ice');
     updateAndDrawSleigh(t, dt, allowWinterSleigh);
     if (presents.length || giftBursts.length) {
       updateAndDrawPresents(t, dt);
+    }
+    if (isNewYearSky && !still) {
+      updateAndDrawNewYearFireworks(t, stepMul);
     }
     if (o.bg === 'stars' && !still && o.saucer) {
       drawCosmicSaucer(t, stepMul);
     }
     skyRafId = skyActiveCached ? requestAnimationFrame(frame) : 0;
+  }
+  /* Subtle New Year's 2027 champagne & starlight firework bursts */
+  var nyBursts = [];
+  var nySparks = [];
+  var nyNextBurstAt = 0;
+  var NY_PALETTES = [
+    ['#fff7d6', '#f4c96b', '#e5a93c'],
+    ['#ffffff', '#bae6fd', '#f4c96b'],
+    ['#fef3c7', '#fde68a', '#fbbf24'],
+    ['#f5f3ff', '#e9d5ff', '#f4c96b']
+  ];
+  function spawnNewYearBurst(cx, cy, count) {
+    var pal = NY_PALETTES[Math.floor(Math.random() * NY_PALETTES.length)];
+    var n = count || (26 + Math.floor(Math.random() * 14));
+    nyBursts.push({ x: cx, y: cy, life: 0, max: 20, col: pal[0] });
+    for (var k = 0; k < n; k++) {
+      var ang = (Math.PI * 2 * k) / n + (Math.random() - 0.5) * 0.16;
+      var spd = 0.85 + Math.random() * 2.55;
+      nySparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 1.1 + Math.random() * 1.4,
+        col: pal[k % pal.length],
+        life: 0,
+        max: 48 + Math.random() * 30
+      });
+    }
+    if (nySparks.length > 260) nySparks.splice(0, nySparks.length - 260);
+  }
+  function updateAndDrawNewYearFireworks(t, stepMul) {
+    if (!nyNextBurstAt) nyNextBurstAt = t + 1100;
+    if (t >= nyNextBurstAt) {
+      var bx = w * (0.14 + Math.random() * 0.72);
+      var by = h * (0.12 + Math.random() * 0.34);
+      spawnNewYearBurst(bx, by, 28);
+      nyNextBurstAt = t + 2900 + Math.random() * 2800;
+    }
+    for (var bi = nyBursts.length - 1; bi >= 0; bi--) {
+      var b = nyBursts[bi];
+      b.life += stepMul;
+      if (b.life >= b.max) { nyBursts.splice(bi, 1); continue; }
+      var bf = 1 - b.life / b.max;
+      g.globalAlpha = bf * 0.32;
+      g.fillStyle = b.col;
+      g.beginPath();
+      g.arc(b.x, b.y, 4 + (1 - bf) * 26, 0, 6.2832);
+      g.fill();
+    }
+    for (var si = nySparks.length - 1; si >= 0; si--) {
+      var sp = nySparks[si];
+      sp.x += sp.vx * stepMul;
+      sp.y += sp.vy * stepMul;
+      sp.vx *= Math.pow(0.972, stepMul);
+      sp.vy = sp.vy * Math.pow(0.972, stepMul) + 0.022 * stepMul;
+      sp.life += stepMul;
+      if (sp.life >= sp.max) { nySparks.splice(si, 1); continue; }
+      var sf = 1 - sp.life / sp.max;
+      g.globalAlpha = sf * 0.85;
+      g.fillStyle = sp.col;
+      g.beginPath();
+      g.arc(sp.x, sp.y, sp.r * (0.45 + sf * 0.55), 0, 6.2832);
+      g.fill();
+    }
+    g.globalAlpha = 1;
   }
   var skyRafId = 0;
   var skyActiveCached = true;
@@ -17134,6 +18757,9 @@ store.remove = store.del;
           return;
         }
       }
+    }
+    if (document.documentElement.classList.contains('tsw-newyear')) {
+      spawnNewYearBurst(ev.clientX, ev.clientY, 34);
     }
     var o = opt();
     if (o.bg === 'ice') { ripples.push({ x: ev.clientX, y: ev.clientY, a: 42, age: 0 }); if (ripples.length > 14) ripples.shift(); return; }
@@ -17250,12 +18876,12 @@ store.remove = store.del;
   ];
 
   var hints = [
-    "Merry Christmas!",
-    "Tip: Click a falling present from Santa’s sleigh for a surprise",
+    "Happy New Year 2027!",
+    "Tip: Click anywhere on the sky to launch a 2027 firework",
+    "Tip: Built-in Ad & Popup Blocker is active — toggle it anytime in Settings",
     "Tip: Open Apps in the sidebar for Screen Cloak, Code Lab, Notes & Timer",
     "Tip: Switch between multiple AI models inside TSW AI",
     "Tip: Music stays playing in a mini-player even when you tab out",
-    "Tip: Hover any app card to pin it right onto your sidebar",
     "Tip: Hit Escape or your panic key to disguise this tab instantly",
     "Tip: Shortcuts, themes, and sidebar pins sync to your account"
   ];
@@ -17726,7 +19352,7 @@ var STATUS_NOTICE = '';
   var ov = $('settings');
   var ENGINES = { ddg: 'https://duckduckgo.com/?q=', google: 'https://www.google.com/search?q=', bing: 'https://www.bing.com/search?q=',
                   brave: 'https://search.brave.com/search?q=', startpage: 'https://www.startpage.com/sp/search?query=' };
-  var ACCENTS = { holiday: '#c9454e', blue: '#5aa2ff', green: '#46d38a', pink: '#ff6fb1', orange: '#ff9a4d', violet: '#a78bfa' };
+  var ACCENTS = { newyear: '#f4c96b', holiday: '#c9454e', blue: '#5aa2ff', green: '#46d38a', pink: '#ff6fb1', orange: '#ff9a4d', violet: '#a78bfa' };
   var BGS = ['stars', 'solid', 'video', 'ice', 'aurora', 'mesh'];
   var ICONS = {
     schoology: "https://www.google.com/s2/favicons?domain=schoology.com&sz=64",
@@ -17751,28 +19377,34 @@ var STATUS_NOTICE = '';
     globe: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%235aa2ff' stroke-width='2.5'/%3E%3Cpath d='M4 16h24M16 4c-6 7-6 17 0 24M16 4c6 7 6 17 0 24' fill='none' stroke='%235aa2ff' stroke-width='2'/%3E%3C/svg%3E",
     blank: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3C/svg%3E"
   };
-  var D = { engine: 'ddg', stars: true, shoot: false, saucer: false, title: '', icon: 'default', disguise: 'none', bg: 'stars', season: 'snow', solid: '#0a0f1c',
-            vsrc: 'site', vbright: 60, accent: 'holiday', clock: '12', panel: 'standard', theme: 'dark', rain: false, rainVol: 40, reducedMotion: false, panicKey: '', panicUrl: '',
+  var D = { engine: 'ddg', stars: true, shoot: false, saucer: false, title: '', icon: 'default', disguise: 'none', bg: 'stars', season: 'off', solid: '#0a0f1c',
+            vsrc: 'site', vbright: 60, accent: 'newyear', newYear: true, clock: '12', panel: 'standard', theme: 'dark', rain: false, rainVol: 40, reducedMotion: false, panicKey: '', panicUrl: '',
             aboutBlankAuto: false, aboutBlankRedirect: false, numberpathCover: false,
             cloakPreset: 'calculator', cloakKey: '`', cloakOnLoad: false, cloakBlur: false, cloakMute: true, cloakPin: '2026',
             proxyTransport: 'auto', proxyWispMode: 'builtin', proxyWispCustom: '', proxyCodec: 'plain', proxyConnections: 'balanced', proxyAutoRetry: true };
   var cfg = {};
   Object.keys(D).forEach(function (k) { cfg[k] = store.get('tsw.' + k, D[k]); });
-  /* Restore original classic holiday look for any browser that previously ran the temporary modern migration. */
-  if (!store.get('tsw.restore_classic_ui_v1', false)) {
-    if (store.get('tsw.modern_studio_v1', false) || cfg.bg === 'horizon' || cfg.bg === 'studio') {
-      cfg.bg = 'stars'; cfg.season = 'snow'; cfg.stars = true; cfg.accent = 'holiday'; cfg.solid = '#0a0f1c';
-      store.set('tsw.bg', 'stars'); store.set('tsw.season', 'snow'); store.set('tsw.stars', true);
-      store.set('tsw.accent', 'holiday'); store.set('tsw.solid', '#0a0f1c');
-    }
-    store.set('tsw.restore_classic_ui_v1', true);
+  /* Activate New Year's 2027 Midnight Champagne theme by default once for existing visitors */
+  if (!store.get('tsw.newyear_2027_init_v1', false)) {
+    cfg.newYear = true;
+    cfg.accent = 'newyear';
+    cfg.bg = 'stars';
+    cfg.stars = true;
+    cfg.season = 'off';
+    store.set('tsw.newYear', true);
+    store.set('tsw.accent', 'newyear');
+    store.set('tsw.bg', 'stars');
+    store.set('tsw.stars', true);
+    store.set('tsw.season', 'off');
+    store.set('tsw.newyear_2027_init_v1', true);
   }
+  cfg.newYear = cfg.newYear !== false;
   if (!ENGINES[cfg.engine]) cfg.engine = 'ddg';
   if (!ICONS[cfg.icon]) cfg.icon = 'default';
   if (['none','tsw','schoology','classroom','docs','canvas','khan','clever','powerschool','quizlet','edpuzzle','ixl','nearpod','moodle','teams','seesaw','amplify','savvas','mhe'].indexOf(cfg.disguise) < 0) cfg.disguise = 'none';
   if (BGS.indexOf(cfg.bg) < 0) cfg.bg = 'stars';
-  if (['auto', 'snow', 'bats', 'off'].indexOf(cfg.season) < 0) cfg.season = 'snow';
-  if (!ACCENTS[cfg.accent]) cfg.accent = 'holiday';
+  if (['auto', 'snow', 'bats', 'off'].indexOf(cfg.season) < 0) cfg.season = 'off';
+  if (!ACCENTS[cfg.accent]) cfg.accent = 'newyear';
   if (['standard', 'glass'].indexOf(cfg.panel) < 0) cfg.panel = 'standard';
   if (['12', '24', 'off'].indexOf(cfg.clock) < 0) cfg.clock = '12';
   if (['dark', 'light'].indexOf(cfg.theme) < 0) cfg.theme = 'dark';
@@ -18061,14 +19693,15 @@ var STATUS_NOTICE = '';
   }
 
   function apply() {
-    var c = ACCENTS[cfg.accent] || ACCENTS.holiday, root = document.documentElement.style;
+    var c = ACCENTS[cfg.accent] || ACCENTS.newyear, root = document.documentElement.style;
     root.setProperty('--blue', c);
-    root.setProperty('--blue-dim', cfg.accent === 'holiday' ? '#7c2a32' : mix(c, '#000000', .45));
-    root.setProperty('--blue-hi', cfg.accent === 'holiday' ? '#ebb173' : mix(c, '#ffffff', .25));
+    root.setProperty('--blue-dim', cfg.accent === 'newyear' ? '#9c7426' : (cfg.accent === 'holiday' ? '#7c2a32' : mix(c, '#000000', .45)));
+    root.setProperty('--blue-hi', cfg.accent === 'newyear' ? '#fff2c6' : (cfg.accent === 'holiday' ? '#ebb173' : mix(c, '#ffffff', .25)));
     document.documentElement.classList.toggle('glass-panels', cfg.panel === 'glass');
     document.documentElement.classList.toggle('reduced-motion', !!cfg.reducedMotion);
+    document.documentElement.classList.toggle('tsw-newyear', cfg.newYear !== false);
     document.documentElement.setAttribute('data-theme', cfg.theme || 'dark');
-    window.TSWSky = { stars: !!cfg.stars, shoot: !!cfg.shoot, bg: cfg.bg, season: cfg.season, solid: cfg.solid,
+    window.TSWSky = { stars: !!cfg.stars, shoot: !!cfg.shoot, bg: cfg.bg, season: cfg.newYear !== false ? 'off' : cfg.season, solid: cfg.solid,
                       vsrc: cfg.vsrc, vbright: cfg.vbright, accent: c };
     if (window.TSWKickSky) window.TSWKickSky();
     window.TSWSearch = function () { return ENGINES[cfg.engine]; };
@@ -18096,12 +19729,37 @@ var STATUS_NOTICE = '';
     return k;
   }
 
+  function syncAdBlockUi() {
+    var abSwitch = $('set-adblock');
+    var abCount = $('set-adblock-count');
+    var enabled = window.TSWAdBlock && typeof window.TSWAdBlock.isEnabled === 'function'
+      ? window.TSWAdBlock.isEnabled()
+      : (localStorage.getItem('tsw.adBlock') !== '0');
+    var count = window.TSWAdBlock && typeof window.TSWAdBlock.getBlockedCount === 'function'
+      ? window.TSWAdBlock.getBlockedCount()
+      : (parseInt(localStorage.getItem('tsw.adBlockCount') || '0', 10) || 0);
+    if (abSwitch) abSwitch.checked = !!enabled;
+    if (abCount) abCount.textContent = count.toLocaleString() + ' blocked';
+  }
+  window.addEventListener('tsw-adblock-updated', syncAdBlockUi);
+
   function fill() {
-    $('set-engine').value = cfg.engine; $('set-bg').value = cfg.bg; $('set-season').value = cfg.season;
-    $('set-stars').checked = !!cfg.stars; $('set-shoot').checked = !!cfg.shoot;
-    $('set-title').value = cfg.title; $('set-icon').value = cfg.icon; $('set-disguise').value = cfg.disguise || 'none'; $('set-solid').value = cfg.solid;
-    $('set-vsrc').value = cfg.vsrc; $('set-vbright').value = cfg.vbright; $('set-accent').value = cfg.accent; $('set-clock').value = cfg.clock; $('set-panel').value = cfg.panel;
+    if ($('set-engine')) $('set-engine').value = cfg.engine;
+    if ($('set-bg')) $('set-bg').value = cfg.bg;
+    if ($('set-season')) $('set-season').value = cfg.season;
+    if ($('set-stars')) $('set-stars').checked = !!cfg.stars;
+    if ($('set-shoot')) $('set-shoot').checked = !!cfg.shoot;
+    if ($('set-title')) $('set-title').value = cfg.title;
+    if ($('set-icon')) $('set-icon').value = cfg.icon;
+    if ($('set-disguise')) $('set-disguise').value = cfg.disguise || 'none';
+    if ($('set-solid')) $('set-solid').value = cfg.solid;
+    if ($('set-vsrc')) $('set-vsrc').value = cfg.vsrc;
+    if ($('set-vbright')) $('set-vbright').value = cfg.vbright;
+    if ($('set-accent')) $('set-accent').value = cfg.accent;
+    if ($('set-clock')) $('set-clock').value = cfg.clock;
+    if ($('set-panel')) $('set-panel').value = cfg.panel;
     if ($('set-theme')) $('set-theme').value = cfg.theme || 'dark';
+    if ($('set-newyear')) $('set-newyear').checked = cfg.newYear !== false;
     if ($('set-reduced-motion')) $('set-reduced-motion').checked = !!cfg.reducedMotion;
     if ($('set-rain')) $('set-rain').checked = !!cfg.rain;
     if ($('set-rain-vol')) $('set-rain-vol').value = cfg.rainVol || 40;
@@ -18122,9 +19780,9 @@ var STATUS_NOTICE = '';
     }
     try { window.dispatchEvent(new CustomEvent('tsw:cloakcfg')); } catch (e) {}
     if (isFramedSession()) {
-      setAboutBlankStatus('Running inside an untraceable external cloak frame.', 'ok');
+      setAboutBlankStatus('Running inside an external about:blank cloak.', 'ok');
     } else {
-      setAboutBlankStatus('Ready to launch a cloaked window or thin file.', '');
+      setAboutBlankStatus('Launches TSW inside a clean about:blank tab.', '');
     }
     var panicRecordBtn = $('set-panic-record');
     var panicStatus = $('set-panic-key-status');
@@ -18133,6 +19791,7 @@ var STATUS_NOTICE = '';
     if ($('set-panic-url')) $('set-panic-url').value = cfg.panicUrl || '';
     var rWrap = $('rain-vol-wrap');
     if (rWrap) rWrap.style.display = cfg.rain ? '' : 'none';
+    syncAdBlockUi();
     syncDynamicControls();
   }
 
@@ -18362,7 +20021,49 @@ var STATUS_NOTICE = '';
       put('rainVol', parseInt(this.value, 10));
     });
   }
-  $('set-bg').addEventListener('change', function () {
+  if ($('set-adblock')) {
+    $('set-adblock').addEventListener('change', function () {
+      var on = !!this.checked;
+      if (window.TSWAdBlock && typeof window.TSWAdBlock.setEnabled === 'function') {
+        window.TSWAdBlock.setEnabled(on);
+      } else {
+        try { localStorage.setItem('tsw.adBlock', on ? '1' : '0'); } catch (e) {}
+      }
+      syncAdBlockUi();
+    });
+  }
+  if ($('set-adblock-reset')) {
+    $('set-adblock-reset').addEventListener('click', function () {
+      if (window.TSWAdBlock && typeof window.TSWAdBlock.resetCount === 'function') {
+        window.TSWAdBlock.resetCount();
+      } else {
+        try { localStorage.setItem('tsw.adBlockCount', '0'); } catch (e) {}
+      }
+      syncAdBlockUi();
+    });
+  }
+  if ($('settings-pwa-open-btn')) {
+    $('settings-pwa-open-btn').addEventListener('click', function () {
+      if (window.TSWOpenPWAInstall) window.TSWOpenPWAInstall();
+    });
+  }
+  if ($('set-newyear')) {
+    $('set-newyear').addEventListener('change', function () {
+      var on = !!this.checked;
+      cfg.newYear = on;
+      store.set('tsw.newYear', on);
+      if (on && cfg.accent === 'holiday') {
+        cfg.accent = 'newyear';
+        store.set('tsw.accent', 'newyear');
+      } else if (!on && cfg.accent === 'newyear') {
+        cfg.accent = 'blue';
+        store.set('tsw.accent', 'blue');
+      }
+      apply();
+      syncCloudSettings();
+    });
+  }
+  if ($('set-bg')) $('set-bg').addEventListener('change', function () {
     cfg.bg = this.value;
     if (cfg.bg === 'video') {
       cfg.season = 'off';
@@ -18371,44 +20072,44 @@ var STATUS_NOTICE = '';
       store.set('tsw.season', cfg.season);
       store.set('tsw.stars', cfg.stars);
       store.set('tsw.shoot', cfg.shoot);
-      $('set-season').value = cfg.season;
-      $('set-stars').checked = false;
-      $('set-shoot').checked = false;
+      if ($('set-season')) $('set-season').value = cfg.season;
+      if ($('set-stars')) $('set-stars').checked = false;
+      if ($('set-shoot')) $('set-shoot').checked = false;
     }
     store.set('tsw.bg', cfg.bg);
     apply();
     syncCloudSettings();
   });
-  $('set-solid').addEventListener('input', function () { put('solid', this.value); });
-  $('set-vsrc').addEventListener('change', function () { put('vsrc', this.value); });
-  $('set-vbright').addEventListener('input', function () { put('vbright', parseInt(this.value, 10)); });
-  $('set-accent').addEventListener('change', function () { put('accent', this.value); });
-  $('set-panel').addEventListener('change', function () { put('panel', this.value); });
-  $('set-clock').addEventListener('change', function () { put('clock', this.value); });
-  $('set-season').addEventListener('change', function () { put('season', this.value); });
-  $('set-stars').addEventListener('change', function () { put('stars', this.checked); });
-  $('set-shoot').addEventListener('change', function () { put('shoot', this.checked); });
-  $('set-title').addEventListener('input', function () { put('title', this.value.trim()); });
-  $('set-icon').addEventListener('change', function () { put('icon', this.value); });
-  $('set-disguise').addEventListener('change', function () { put('disguise', this.value); });
+  if ($('set-solid')) $('set-solid').addEventListener('input', function () { put('solid', this.value); });
+  if ($('set-vsrc')) $('set-vsrc').addEventListener('change', function () { put('vsrc', this.value); });
+  if ($('set-vbright')) $('set-vbright').addEventListener('input', function () { put('vbright', parseInt(this.value, 10)); });
+  if ($('set-accent')) $('set-accent').addEventListener('change', function () { put('accent', this.value); });
+  if ($('set-panel')) $('set-panel').addEventListener('change', function () { put('panel', this.value); });
+  if ($('set-clock')) $('set-clock').addEventListener('change', function () { put('clock', this.value); });
+  if ($('set-season')) $('set-season').addEventListener('change', function () { put('season', this.value); });
+  if ($('set-stars')) $('set-stars').addEventListener('change', function () { put('stars', this.checked); });
+  if ($('set-shoot')) $('set-shoot').addEventListener('change', function () { put('shoot', this.checked); });
+  if ($('set-title')) $('set-title').addEventListener('input', function () { put('title', this.value.trim()); });
+  if ($('set-icon')) $('set-icon').addEventListener('change', function () { put('icon', this.value); });
+  if ($('set-disguise')) $('set-disguise').addEventListener('change', function () { put('disguise', this.value); });
 
   /* the user's own video, saved on this device */
-  $('vid-file').addEventListener('change', function () {
+  if ($('vid-file')) $('vid-file').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = '';
     var note = $('vid-note');
     if (!f) return;
-    if (!/^video\//.test(f.type)) { note.textContent = 'That file is not a video.'; return; }
-    if (f.size > 300 * 1024 * 1024) { note.textContent = 'That video is over 300 MB. Pick a shorter or smaller one.'; return; }
-    note.textContent = 'Saving ' + f.name + '...';
+    if (!/^video\//.test(f.type)) { if (note) note.textContent = 'That file is not a video.'; return; }
+    if (f.size > 300 * 1024 * 1024) { if (note) note.textContent = 'That video is over 300 MB. Pick a shorter or smaller one.'; return; }
+    if (note) note.textContent = 'Saving ' + f.name + '...';
     window.TSWVideo.save(f).then(function () {
       cfg.vsrc = 'mine'; cfg.bg = 'video'; store.set('tsw.vsrc', 'mine'); store.set('tsw.bg', 'video');
       fill(); apply(); window.TSWVideo.reset();
-      note.textContent = 'Saved ' + f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB).';
-    }, function () { note.textContent = 'Your browser would not let TSW v2 save the video here.'; });
+      if (note) note.textContent = 'Saved ' + f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB).';
+    }, function () { if (note) note.textContent = 'Your browser would not let TSW v2 save the video here.'; });
   });
-  $('vid-remove').addEventListener('click', function () {
-    window.TSWVideo.remove().then(function () { $('vid-note').textContent = 'Your saved video was removed.'; window.TSWVideo.reset(); },
-      function () { $('vid-note').textContent = 'Could not remove it.'; });
+  if ($('vid-remove')) $('vid-remove').addEventListener('click', function () {
+    window.TSWVideo.remove().then(function () { if ($('vid-note')) $('vid-note').textContent = 'Your saved video was removed.'; window.TSWVideo.reset(); },
+      function () { if ($('vid-note')) $('vid-note').textContent = 'Could not remove it.'; });
   });
 
   if ($('set-reset')) {
@@ -24330,6 +26031,7 @@ document.addEventListener('keydown', function (ev) {
     });
 
     positionTabSlider(hadSliderPos);
+    try { window.dispatchEvent(new CustomEvent('tsw-tabs-changed')); } catch (_) {}
   }
 
   function applyDirectionalSlide(el, dir) {
@@ -24363,6 +26065,7 @@ document.addEventListener('keydown', function (ev) {
       });
       positionTabSlider(true);
     }
+    try { window.dispatchEvent(new CustomEvent('tsw-tabs-changed')); } catch (_) {}
 
     var nextTopSurface = tab.isGnm ? 'gnm' : (tab.isHome ? 'home' : 'browse');
     var topSurfaceChanged = nextTopSurface !== prevTopSurface;
@@ -25626,8 +27329,8 @@ document.addEventListener('keydown', function (ev) {
         '<div class="tsw-vip-code-block">' +
           '<label class="tsw-vip-code-label" for="vip-code-' + escVipHtml(tab.id) + '">Access Code</label>' +
           '<form class="tsw-vip-code-form" data-vip-form>' +
-            '<input id="vip-code-' + escVipHtml(tab.id) + '" class="tsw-vip-code-input" type="password" inputmode="numeric" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Enter bypass code" data-vip-input>' +
-            '<button type="submit" class="tsw-vip-action solid">Unlock &rarr;</button>' +
+            '<input id="vip-code-' + escVipHtml(tab.id) + '" class="tsw-vip-code-input" type="text" inputmode="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter VIP code" data-vip-input>' +
+            '<button type="submit" class="tsw-vip-action solid" data-vip-submit>Unlock &rarr;</button>' +
           '</form>' +
           '<div class="tsw-vip-code-msg" data-vip-msg role="status" aria-live="polite"></div>' +
         '</div>' +
@@ -25641,6 +27344,7 @@ document.addEventListener('keydown', function (ev) {
     var copyBtn = page.querySelector('[data-vip-copy]');
     var form = page.querySelector('[data-vip-form]');
     var input = page.querySelector('[data-vip-input]');
+    var submitBtn = page.querySelector('[data-vip-submit]');
     var msgEl = page.querySelector('[data-vip-msg]');
     var homeBtn = page.querySelector('[data-vip-home]');
 
@@ -25660,15 +27364,67 @@ document.addEventListener('keydown', function (ev) {
       });
     }
     if (form && input) {
-      form.addEventListener('submit', function (ev) {
+      var vipBusy = false;
+      form.addEventListener('submit', async function (ev) {
         ev.preventDefault();
+        if (vipBusy) return;
         var entered = String(input.value || '').trim();
-        if (verifyVipBypassCode(entered)) {
+        if (!entered) {
+          input.classList.remove('is-err');
+          void input.offsetWidth;
+          input.classList.add('is-err');
+          if (msgEl) {
+            msgEl.className = 'tsw-vip-code-msg is-err';
+            msgEl.textContent = 'Enter an access code.';
+          }
+          input.focus();
+          return;
+        }
+        vipBusy = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Checking…';
+        }
+        var verified = false;
+        var serverMsg = '';
+        try {
+          var hdrs = { 'Content-Type': 'application/json' };
+          var tok = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+          if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+          var resp = await fetch('/api/vip/verify', {
+            method: 'POST',
+            headers: hdrs,
+            body: JSON.stringify({ code: entered })
+          });
+          var data = await resp.json().catch(function () { return null; });
+          if (data && data.ok) {
+            verified = true;
+            serverMsg = data.message || 'Code accepted. Loading page...';
+          } else if (data && data.message) {
+            serverMsg = data.message;
+          } else {
+            serverMsg = 'Invalid access code.';
+          }
+        } catch (netErr) {
+          // Offline fallback to encrypted local check
+          if (verifyVipBypassCode(entered)) {
+            verified = true;
+            serverMsg = 'Code accepted. Loading page...';
+          } else {
+            serverMsg = 'Could not verify code. Check connection.';
+          }
+        }
+        vipBusy = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = 'Unlock &rarr;';
+        }
+        if (verified) {
           tab.vipUnlocked = true;
           input.classList.remove('is-err');
           if (msgEl) {
             msgEl.className = 'tsw-vip-code-msg is-ok';
-            msgEl.textContent = 'Code accepted. Loading page...';
+            msgEl.textContent = serverMsg;
           }
           setTimeout(function () {
             if (tab.viewEl) tab.viewEl.innerHTML = '';
@@ -25680,7 +27436,7 @@ document.addEventListener('keydown', function (ev) {
           input.classList.add('is-err');
           if (msgEl) {
             msgEl.className = 'tsw-vip-code-msg is-err';
-            msgEl.textContent = 'Invalid access code.';
+            msgEl.textContent = serverMsg || 'Invalid access code.';
           }
           input.select();
         }
@@ -25815,6 +27571,23 @@ document.addEventListener('keydown', function (ev) {
   window.TSWGoHome = goHome;
   window.TSWCreateNewTab = createNewTab;
   window.TSWOpenUrl = openUrl;
+  window.TSWGetTabsState = function () {
+    return {
+      activeTabId: activeTabId,
+      tabs: getOrderedTabs().map(function (t) {
+        return {
+          id: t.id,
+          title: t.title || 'Tab',
+          isHome: !!t.isHome,
+          isGnm: !!t.isGnm,
+          isApp: !!t.isApp,
+          appKey: t.appKey || ''
+        };
+      })
+    };
+  };
+  window.TSWSwitchTab = switchTab;
+  window.TSWCloseTab = closeTab;
 
   function openTab() {
     createNewTab();
@@ -26044,12 +27817,12 @@ document.addEventListener('keydown', function (ev) {
   var logSeen = store.get('tsw_log_seen', '');
   var dot = $('log-whats-new-dot');
   if (dot) {
-    dot.style.display = (logSeen === '1.8') ? 'none' : 'block';
+    dot.style.display = (logSeen === '1.8.1') ? 'none' : 'block';
   }
   var logBtn = $('logbtn');
   if (logBtn) {
     logBtn.addEventListener('click', function () {
-      store.set('tsw_log_seen', '1.8');
+      store.set('tsw_log_seen', '1.8.1');
       if (dot) dot.style.display = 'none';
     });
   }
@@ -30062,6 +31835,8 @@ document.addEventListener('keydown', function (ev) {
       fetchAdminMetrics();
     } else if (targetTab === 'activity') {
       loadAdminBrowsingActivity();
+    } else if (targetTab === 'vip') {
+      loadAdminVipCodes();
     } else if (targetTab === 'roles') {
       loadAdminStaffUsers();
     }
@@ -30525,53 +32300,392 @@ document.addEventListener('keydown', function (ev) {
   var activityRefreshBtn = $('admin-activity-refresh');
   var activityClearBtn = $('admin-activity-clear');
   var activityBadge = $('admin-nav-activity-badge');
+  var activitySummary = $('admin-activity-summary');
+  var activityCatsEl = $('admin-activity-cats');
+  var activityDayInput = $('admin-activity-day');
+  var activityDayClearBtn = $('admin-activity-day-clear');
+  var activityDaysChart = $('admin-activity-days-chart');
+  var activityDaysTitle = $('admin-activity-days-title');
+  var activityPeakBtn = $('admin-activity-peak-btn');
+  var activityUserCombo = $('admin-activity-user-combo');
+  var activityUserInput = $('admin-activity-user-input');
+  var activityUserClearBtn = $('admin-activity-user-clear');
+  var activityUserDropdown = $('admin-activity-user-dropdown');
+  var activityShowingEl = $('admin-activity-showing');
+  var activityLoadMoreBtn = $('admin-activity-load-more');
   var activityDebounce = null;
 
-  async function loadAdminBrowsingActivity() {
+  var actState = {
+    category: 'all',
+    username: '',
+    day: '',
+    search: '',
+    limit: 200,
+    offset: 0,
+    filteredTotal: 0,
+    total: 0,
+    hasMore: false,
+    users: [],
+    entries: [],
+    peakDay: null,
+    dropdownHighlight: -1,
+    loading: false
+  };
+
+  var ACT_CATEGORY_LABELS = {
+    nsfw: 'NSFW',
+    games: 'Games',
+    school: 'School',
+    social: 'Social & Media',
+    general: 'General'
+  };
+
+  function formatShortDay(ymd) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd || '';
+    var parts = ymd.split('-');
+    var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+    return dt.toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  }
+
+  function renderActivityUserDropdown(filterText) {
+    if (!activityUserDropdown) return;
+    var q = String(filterText || '').trim().toLowerCase().replace(/^@+/, '');
+    var list = actState.users.filter(function (u) {
+      if (!q) return true;
+      return String(u.username || '').toLowerCase().indexOf(q) !== -1;
+    });
+    if (actState.dropdownHighlight >= list.length) {
+      actState.dropdownHighlight = list.length > 0 ? 0 : -1;
+    }
+    var html = '';
+    if (!q) {
+      html += '<button type="button" class="admin-user-opt' + (!actState.username ? ' is-selected' : '') + '" data-pick-user="" role="option">' +
+        '<span class="admin-user-opt-name">All Users</span>' +
+        '<span class="admin-user-opt-meta">' + actState.total + ' total</span>' +
+      '</button>';
+    }
+    if (list.length === 0) {
+      html += '<div class="admin-user-empty">No matching users</div>';
+    } else {
+      html += list.slice(0, 80).map(function (u, idx) {
+        var isSel = actState.username && actState.username.toLowerCase() === String(u.username).toLowerCase();
+        var isHi = idx === actState.dropdownHighlight;
+        var nsfwMeta = u.nsfwCount > 0 ? '<span class="admin-user-opt-nsfw">' + u.nsfwCount + ' NSFW</span>' : '';
+        return '<button type="button" class="admin-user-opt' + (isSel ? ' is-selected' : '') + (isHi ? ' is-highlighted' : '') + '" data-pick-user="' + escapeHtml(u.username) + '" role="option">' +
+          '<span class="admin-user-opt-name">@' + escapeHtml(u.username) + '</span>' +
+          '<span class="admin-user-opt-meta">' + nsfwMeta + '<span>' + u.count + '</span></span>' +
+        '</button>';
+      }).join('');
+    }
+    activityUserDropdown.innerHTML = html;
+  }
+
+  function openActivityUserDropdown() {
+    if (!activityUserDropdown || !activityUserInput) return;
+    renderActivityUserDropdown(activityUserInput.value);
+    activityUserDropdown.hidden = false;
+    activityUserInput.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeActivityUserDropdown() {
+    if (!activityUserDropdown || !activityUserInput) return;
+    activityUserDropdown.hidden = true;
+    activityUserInput.setAttribute('aria-expanded', 'false');
+    actState.dropdownHighlight = -1;
+  }
+
+  function applyActivityUserSelection(username) {
+    var clean = String(username || '').trim().replace(/^@+/, '');
+    actState.username = clean;
+    if (activityUserInput) activityUserInput.value = clean ? '@' + clean : '';
+    if (activityUserClearBtn) activityUserClearBtn.hidden = !clean;
+    closeActivityUserDropdown();
+    loadAdminBrowsingActivity(false);
+  }
+
+  function renderActivityDaysChart(dailyStats, peakDay) {
+    if (!activityDaysChart) return;
+    actState.peakDay = peakDay || null;
+    if (activityPeakBtn) {
+      if (peakDay && peakDay.day) {
+        activityPeakBtn.hidden = false;
+        activityPeakBtn.textContent = 'Peak: ' + formatShortDay(peakDay.day) + ' (' + peakDay.count + ')';
+        activityPeakBtn.title = 'Jump to busiest day: ' + peakDay.day + ' (' + peakDay.count + ' searches, ' + peakDay.uniqueUsers + ' users)';
+      } else {
+        activityPeakBtn.hidden = true;
+      }
+    }
+    if (activityDaysTitle) {
+      activityDaysTitle.textContent = actState.day
+        ? 'Daily Search Usage · Showing ' + formatShortDay(actState.day) + ' (' + actState.day + ')'
+        : 'Daily Search Usage · Click any bar to filter by day';
+    }
+    if (!Array.isArray(dailyStats) || dailyStats.length === 0) {
+      activityDaysChart.innerHTML = '<div style="font-size:.76rem;color:#7c8798;align-self:center;">No daily search data yet for this filter.</div>';
+      return;
+    }
+    var visibleDays = dailyStats.slice(-21);
+    var maxCount = visibleDays.reduce(function (m, d) { return Math.max(m, d.count || 0); }, 1);
+    activityDaysChart.innerHTML = visibleDays.map(function (d) {
+      var pct = Math.max(8, Math.round(((d.count || 0) / maxCount) * 100));
+      var isPeak = peakDay && peakDay.day === d.day && d.count > 0;
+      var isSelected = actState.day === d.day;
+      var cls = 'admin-act-bar-col' + (isPeak ? ' is-peak' : '') + (isSelected ? ' is-selected' : '');
+      var tip = d.day + ': ' + d.count + ' searches · ' + (d.uniqueUsers || 0) + ' users' + (d.nsfwCount ? ' · ' + d.nsfwCount + ' NSFW' : '');
+      return '<button type="button" class="' + cls + '" data-pick-day="' + escapeHtml(d.day) + '" title="' + escapeHtml(tip) + '" role="listitem">' +
+        '<span class="admin-act-bar-val">' + d.count + '</span>' +
+        '<span class="admin-act-bar-track"><span class="admin-act-bar-fill" style="height:' + pct + '%;"></span></span>' +
+        '<span class="admin-act-bar-lbl">' + escapeHtml(formatShortDay(d.day)) + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function renderActivityRows(entries) {
     if (!activityTbody) return;
-    var q = activitySearchInput ? activitySearchInput.value.trim() : '';
+    if (!entries || entries.length === 0) {
+      activityTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#7c8798;padding:2rem;">No matching searches found for these filters.</td></tr>';
+      return;
+    }
+    activityTbody.innerHTML = entries.map(function (item) {
+      var timeStr = item.at ? new Date(item.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
+      var showSubUrl = item.url && item.query && item.url !== item.query;
+      var catKey = item.blockedVip ? 'nsfw' : (item.category || 'general');
+      var catLabel = ACT_CATEGORY_LABELS[catKey] || 'General';
+      var badge = item.blockedVip
+        ? '<span class="admin-act-badge is-vip">VIP Gate</span>'
+        : '<span class="admin-act-badge is-ok">Opened</span>';
+      return '<tr>' +
+        '<td><span class="admin-act-user-cell">' +
+          '<b class="clickable-member" data-open-profile="' + escapeHtml(String(item.userId || '')) + '" data-uname="' + escapeHtml(item.username || 'User') + '" style="cursor:pointer;color:inherit;">@' + escapeHtml(item.username || 'User') + '</b>' +
+          '<button type="button" class="admin-act-user-filter-btn" data-filter-user="' + escapeHtml(item.username || '') + '" title="Filter searches by @' + escapeHtml(item.username || '') + '" aria-label="Filter by @' + escapeHtml(item.username || '') + '">' +
+            '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>' +
+          '</button>' +
+        '</span></td>' +
+        '<td style="max-width:340px;word-break:break-word;">' +
+          '<div style="font-weight:600;color:inherit;">' + escapeHtml(item.query || item.url || '--') + '</div>' +
+          (showSubUrl ? '<div style="font-size:.74rem;color:#8b95a5;margin-top:.12rem;">' + escapeHtml(item.url) + '</div>' : '') +
+        '</td>' +
+        '<td><span class="admin-cat-tag cat-' + escapeHtml(catKey) + '">' + escapeHtml(catLabel) + '</span></td>' +
+        '<td>' + badge + '</td>' +
+        '<td style="text-align:right;color:#7c8798;font-size:.78rem;white-space:nowrap;font-variant-numeric:tabular-nums;">' + escapeHtml(timeStr) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function loadAdminBrowsingActivity(append) {
+    if (!activityTbody || actState.loading) return;
+    actState.loading = true;
+    var isAppend = append === true;
+    if (!isAppend) {
+      actState.offset = 0;
+    }
+    actState.search = activitySearchInput ? activitySearchInput.value.trim() : '';
+    if (activityLoadMoreBtn && isAppend) {
+      activityLoadMoreBtn.disabled = true;
+      activityLoadMoreBtn.textContent = 'Loading…';
+    }
     try {
       var token = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
       var headers = {};
       if (token) headers['Authorization'] = 'Bearer ' + token;
-      var url = '/api/admin/browsing-activity?limit=150' + (q ? '&search=' + encodeURIComponent(q) : '') + '&t=' + Date.now();
-      var res = await fetch(url, { headers: headers, cache: 'no-store' });
+      var qs = [
+        'limit=' + encodeURIComponent(String(actState.limit)),
+        'offset=' + encodeURIComponent(String(actState.offset)),
+        'category=' + encodeURIComponent(actState.category || 'all'),
+        't=' + Date.now()
+      ];
+      if (actState.search) qs.push('search=' + encodeURIComponent(actState.search));
+      if (actState.username) qs.push('username=' + encodeURIComponent(actState.username));
+      if (actState.day) qs.push('day=' + encodeURIComponent(actState.day));
+
+      var res = await fetch('/api/admin/browsing-activity?' + qs.join('&'), { headers: headers, cache: 'no-store' });
       var data = await res.json();
       if (!data || !data.success) throw new Error((data && data.error) || 'Failed to load search log');
-      var entries = Array.isArray(data.entries) ? data.entries : [];
-      if (activityBadge) activityBadge.textContent = String(data.total || entries.length);
-      if (entries.length === 0) {
-        activityTbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#7c8798;padding:2rem;">No signed-in searches recorded yet.</td></tr>';
-        return;
+
+      var batch = Array.isArray(data.entries) ? data.entries : [];
+      actState.entries = isAppend ? actState.entries.concat(batch) : batch;
+      actState.total = Number(data.total || 0);
+      actState.filteredTotal = Number(data.filteredTotal || actState.entries.length);
+      actState.hasMore = !!data.hasMore;
+      actState.offset = actState.entries.length;
+      if (Array.isArray(data.users)) actState.users = data.users;
+
+      if (activityBadge) activityBadge.textContent = String(actState.total);
+      if (activitySummary) {
+        var filterParts = [];
+        if (actState.username) filterParts.push('@' + actState.username);
+        if (actState.category !== 'all') filterParts.push(ACT_CATEGORY_LABELS[actState.category] || actState.category);
+        if (actState.day) filterParts.push(formatShortDay(actState.day));
+        activitySummary.textContent = filterParts.length
+          ? actState.filteredTotal.toLocaleString() + ' matching searches (' + filterParts.join(' · ') + ') out of ' + actState.total.toLocaleString() + ' total.'
+          : actState.total.toLocaleString() + ' total recorded searches across all signed-in accounts.';
       }
-      activityTbody.innerHTML = entries.map(function (item) {
-        var timeStr = item.at ? new Date(item.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
-        var showSubUrl = item.url && item.query && item.url !== item.query;
-        var badge = item.blockedVip
-          ? '<span class="admin-act-badge is-vip">VIP Gate</span>'
-          : '<span class="admin-act-badge is-ok">Opened</span>';
-        return '<tr>' +
-          '<td><b class="clickable-member" data-open-profile="' + escapeHtml(String(item.userId || '')) + '" data-uname="' + escapeHtml(item.username || 'User') + '" style="cursor:pointer;color:inherit;">@' + escapeHtml(item.username || 'User') + '</b></td>' +
-          '<td style="max-width:340px;word-break:break-word;">' +
-            '<div style="font-weight:600;color:inherit;">' + escapeHtml(item.query || item.url || '--') + '</div>' +
-            (showSubUrl ? '<div style="font-size:.74rem;color:#8b95a5;margin-top:.12rem;">' + escapeHtml(item.url) + '</div>' : '') +
-          '</td>' +
-          '<td>' + badge + '</td>' +
-          '<td style="text-align:right;color:#7c8798;font-size:.78rem;white-space:nowrap;">' + escapeHtml(timeStr) + '</td>' +
-        '</tr>';
-      }).join('');
+
+      if (data.categoryCounts && activityCatsEl) {
+        ['all', 'nsfw', 'games', 'school', 'social'].forEach(function (key) {
+          var cntEl = activityCatsEl.querySelector('[data-cat-count="' + key + '"]');
+          if (cntEl) cntEl.textContent = String(Number(data.categoryCounts[key] || 0));
+        });
+      }
+
+      renderActivityDaysChart(data.dailyStats || [], data.peakDay || null);
+      renderActivityRows(actState.entries);
+
+      if (activityShowingEl) {
+        activityShowingEl.textContent = 'Showing ' + actState.entries.length.toLocaleString() + ' of ' + actState.filteredTotal.toLocaleString() + ' matching entries';
+      }
+      if (activityLoadMoreBtn) {
+        activityLoadMoreBtn.hidden = !actState.hasMore;
+        activityLoadMoreBtn.disabled = false;
+        var rem = Math.max(0, actState.filteredTotal - actState.entries.length);
+        activityLoadMoreBtn.textContent = 'Load More (' + Math.min(actState.limit, rem) + ' of ' + rem.toLocaleString() + ' left)';
+      }
+      if (activityUserDropdown && !activityUserDropdown.hidden && activityUserInput) {
+        renderActivityUserDropdown(activityUserInput.value);
+      }
     } catch (err) {
-      activityTbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#f87171;padding:2rem;">' + escapeHtml((err && err.message) || 'Could not load search log') + '</td></tr>';
+      if (!isAppend) {
+        activityTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#f87171;padding:2rem;">' + escapeHtml((err && err.message) || 'Could not load search log') + '</td></tr>';
+      }
+    } finally {
+      actState.loading = false;
     }
   }
 
-  if (activityRefreshBtn) activityRefreshBtn.addEventListener('click', loadAdminBrowsingActivity);
+  if (activityRefreshBtn) activityRefreshBtn.addEventListener('click', function () { loadAdminBrowsingActivity(false); });
+  if (activityLoadMoreBtn) activityLoadMoreBtn.addEventListener('click', function () { loadAdminBrowsingActivity(true); });
+
   if (activitySearchInput) {
     activitySearchInput.addEventListener('input', function () {
       clearTimeout(activityDebounce);
-      activityDebounce = setTimeout(loadAdminBrowsingActivity, 220);
+      activityDebounce = setTimeout(function () { loadAdminBrowsingActivity(false); }, 220);
     });
   }
+
+  if (activityCatsEl) {
+    activityCatsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('.admin-act-cat-btn[data-cat]');
+      if (!btn) return;
+      var nextCat = btn.getAttribute('data-cat') || 'all';
+      if (nextCat === actState.category) return;
+      actState.category = nextCat;
+      activityCatsEl.querySelectorAll('.admin-act-cat-btn').forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      loadAdminBrowsingActivity(false);
+    });
+  }
+
+  if (activityDayInput) {
+    activityDayInput.addEventListener('change', function () {
+      actState.day = activityDayInput.value || '';
+      if (activityDayClearBtn) activityDayClearBtn.hidden = !actState.day;
+      loadAdminBrowsingActivity(false);
+    });
+  }
+  if (activityDayClearBtn) {
+    activityDayClearBtn.addEventListener('click', function () {
+      actState.day = '';
+      if (activityDayInput) activityDayInput.value = '';
+      activityDayClearBtn.hidden = true;
+      loadAdminBrowsingActivity(false);
+    });
+  }
+  if (activityPeakBtn) {
+    activityPeakBtn.addEventListener('click', function () {
+      if (!actState.peakDay || !actState.peakDay.day) return;
+      actState.day = actState.peakDay.day;
+      if (activityDayInput) activityDayInput.value = actState.day;
+      if (activityDayClearBtn) activityDayClearBtn.hidden = false;
+      loadAdminBrowsingActivity(false);
+    });
+  }
+  if (activityDaysChart) {
+    activityDaysChart.addEventListener('click', function (e) {
+      var col = e.target.closest('.admin-act-bar-col[data-pick-day]');
+      if (!col) return;
+      var picked = col.getAttribute('data-pick-day') || '';
+      actState.day = actState.day === picked ? '' : picked;
+      if (activityDayInput) activityDayInput.value = actState.day;
+      if (activityDayClearBtn) activityDayClearBtn.hidden = !actState.day;
+      loadAdminBrowsingActivity(false);
+    });
+  }
+
+  if (activityUserInput) {
+    activityUserInput.addEventListener('focus', function () {
+      openActivityUserDropdown();
+    });
+    activityUserInput.addEventListener('input', function () {
+      var val = activityUserInput.value;
+      if (activityUserClearBtn) activityUserClearBtn.hidden = !val.trim();
+      actState.dropdownHighlight = 0;
+      openActivityUserDropdown();
+      if (!val.trim() && actState.username) {
+        actState.username = '';
+        loadAdminBrowsingActivity(false);
+      }
+    });
+    activityUserInput.addEventListener('keydown', function (e) {
+      if (!activityUserDropdown) return;
+      var opts = Array.prototype.slice.call(activityUserDropdown.querySelectorAll('.admin-user-opt'));
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (activityUserDropdown.hidden) openActivityUserDropdown();
+        else if (opts.length) {
+          actState.dropdownHighlight = (actState.dropdownHighlight + 1) % opts.length;
+          opts.forEach(function (el, i) { el.classList.toggle('is-highlighted', i === actState.dropdownHighlight); });
+          if (opts[actState.dropdownHighlight]) opts[actState.dropdownHighlight].scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!activityUserDropdown.hidden && opts.length) {
+          actState.dropdownHighlight = (actState.dropdownHighlight - 1 + opts.length) % opts.length;
+          opts.forEach(function (el, i) { el.classList.toggle('is-highlighted', i === actState.dropdownHighlight); });
+          if (opts[actState.dropdownHighlight]) opts[actState.dropdownHighlight].scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!activityUserDropdown.hidden && opts.length && actState.dropdownHighlight >= 0 && opts[actState.dropdownHighlight]) {
+          applyActivityUserSelection(opts[actState.dropdownHighlight].getAttribute('data-pick-user') || '');
+        } else {
+          applyActivityUserSelection(activityUserInput.value);
+        }
+      } else if (e.key === 'Escape') {
+        closeActivityUserDropdown();
+      }
+    });
+  }
+  if (activityUserClearBtn) {
+    activityUserClearBtn.addEventListener('click', function () {
+      applyActivityUserSelection('');
+      if (activityUserInput) activityUserInput.focus();
+    });
+  }
+  if (activityUserDropdown) {
+    activityUserDropdown.addEventListener('mousedown', function (e) {
+      var opt = e.target.closest('.admin-user-opt');
+      if (!opt) return;
+      e.preventDefault();
+      applyActivityUserSelection(opt.getAttribute('data-pick-user') || '');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (activityUserCombo && !activityUserCombo.contains(e.target)) {
+      closeActivityUserDropdown();
+    }
+  });
+  if (activityTbody) {
+    activityTbody.addEventListener('click', function (e) {
+      var fBtn = e.target.closest('.admin-act-user-filter-btn[data-filter-user]');
+      if (!fBtn) return;
+      e.stopPropagation();
+      applyActivityUserSelection(fBtn.getAttribute('data-filter-user') || '');
+    });
+  }
+
   if (activityClearBtn) {
     activityClearBtn.addEventListener('click', async function () {
       var ok = window.TSWConfirm ? await window.TSWConfirm({
@@ -30590,12 +32704,207 @@ document.addEventListener('keydown', function (ev) {
         });
         var data = await res.json();
         if (data && data.success) {
-          loadAdminBrowsingActivity();
+          actState.username = '';
+          actState.day = '';
+          actState.category = 'all';
+          if (activityUserInput) activityUserInput.value = '';
+          if (activityUserClearBtn) activityUserClearBtn.hidden = true;
+          if (activityDayInput) activityDayInput.value = '';
+          if (activityDayClearBtn) activityDayClearBtn.hidden = true;
+          loadAdminBrowsingActivity(false);
           if (window.TSWToast) window.TSWToast('Search log cleared.', 'ok');
         }
       } catch (_) {}
     });
   }
+
+  /* ===================== VIP Codes Management ===================== */
+  var vipDefaultToggle = $('admin-vip-default-toggle');
+  var vipDefaultPill = $('admin-vip-default-pill');
+  var vipGenForm = $('admin-vip-gen-form');
+  var vipGenMsg = $('admin-vip-gen-msg');
+  var vipTbody = $('admin-vip-tbody');
+  var vipRefreshBtn = $('admin-vip-refresh-btn');
+  var vipNavBadge = $('admin-nav-vip-badge');
+
+  function formatVipExpiry(iso) {
+    if (!iso) return 'Lifetime';
+    try {
+      var d = new Date(iso);
+      var diff = d.getTime() - Date.now();
+      if (diff <= 0) return 'Expired';
+      var hrs = Math.floor(diff / 3600000);
+      if (hrs < 24) return hrs + 'h left';
+      var days = Math.ceil(hrs / 24);
+      return days + 'd left';
+    } catch (_) { return '—'; }
+  }
+
+  function syncDefaultCodeUi(enabled) {
+    if (vipDefaultToggle) vipDefaultToggle.checked = !!enabled;
+    if (vipDefaultPill) {
+      vipDefaultPill.textContent = enabled ? 'Active' : 'Disabled';
+      vipDefaultPill.classList.toggle('is-off', !enabled);
+    }
+  }
+
+  async function loadAdminVipCodes() {
+    if (!vipTbody) return;
+    try {
+      var token = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+      var res = await fetch('/api/admin/vip-codes?t=' + Date.now(), {
+        headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+        cache: 'no-store'
+      });
+      var data = await res.json();
+      if (!data || !data.success) throw new Error((data && data.error) || 'Failed to load VIP codes');
+      syncDefaultCodeUi(data.defaultCodeEnabled !== false);
+      if (vipNavBadge) vipNavBadge.textContent = String(data.activeCount || 0);
+
+      var rows = Array.isArray(data.codes) ? data.codes : [];
+      if (!rows.length) {
+        vipTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#7c8798;padding:1.75rem;">No custom VIP codes yet. Generate one above.</td></tr>';
+        return;
+      }
+      vipTbody.innerHTML = rows.map(function (item) {
+        var usesLabel = item.maxUses === 0 ? (item.usesCount + ' / ∞') : (item.usesCount + ' / ' + item.maxUses);
+        var boundHtml = item.boundUsername
+          ? '<span class="admin-vip-bound">@' + escHtml(item.boundUsername) + '</span>'
+          : (item.lockToUser ? '<span class="admin-vip-unclaimed">Locks on 1st use</span>' : '<span class="admin-vip-unclaimed">Shared</span>');
+        var labelHtml = item.label ? '<div class="admin-vip-note">' + escHtml(item.label) + '</div>' : '';
+        var statusMap = { active: 'Active', used: 'Used', expired: 'Expired', revoked: 'Revoked' };
+        var stLabel = statusMap[item.status] || item.status;
+        var revokeText = item.status === 'revoked' ? 'Restore' : 'Revoke';
+        return (
+          '<tr data-vip-id="' + item.id + '">' +
+            '<td><div class="admin-vip-code-cell"><code class="admin-vip-code-text">' + escHtml(item.code) + '</code>' +
+              '<button type="button" class="admin-vip-mini-btn" data-vip-copy-code="' + escHtml(item.code) + '">Copy</button></div></td>' +
+            '<td>' + boundHtml + labelHtml + '</td>' +
+            '<td style="font-variant-numeric:tabular-nums;">' + escHtml(usesLabel) + '</td>' +
+            '<td>' + escHtml(formatVipExpiry(item.expiresAt)) + '</td>' +
+            '<td><span class="admin-vip-status is-' + escHtml(item.status) + '">' + escHtml(stLabel) + '</span></td>' +
+            '<td style="text-align:right;white-space:nowrap;">' +
+              '<button type="button" class="admin-vip-mini-btn" data-vip-toggle-revoke="' + item.id + '" data-next-revoked="' + (item.status === 'revoked' ? '0' : '1') + '">' + revokeText + '</button> ' +
+              '<button type="button" class="admin-vip-mini-btn danger" data-vip-delete="' + item.id + '">Delete</button>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    } catch (err) {
+      vipTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#f87171;padding:1.5rem;">' + escHtml(err.message || 'Failed to load VIP codes') + '</td></tr>';
+    }
+  }
+
+  if (vipDefaultToggle) {
+    vipDefaultToggle.addEventListener('change', async function () {
+      var nextVal = !!this.checked;
+      syncDefaultCodeUi(nextVal);
+      try {
+        var token = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+        var res = await fetch('/api/admin/vip-codes/default-toggle', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { 'Authorization': 'Bearer ' + token } : {}),
+          body: JSON.stringify({ enabled: nextVal })
+        });
+        var data = await res.json();
+        if (!data || !data.success) throw new Error((data && data.error) || 'Failed');
+        syncDefaultCodeUi(data.defaultCodeEnabled !== false);
+        if (window.TSWToast) window.TSWToast(data.defaultCodeEnabled ? 'Default VIP code enabled.' : 'Default VIP code disabled.', 'ok');
+      } catch (err) {
+        syncDefaultCodeUi(!nextVal);
+        if (window.TSWToast) window.TSWToast(err.message || 'Failed to update setting', 'err');
+      }
+    });
+  }
+
+  if (vipGenForm) {
+    vipGenForm.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var createBtn = $('admin-vip-create-btn');
+      if (createBtn) createBtn.disabled = true;
+      if (vipGenMsg) { vipGenMsg.textContent = ''; vipGenMsg.className = 'admin-vip-gen-msg'; }
+      try {
+        var token = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+        var payload = {
+          duration: $('admin-vip-duration') ? $('admin-vip-duration').value : '7d',
+          maxUses: $('admin-vip-max-uses') ? parseInt($('admin-vip-max-uses').value, 10) : 1,
+          lockToUser: $('admin-vip-lock-user') ? !!$('admin-vip-lock-user').checked : true,
+          customCode: $('admin-vip-custom') ? $('admin-vip-custom').value.trim() : '',
+          label: $('admin-vip-label') ? $('admin-vip-label').value.trim() : ''
+        };
+        var res = await fetch('/api/admin/vip-codes', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { 'Authorization': 'Bearer ' + token } : {}),
+          body: JSON.stringify(payload)
+        });
+        var data = await res.json();
+        if (!data || !data.success) throw new Error((data && data.error) || 'Could not generate code');
+        if ($('admin-vip-custom')) $('admin-vip-custom').value = '';
+        if ($('admin-vip-label')) $('admin-vip-label').value = '';
+        if (vipGenMsg) {
+          vipGenMsg.className = 'admin-vip-gen-msg is-ok';
+          vipGenMsg.textContent = 'Created ' + data.code.code + ' — copied to clipboard!';
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(data.code.code);
+        } catch (_) {}
+        loadAdminVipCodes();
+      } catch (err) {
+        if (vipGenMsg) {
+          vipGenMsg.className = 'admin-vip-gen-msg is-err';
+          vipGenMsg.textContent = err.message || 'Failed to generate code.';
+        }
+      } finally {
+        if (createBtn) createBtn.disabled = false;
+      }
+    });
+  }
+
+  if (vipTbody) {
+    vipTbody.addEventListener('click', async function (ev) {
+      var copyEl = ev.target.closest('[data-vip-copy-code]');
+      if (copyEl) {
+        var cVal = copyEl.getAttribute('data-vip-copy-code') || '';
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(cVal);
+          copyEl.textContent = 'Copied';
+          setTimeout(function () { copyEl.textContent = 'Copy'; }, 1200);
+        } catch (_) {}
+        return;
+      }
+      var revEl = ev.target.closest('[data-vip-toggle-revoke]');
+      if (revEl) {
+        var id = revEl.getAttribute('data-vip-toggle-revoke');
+        var nextRev = revEl.getAttribute('data-next-revoked') === '1';
+        revEl.disabled = true;
+        try {
+          var tok = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+          await fetch('/api/admin/vip-codes/' + encodeURIComponent(id), {
+            method: 'PATCH',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { 'Authorization': 'Bearer ' + tok } : {}),
+            body: JSON.stringify({ revoked: nextRev })
+          });
+          loadAdminVipCodes();
+        } catch (_) { revEl.disabled = false; }
+        return;
+      }
+      var delEl = ev.target.closest('[data-vip-delete]');
+      if (delEl) {
+        var delId = delEl.getAttribute('data-vip-delete');
+        delEl.disabled = true;
+        try {
+          var tok2 = window.TSWProfiles && window.TSWProfiles.getToken ? window.TSWProfiles.getToken() : '';
+          await fetch('/api/admin/vip-codes/' + encodeURIComponent(delId), {
+            method: 'DELETE',
+            headers: tok2 ? { 'Authorization': 'Bearer ' + tok2 } : {}
+          });
+          loadAdminVipCodes();
+        } catch (_) { delEl.disabled = false; }
+      }
+    });
+  }
+
+  if (vipRefreshBtn) vipRefreshBtn.addEventListener('click', loadAdminVipCodes);
 
   /* ===================== Admin Modal Lifecycle ===================== */
   function openAdmin() {
@@ -30615,6 +32924,7 @@ document.addEventListener('keydown', function (ev) {
     fetchAdminMetrics();
     loadAdminStaffUsers();
     loadAdminBrowsingActivity();
+    loadAdminVipCodes();
     if (currentAdminTab === 'records') {
       loadDatabaseRecords();
     }
@@ -30626,6 +32936,8 @@ document.addEventListener('keydown', function (ev) {
         fetchAdminMetrics();
       } else if (currentAdminTab === 'activity') {
         loadAdminBrowsingActivity();
+      } else if (currentAdminTab === 'vip') {
+        loadAdminVipCodes();
       }
     }, 30000);
   }
@@ -30643,6 +32955,7 @@ document.addEventListener('keydown', function (ev) {
     fetchAdminMetrics();
     if (currentAdminTab === 'records') loadDatabaseRecords();
     if (currentAdminTab === 'activity') loadAdminBrowsingActivity();
+    if (currentAdminTab === 'vip') loadAdminVipCodes();
   });
   var refreshUsersBtn = $('admin-refresh-users-btn');
   if (refreshUsersBtn) {
@@ -32841,6 +35154,15 @@ document.addEventListener('keydown', function (ev) {
       iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
     },
     {
+      id: 'pwa-install',
+      name: 'Install App (PWA)',
+      category: 'utility',
+      isNew: true,
+      meta: 'Home screen · Full-screen',
+      desc: 'Add to your phone or desktop home screen as a standalone app.',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
+    },
+    {
       id: 'vm',
       name: 'Virtual Machine',
       category: 'soon',
@@ -33240,6 +35562,8 @@ document.addEventListener('keydown', function (ev) {
         syncCloakAppUI();
         cloakModal.hidden = false;
       }
+    } else if (appId === 'pwa-install') {
+      if (typeof window.TSWOpenPWAInstall === 'function') window.TSWOpenPWAInstall();
     }
   }
 
@@ -33248,6 +35572,7 @@ document.addEventListener('keydown', function (ev) {
     'apps-confirm-modal',
     'apps-pin-modal',
     'vm-coming-soon-modal',
+    'pwa-install-modal',
     'cloak-app-modal',
     'notes-app-modal',
     'studio-app-modal',
@@ -35621,10 +37946,23 @@ document.addEventListener('keydown', function (ev) {
     });
   }
 
-  /* Discreet double-click unlock triggers inside each cloak view */
+  /* Discreet double-click & mobile triple-tap unlock triggers inside each cloak view */
   ['ck-calc-unlock-hint', 'ck-docs-wordcount', 'ck-class-unlock-btn', 'ck-offline-unlock'].forEach(function (id) {
     var el = document.getElementById(id);
-    if (el) el.addEventListener('dblclick', hide);
+    if (!el) return;
+    el.addEventListener('dblclick', hide);
+    var tapCount = 0;
+    var tapTimer = 0;
+    el.addEventListener('touchend', function () {
+      tapCount += 1;
+      clearTimeout(tapTimer);
+      if (tapCount >= 3) {
+        tapCount = 0;
+        hide();
+      } else {
+        tapTimer = setTimeout(function () { tapCount = 0; }, 650);
+      }
+    }, { passive: true });
   });
 
   window.TSWCloak = {
@@ -36728,6 +39066,420 @@ document.addEventListener('keydown', function (ev) {
   setTimeout(function () {
     if (isSignedIn()) syncMyParty();
   }, 1100);
+})();
+</script>
+<script>
+(function () {
+  var nav = document.getElementById('mobile-bottom-nav');
+  var sheet = document.getElementById('mobile-apps-sheet');
+  var backdrop = document.getElementById('mobile-apps-backdrop');
+  if (!nav || !sheet || !backdrop) return;
+
+  var btnHome = document.getElementById('mob-nav-home');
+  var btnGames = document.getElementById('mob-nav-games');
+  var btnProfile = document.getElementById('mob-nav-profile');
+  var btnProfileIcon = document.getElementById('mob-nav-profile-icon');
+  var btnApps = document.getElementById('mob-nav-apps');
+  var tabBadge = document.getElementById('mob-nav-tab-badge');
+  var tabsList = document.getElementById('mob-sheet-tabs-list');
+  var newTabBtn = document.getElementById('mob-sheet-newtab-btn');
+  var appsGrid = document.getElementById('mob-sheet-apps-grid');
+  var tileAdmin = document.getElementById('mob-tile-admin');
+  var tileTestGnm = document.getElementById('mob-tile-test-gnm');
+  var tileTestMovies = document.getElementById('mob-tile-test-movies');
+
+  var defaultProfileSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
+  function esc(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function closeSheet() {
+    sheet.hidden = true;
+    backdrop.hidden = true;
+    if (btnApps) btnApps.setAttribute('aria-expanded', 'false');
+    syncActiveState();
+  }
+
+  function syncRoleTiles() {
+    var sbAdmin = document.getElementById('sb-admin-btn');
+    var sbTesting = document.getElementById('sb-testing-folder');
+    var adminVisible = sbAdmin && window.getComputedStyle(sbAdmin).display !== 'none';
+    var testVisible = sbTesting && window.getComputedStyle(sbTesting).display !== 'none';
+    if (tileAdmin) tileAdmin.hidden = !adminVisible;
+    if (tileTestGnm) tileTestGnm.hidden = !testVisible;
+    if (tileTestMovies) tileTestMovies.hidden = !testVisible;
+  }
+
+  function syncProfileAvatar() {
+    if (!btnProfileIcon) return;
+    var user = window.TSWProfiles && window.TSWProfiles.getUser ? window.TSWProfiles.getUser() : null;
+    if (user && user.username) {
+      var initial = String(user.username).trim().charAt(0).toUpperCase() || 'U';
+      btnProfileIcon.innerHTML = '<span class="mob-nav-avatar">' + esc(initial) + '</span>';
+    } else {
+      btnProfileIcon.innerHTML = defaultProfileSvg;
+    }
+  }
+
+  function renderMobileTabs() {
+    if (!tabsList || typeof window.TSWGetTabsState !== 'function') return;
+    var st = window.TSWGetTabsState();
+    var tabs = (st && Array.isArray(st.tabs)) ? st.tabs : [];
+    var activeId = st ? st.activeTabId : '';
+
+    if (tabBadge) {
+      if (tabs.length > 1) {
+        tabBadge.hidden = false;
+        tabBadge.textContent = String(tabs.length > 9 ? '9+' : tabs.length);
+      } else {
+        tabBadge.hidden = true;
+      }
+    }
+
+    if (tabs.length === 0) {
+      tabsList.innerHTML = '';
+      return;
+    }
+
+    tabsList.innerHTML = tabs.map(function (t) {
+      var isAct = t.id === activeId;
+      var closeHtml = t.id === 'tab_home'
+        ? ''
+        : '<button type="button" class="mob-tab-chip-x" data-mob-close-tab="' + esc(t.id) + '" aria-label="Close tab">&times;</button>';
+      return '<div class="mob-tab-chip' + (isAct ? ' is-active' : '') + '" data-mob-switch-tab="' + esc(t.id) + '" role="button" tabindex="0">' +
+        '<span class="mob-tab-chip-lbl">' + esc(t.title || 'Tab') + '</span>' +
+        closeHtml +
+      '</div>';
+    }).join('');
+  }
+
+  function syncActiveState() {
+    var sheetOpen = !sheet.hidden;
+    var gnmEl = document.getElementById('gnm-tab');
+    var gnmOpen = gnmEl && !gnmEl.hidden;
+    var profModal = document.getElementById('profiles-modal');
+    var profOpen = profModal && !profModal.hidden;
+
+    if (btnApps) btnApps.classList.toggle('is-active', sheetOpen);
+    if (btnGames) btnGames.classList.toggle('is-active', !sheetOpen && !!gnmOpen);
+    if (btnProfile) btnProfile.classList.toggle('is-active', !sheetOpen && !!profOpen);
+    if (btnHome) btnHome.classList.toggle('is-active', !sheetOpen && !gnmOpen && !profOpen);
+  }
+
+  function openSheet() {
+    syncRoleTiles();
+    renderMobileTabs();
+    sheet.hidden = false;
+    backdrop.hidden = false;
+    if (btnApps) btnApps.setAttribute('aria-expanded', 'true');
+    syncActiveState();
+  }
+
+  function clickEl(id) {
+    var el = document.getElementById(id);
+    if (el) el.click();
+  }
+
+  function dismissOpenOverlays(exceptId) {
+    document.querySelectorAll('.overlay:not([hidden])').forEach(function (ov) {
+      if (ov.id === 'site-agreement-modal' || ov.id === exceptId) return;
+      ov.hidden = true;
+    });
+  }
+
+  if (btnHome) {
+    btnHome.addEventListener('click', function () {
+      closeSheet();
+      dismissOpenOverlays();
+      if (typeof window.TSWGoHome === 'function') window.TSWGoHome();
+      syncActiveState();
+    });
+  }
+  if (btnGames) {
+    btnGames.addEventListener('click', function () {
+      closeSheet();
+      dismissOpenOverlays();
+      clickEl('gnmbtn');
+      setTimeout(syncActiveState, 30);
+    });
+  }
+  if (btnProfile) {
+    btnProfile.addEventListener('click', function () {
+      closeSheet();
+      var profModal = document.getElementById('profiles-modal');
+      if (profModal && !profModal.hidden) {
+        profModal.hidden = true;
+        syncActiveState();
+        return;
+      }
+      dismissOpenOverlays('profiles-modal');
+      clickEl('profbtn');
+      setTimeout(syncActiveState, 30);
+    });
+  }
+  if (btnApps) {
+    btnApps.addEventListener('click', function () {
+      if (sheet.hidden) openSheet();
+      else closeSheet();
+    });
+  }
+  backdrop.addEventListener('click', closeSheet);
+
+  if (newTabBtn) {
+    newTabBtn.addEventListener('click', function () {
+      closeSheet();
+      if (typeof window.TSWCreateNewTab === 'function') window.TSWCreateNewTab();
+    });
+  }
+
+  if (tabsList) {
+    tabsList.addEventListener('click', function (e) {
+      var closeBtn = e.target.closest('[data-mob-close-tab]');
+      if (closeBtn) {
+        e.stopPropagation();
+        var cid = closeBtn.getAttribute('data-mob-close-tab');
+        if (cid && typeof window.TSWCloseTab === 'function') {
+          window.TSWCloseTab(cid);
+          renderMobileTabs();
+        }
+        return;
+      }
+      var chip = e.target.closest('[data-mob-switch-tab]');
+      if (chip) {
+        var tid = chip.getAttribute('data-mob-switch-tab');
+        closeSheet();
+        if (tid && typeof window.TSWSwitchTab === 'function') window.TSWSwitchTab(tid);
+      }
+    });
+  }
+
+  if (appsGrid) {
+    appsGrid.addEventListener('click', function (e) {
+      var tile = e.target.closest('.mob-app-tile[data-mob-action]');
+      if (!tile) return;
+      var action = tile.getAttribute('data-mob-action');
+      closeSheet();
+      if (action === 'ai') clickEl('ai-coming-soon-btn');
+      else if (action === 'chat') clickEl('sb-chat-btn');
+      else if (action === 'music') clickEl('sb-music-btn');
+      else if (action === 'apps-hub') clickEl('sb-apps-btn');
+      else if (action === 'party' && window.TSWParty && typeof window.TSWParty.open === 'function') window.TSWParty.open();
+      else if (action === 'updates') clickEl('logbtn');
+      else if (action === 'settings') clickEl('cog');
+      else if (action === 'status') clickEl('status');
+      else if (action === 'panic-cloak') triggerMobilePanicCloak();
+      else if (action === 'pwa-install') {
+        if (typeof window.TSWOpenPWAInstall === 'function') window.TSWOpenPWAInstall();
+      }
+      else if (action === 'admin') clickEl('sb-admin-btn');
+      else if (action === 'test-gnm') clickEl('sb-test-tab-gnm');
+      else if (action === 'test-movies') clickEl('sb-test-tab-movies');
+    });
+  }
+
+  /* ===================== Mobile Panic / Quick-Cloak Gestures ===================== */
+  var PANIC_KEY = 'tsw.mobilePanic.v1';
+  function loadPanicCfg() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(PANIC_KEY) || '{}');
+      return {
+        tripleTap: raw.tripleTap !== false,
+        shake: !!raw.shake
+      };
+    } catch (_) {
+      return { tripleTap: true, shake: false };
+    }
+  }
+  function savePanicCfg(c) {
+    try { localStorage.setItem(PANIC_KEY, JSON.stringify(c)); } catch (_) {}
+  }
+  var panicCfg = loadPanicCfg();
+  var mobTripleToggle = document.getElementById('cloak-app-mob-triple');
+  var mobShakeToggle = document.getElementById('cloak-app-mob-shake');
+  if (mobTripleToggle) mobTripleToggle.checked = panicCfg.tripleTap;
+  if (mobShakeToggle) mobShakeToggle.checked = panicCfg.shake;
+
+  function triggerMobilePanicCloak() {
+    closeSheet();
+    if (window.TSWCloak && typeof window.TSWCloak.show === 'function') {
+      var cfg = (window.TSWGetCloakCfg && window.TSWGetCloakCfg()) || {};
+      window.TSWCloak.show(cfg.cloakPreset || 'calculator');
+    }
+  }
+
+  // Triple-tap anywhere on the bottom nav bar within 650ms triggers instant cloak
+  var navTapCount = 0;
+  var navTapTimer = 0;
+  nav.addEventListener('touchend', function () {
+    if (!panicCfg.tripleTap) return;
+    navTapCount += 1;
+    clearTimeout(navTapTimer);
+    if (navTapCount >= 3) {
+      navTapCount = 0;
+      triggerMobilePanicCloak();
+    } else {
+      navTapTimer = setTimeout(function () { navTapCount = 0; }, 650);
+    }
+  }, { passive: true });
+
+  // Optional shake-to-cloak via DeviceMotion
+  var lastShakeAt = 0;
+  function handleShakeMotion(e) {
+    if (!panicCfg.shake) return;
+    if (window.TSWCloak && typeof window.TSWCloak.isActive === 'function' && window.TSWCloak.isActive()) return;
+    var acc = e.accelerationIncludingGravity || e.acceleration;
+    if (!acc) return;
+    var mag = Math.sqrt((acc.x || 0) * (acc.x || 0) + (acc.y || 0) * (acc.y || 0) + (acc.z || 0) * (acc.z || 0));
+    if (mag > 25 && Date.now() - lastShakeAt > 1500) {
+      lastShakeAt = Date.now();
+      triggerMobilePanicCloak();
+    }
+  }
+  function syncShakeListener() {
+    window.removeEventListener('devicemotion', handleShakeMotion);
+    if (panicCfg.shake && 'DeviceMotionEvent' in window) {
+      window.addEventListener('devicemotion', handleShakeMotion);
+    }
+  }
+  if (mobTripleToggle) {
+    mobTripleToggle.addEventListener('change', function () {
+      panicCfg.tripleTap = this.checked;
+      savePanicCfg(panicCfg);
+    });
+  }
+  if (mobShakeToggle) {
+    mobShakeToggle.addEventListener('change', async function () {
+      if (this.checked && typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        try {
+          var perm = await DeviceMotionEvent.requestPermission();
+          if (perm !== 'granted') {
+            this.checked = false;
+            panicCfg.shake = false;
+            savePanicCfg(panicCfg);
+            if (window.TSWToast) window.TSWToast('Motion sensor permission was declined.', 'warn');
+            return;
+          }
+        } catch (_) {}
+      }
+      panicCfg.shake = this.checked;
+      savePanicCfg(panicCfg);
+      syncShakeListener();
+    });
+  }
+  syncShakeListener();
+
+  /* ===================== PWA Install Option & Offline Indicator ===================== */
+  var pwaModal = document.getElementById('pwa-install-modal');
+  var pwaStatusTitle = document.getElementById('pwa-status-title');
+  var pwaStatusSub = document.getElementById('pwa-status-sub');
+  var pwaActionBtn = document.getElementById('pwa-install-action-btn');
+  var pwaIosGuide = document.getElementById('pwa-ios-guide');
+  var pwaBrowserGuide = document.getElementById('pwa-browser-guide');
+  var mobPwaTile = document.getElementById('mob-tile-pwa');
+  var offlineBanner = document.getElementById('tsw-offline-banner');
+
+  var deferredInstallPrompt = null;
+  var ua = (navigator.userAgent || '').toLowerCase();
+  var isIOS = /iphone|ipad|ipod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  function isStandaloneApp() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  }
+
+  function syncPWAUI() {
+    var installed = isStandaloneApp();
+    if (mobPwaTile) mobPwaTile.hidden = installed;
+    if (!pwaModal) return;
+
+    if (installed) {
+      if (pwaStatusTitle) pwaStatusTitle.textContent = 'Installed & Running as App';
+      if (pwaStatusSub) pwaStatusSub.textContent = 'You are already using the standalone app view.';
+      if (pwaActionBtn) { pwaActionBtn.textContent = 'Installed'; pwaActionBtn.disabled = true; }
+      if (pwaIosGuide) pwaIosGuide.hidden = true;
+      if (pwaBrowserGuide) pwaBrowserGuide.hidden = true;
+    } else if (deferredInstallPrompt) {
+      if (pwaStatusTitle) pwaStatusTitle.textContent = 'Ready to Install';
+      if (pwaStatusSub) pwaStatusSub.textContent = 'Tap below to install directly to your home screen.';
+      if (pwaActionBtn) { pwaActionBtn.textContent = 'Install App Now'; pwaActionBtn.disabled = false; pwaActionBtn.hidden = false; }
+      if (pwaIosGuide) pwaIosGuide.hidden = true;
+      if (pwaBrowserGuide) pwaBrowserGuide.hidden = true;
+    } else if (isIOS) {
+      if (pwaStatusTitle) pwaStatusTitle.textContent = 'Install on iPhone / iPad';
+      if (pwaStatusSub) pwaStatusSub.textContent = 'Safari installs apps using the Share menu below.';
+      if (pwaActionBtn) { pwaActionBtn.hidden = true; }
+      if (pwaIosGuide) pwaIosGuide.hidden = false;
+      if (pwaBrowserGuide) pwaBrowserGuide.hidden = true;
+    } else {
+      if (pwaStatusTitle) pwaStatusTitle.textContent = 'Add to Home Screen';
+      if (pwaStatusSub) pwaStatusSub.textContent = 'Install directly from your browser menu in two taps.';
+      if (pwaActionBtn) { pwaActionBtn.hidden = true; }
+      if (pwaIosGuide) pwaIosGuide.hidden = true;
+      if (pwaBrowserGuide) pwaBrowserGuide.hidden = false;
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    syncPWAUI();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+    syncPWAUI();
+    if (window.TSWToast) window.TSWToast('App installed to your home screen!', 'ok');
+  });
+
+  if (pwaActionBtn) {
+    pwaActionBtn.addEventListener('click', async function () {
+      if (!deferredInstallPrompt) return;
+      try {
+        await deferredInstallPrompt.prompt();
+        var choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          if (pwaModal) pwaModal.hidden = true;
+        }
+      } catch (_) {}
+      syncPWAUI();
+    });
+  }
+
+  window.TSWOpenPWAInstall = function () {
+    syncPWAUI();
+    if (pwaModal) pwaModal.hidden = false;
+  };
+
+  function syncOfflineBanner() {
+    if (!offlineBanner) return;
+    offlineBanner.hidden = navigator.onLine !== false;
+  }
+  window.addEventListener('online', syncOfflineBanner);
+  window.addEventListener('offline', syncOfflineBanner);
+  syncOfflineBanner();
+  syncPWAUI();
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !sheet.hidden) closeSheet();
+  });
+
+  window.addEventListener('tsw-tabs-changed', function () {
+    renderMobileTabs();
+    syncActiveState();
+  });
+  window.addEventListener('tsw-auth-changed', function () {
+    syncProfileAvatar();
+    setTimeout(syncRoleTiles, 120);
+  });
+
+  setTimeout(function () {
+    syncProfileAvatar();
+    syncRoleTiles();
+    renderMobileTabs();
+    syncActiveState();
+    syncPWAUI();
+  }, 450);
 })();
 </script>
 </body>
