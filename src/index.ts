@@ -1142,11 +1142,13 @@ const geoCache = new Map();
 const GEO_CACHE_TTL_MS = 30 * 60 * 1000;
 
 fastify.get("/api/geo", async (req, reply) => {
-	const forwarded = req.headers["x-forwarded-for"];
-	const rawIp = forwarded ? forwarded.split(",")[0].trim() : req.ip;
+	const cfIp = typeof req.headers["cf-connecting-ip"] === "string" ? req.headers["cf-connecting-ip"].trim() : "";
+	const realIp = typeof req.headers["x-real-ip"] === "string" ? req.headers["x-real-ip"].trim() : "";
+	const forwarded = typeof req.headers["x-forwarded-for"] === "string" ? req.headers["x-forwarded-for"].split(",")[0].trim() : "";
+	const rawIp = cfIp || realIp || forwarded || req.ip || "";
 	// Clean IPv6-mapped IPv4 e.g. ::ffff:1.2.3.4
 	const clientIp = rawIp ? rawIp.replace(/^::ffff:/, "") : "";
-	const isLocal = !clientIp || clientIp.startsWith("127.") || clientIp.startsWith("10.") || clientIp.startsWith("192.168.");
+	const isLocal = !clientIp || clientIp === "::1" || clientIp.startsWith("127.") || clientIp.startsWith("10.") || clientIp.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[01])\./.test(clientIp);
 	const cacheKey = isLocal ? "__local__" : clientIp;
 
 	const now = Date.now();
@@ -1158,16 +1160,22 @@ fastify.get("/api/geo", async (req, reply) => {
 
 	reply.header("Cache-Control", "private, max-age=300");
 
-	// Try ipwho.is with client IP if public, otherwise default query
+	const saveGeo = (payload: any) => {
+		if (geoCache.size > 500) geoCache.clear();
+		geoCache.set(cacheKey, { payload, expiresAt: now + GEO_CACHE_TTL_MS });
+		return payload;
+	};
+
+	// 1. Try ipwho.is with client IP if public, otherwise default query
 	const queryUrl = !isLocal
-		? `https://ipwho.is/${clientIp}`
+		? `https://ipwho.is/${encodeURIComponent(clientIp)}`
 		: "https://ipwho.is/";
 
 	try {
 		const res = await fetch(queryUrl, { signal: AbortSignal.timeout(3500) });
 		const data = await res.json();
 		if (data && data.success !== false && typeof data.latitude === "number" && typeof data.longitude === "number") {
-			const payload = {
+			return saveGeo({
 				success: true,
 				ip: data.ip || clientIp,
 				city: data.city || "",
@@ -1176,19 +1184,19 @@ fastify.get("/api/geo", async (req, reply) => {
 				latitude: data.latitude,
 				longitude: data.longitude,
 				timezone: data.timezone?.id || Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York",
-			};
-			if (geoCache.size > 500) geoCache.clear();
-			geoCache.set(cacheKey, { payload, expiresAt: now + GEO_CACHE_TTL_MS });
-			return payload;
+			});
 		}
 	} catch (e) {}
 
-	// Fallback to ipapi.co
+	// 2. Fallback to ipapi.co
 	try {
-		const res2 = await fetch("https://ipapi.co/json/", { signal: AbortSignal.timeout(3500) });
+		const ipapiUrl = !isLocal
+			? `https://ipapi.co/${encodeURIComponent(clientIp)}/json/`
+			: "https://ipapi.co/json/";
+		const res2 = await fetch(ipapiUrl, { signal: AbortSignal.timeout(3500) });
 		const data2 = await res2.json();
-		if (data2 && typeof data2.latitude === "number" && typeof data2.longitude === "number") {
-			const payload2 = {
+		if (data2 && !data2.error && typeof data2.latitude === "number" && typeof data2.longitude === "number") {
+			return saveGeo({
 				success: true,
 				ip: data2.ip || clientIp,
 				city: data2.city || "",
@@ -1197,12 +1205,32 @@ fastify.get("/api/geo", async (req, reply) => {
 				latitude: data2.latitude,
 				longitude: data2.longitude,
 				timezone: data2.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York",
-			};
-			if (geoCache.size > 500) geoCache.clear();
-			geoCache.set(cacheKey, { payload: payload2, expiresAt: now + GEO_CACHE_TTL_MS });
-			return payload2;
+			});
 		}
 	} catch (e2) {}
+
+	// 3. Fallback to geojs.io
+	try {
+		const geojsUrl = !isLocal
+			? `https://get.geojs.io/v1/ip/geo/${encodeURIComponent(clientIp)}.json`
+			: "https://get.geojs.io/v1/ip/geo.json";
+		const res3 = await fetch(geojsUrl, { signal: AbortSignal.timeout(3500) });
+		const data3 = await res3.json();
+		const lat3 = Number(data3?.latitude);
+		const lon3 = Number(data3?.longitude);
+		if (data3 && Number.isFinite(lat3) && Number.isFinite(lon3)) {
+			return saveGeo({
+				success: true,
+				ip: data3.ip || clientIp,
+				city: data3.city || "",
+				region: data3.region || "",
+				country: data3.country || "",
+				latitude: lat3,
+				longitude: lon3,
+				timezone: data3.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York",
+			});
+		}
+	} catch (e3) {}
 
 	return {
 		success: false,
